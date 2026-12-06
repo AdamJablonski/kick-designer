@@ -1,0 +1,980 @@
+# Kick & Percussion Synthesis — Research Notes
+
+Scope: synthesis methods for **kick drums** and **pitched/hand percussion** (conga, timpani,
+taiko, darbuka), including classic electronic designs (TR-808, TR-909 and relatives) and
+hybrid approaches. The aim is to pick methods that can be implemented across several
+target architectures (microcontroller, DSP, desktop/plugin, browser, FPGA) and to record
+their pseudo code, cost and limitations.
+
+Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal resonators,
+#5 physical modeling.
+
+---
+
+## Contents
+
+1. [Acoustics primer](#1-acoustics-primer)
+2. [Shared building blocks](#2-shared-building-blocks)
+3. [Method A — Subtractive / "analog" oscillator kick (909-style)](#3-method-a--subtractive--analog-oscillator-kick)
+4. [Method B — Pinged resonator (808-style bridged-T)](#4-method-b--pinged-resonator-808-style)
+5. [Method C — FM / phase modulation](#5-method-c--fm--phase-modulation)
+6. [Method D — Modal synthesis (resonator banks)](#6-method-d--modal-synthesis)
+7. [Method E — Spectral / analysis-resynthesis modal](#7-method-e--spectral--analysis-resynthesis-modal)
+8. [Method F — Physical modeling](#8-method-f--physical-modeling)
+9. [Method G — Hybrid approaches](#9-method-g--hybrid-approaches)
+10. [Instrument recipes](#10-instrument-recipes)
+11. [Architecture viability matrix](#11-architecture-viability-matrix)
+12. [Recommendations & roadmap](#12-recommendations--roadmap)
+13. [References](#13-references)
+
+Pseudo code uses Python-like syntax. `fs` = sample rate, `n` = sample index,
+`t = n / fs`, `TAU = 2π`.
+
+---
+
+## 1. Acoustics primer
+
+### 1.1 Anatomy of a drum hit
+
+Almost every drum sound, acoustic or electronic, splits into three parts that can be
+designed separately:
+
+| Part | Time span | Content | Perceptual role |
+|------|-----------|---------|-----------------|
+| **Transient / click** | 0–10 ms | broadband noise, impulse, beater/hand contact | attack, "punch", cuts through the mix |
+| **Body / tone** | 10–300 ms | few strong low modes, often with a **downward pitch glide** | pitch, weight |
+| **Tail / resonance** | 100 ms–several s | low mode decay, shell/kettle/body resonance, room | sustain, size |
+
+### 1.2 Ideal circular membrane
+
+A uniform, ideally flexible membrane clamped at its rim has modes `(m, n)` (m = nodal
+diameters, n = nodal circles) at frequencies proportional to the zeros of Bessel functions
+`J_m`. They are **inharmonic**, which is why an untreated membrane sounds "thuddy" and has
+no clear pitch:
+
+| Mode (m,n) | (0,1) | (1,1) | (2,1) | (0,2) | (3,1) | (1,2) | (4,1) | (2,2) | (0,3) | (5,1) |
+|------------|-------|-------|-------|-------|-------|-------|-------|-------|-------|-------|
+| f / f01    | 1.000 | 1.594 | 2.136 | 2.296 | 2.653 | 2.918 | 3.156 | 3.501 | 3.600 | 3.652 |
+
+Strike position decides which modes get energy:
+
+- **Center strike**: only axisymmetric modes `(0,n)` are excited → dull, "doum"/boom.
+- **Off-center strike** (≈ 1/4–1/3 of the radius from the rim): many `(m,1)` modes → fuller, more tonal.
+- **Rim strike**: high-order modes dominate → bright "tek"/slap.
+
+Amplitude of mode `(m,n)` for a point strike at radius `r` (head radius `a`) is roughly
+proportional to `|J_m(k_mn · r / a)|`, where `k_mn` is the n-th zero of `J_m`.
+
+### 1.3 Real drums deviate from the ideal
+
+- **Air loading and enclosed air** (kettle, shell) lower the low modes and move them
+  toward a near-harmonic series. Timpani are the textbook case: modes `(1,1),(2,1),(3,1),(4,1),(5,1)`
+  sit near **1 : 1.5 : 2 : 2.5 : 3**, giving a clear pitch, which is heard as the missing
+  fundamental one octave below `(1,1)`.
+- The **(0,1)** mode radiates efficiently, so it decays very quickly in kettle drums and
+  barely contributes to pitch; in kick drums it *is* the boom.
+- **Tension modulation**: large displacements stretch the head, raising its tension and
+  pitch. As the amplitude decays, pitch falls. This is the physical origin of the
+  **downward pitch glide** that electronic kicks exaggerate.
+- **Two-headed drums** (kick, taiko, toms) have coupled heads through the enclosed air,
+  which splits the low modes into pairs and causes beating.
+- **Helmholtz resonance**: goblet drums (darbuka, djembe) have a body cavity with an opening
+  that acts as a Helmholtz resonator: `f_H = c / (2π) · sqrt(A / (V · L_eff))`. This adds a
+  strong low resonance to center strokes.
+
+### 1.4 Typical ranges
+
+| Instrument | Fundamental / body | Pitch glide | Decay (T60) | Notes |
+|------------|--------------------|-------------|-------------|-------|
+| Electronic kick (808) | 45–65 Hz | small (a few Hz, first ms) | 0.2–2 s (Decay knob) | almost pure sine |
+| Electronic kick (909) | 50–70 Hz | large (≈ 2–4× start ratio, fast) | 0.2–0.8 s | sine-ish + click + noise |
+| Acoustic kick | 50–90 Hz | moderate | 0.2–0.6 s (damped) | beater click 2–5 kHz |
+| Conga (tumba → quinto) | 180–450 Hz | small | 0.15–0.5 s | open, slap, muted, bass strokes |
+| Timpani | 80–200 Hz (perceived) | small at loud dynamics | 1–5 s | near-harmonic modes |
+| Taiko (ōdaiko/nagado) | 50–120 Hz | noticeable at ff | 0.8–3 s | two heads, thick hide |
+| Darbuka | doum 80–150 Hz (Helmholtz + membrane); tek > 1 kHz | small | 0.1–0.5 s | doum / tek / ka strokes |
+
+---
+
+## 2. Shared building blocks
+
+These primitives appear in almost every method. Implement them once.
+
+### 2.1 Envelopes
+
+Exponential decays sound natural and are cheap as one multiply per sample:
+
+```python
+class ExpDecay:
+    # T60 = time to fall by 60 dB
+    def __init__(self, t60, fs):
+        self.k = 10 ** (-3.0 / (t60 * fs))   # per-sample multiplier
+        self.v = 0.0
+    def trigger(self, level=1.0):
+        self.v = level
+    def tick(self):
+        out = self.v
+        self.v *= self.k
+        return out
+```
+
+Attack/decay (AD) with a short linear or exponential attack avoids clicks when you don't
+want them. A **curve parameter** (exponent applied to a linear ramp) is a cheap way to
+offer "punchy ↔ soft" decay shapes.
+
+### 2.2 Pitch envelope (the most important kick control)
+
+```python
+# f(t) = f_end + (f_start - f_end) * exp(-t / tau)
+class PitchEnv:
+    def __init__(self, f_start, f_end, tau, fs):
+        self.f_end = f_end
+        self.delta = f_start - f_end
+        self.k = exp(-1.0 / (tau * fs))
+        self.d = self.delta
+    def trigger(self):
+        self.d = self.delta
+    def tick(self):
+        f = self.f_end + self.d
+        self.d *= self.k
+        return f
+```
+
+Rule: **integrate frequency into phase**. Never compute `sin(TAU * f(t) * t)`; that
+produces a wrong (doubled) sweep and discontinuities.
+
+```python
+phase += f / fs
+phase -= floor(phase)          # wrap to [0,1)
+out = sin(TAU * phase)
+```
+
+Typical kick values: `f_start` 150–400 Hz, `f_end` 40–65 Hz, `tau` 5–40 ms. A second,
+slower pitch envelope (`tau` 100–300 ms, depth a few Hz) adds the "808 droop".
+
+### 2.3 Oscillators
+
+- **Sine**: table lookup with linear interpolation (256–4096 entries) or a polynomial
+  approximation. On MCUs without an FPU use a Q15/Q31 table.
+- **Coupled-form / quadrature oscillator** (no table, stable in fixed point):
+
+```python
+# rotates (x, y) by angle w each sample; renormalize occasionally
+c, s = cos(w), sin(w)
+x, y = c*x - s*y, s*x + c*y
+```
+
+  With a pitch envelope `w` changes every sample, so `c, s` must be updated. Use a
+  table or approximation for `cos/sin` of small angles. A phase accumulator plus table is
+  usually simpler.
+
+- **Triangle → sine shaper** (analog style): `y = sin(π/2 · tri)` or a cubic
+  `y = 1.5·tri − 0.5·tri³`. Gives the slightly impure 909-like tone.
+
+### 2.4 Noise
+
+- White: xorshift32 or LCG; one per voice for decorrelation.
+- Filtered noise bursts (HP/BP, 2–10 kHz, 2–20 ms) are the standard click/attack layer.
+
+### 2.5 Filters
+
+- **State-variable filter (TPT/ZDF form)**: stable under fast modulation and gives LP/BP/HP
+  at once. Use it for tone shaping and click filtering.
+- **Biquad (RBJ cookbook)**: fine for static EQ. Use direct form II transposed in float.
+  In fixed point, high-Q low-frequency biquads lose precision, so prefer the SVF or
+  coupled-form resonator there.
+
+### 2.6 Resonator (two-pole, "ping" filter)
+
+The workhorse of methods B, D and E. A complex one-pole recursion is a numerically good,
+easy-to-tune damped sinusoid generator:
+
+```python
+class Resonator:
+    # z[n] = p * z[n-1] + x[n],  p = r * e^{jθ}
+    def __init__(self, freq, t60, fs):
+        self.set(freq, t60, fs)
+        self.re = self.im = 0.0
+    def set(self, freq, t60, fs):
+        r = 10 ** (-3.0 / (t60 * fs))
+        th = TAU * freq / fs
+        self.pr, self.pi = r * cos(th), r * sin(th)
+    def tick(self, x):
+        re = self.pr*self.re - self.pi*self.im + x
+        im = self.pi*self.re + self.pr*self.im
+        self.re, self.im = re, im
+        return im                         # imag part = decaying sine for impulse input
+```
+
+Cost: 4 mul + 3 add per sample. Frequency and decay can be changed per sample without
+blow-ups as long as `r < 1`. The real-coefficient equivalent is a biquad with poles at
+`r·e^{±jθ}`: `y[n] = 2r·cos(θ)·y[n-1] − r²·y[n-2] + x[n]`.
+
+### 2.7 Saturation / waveshaping
+
+Kicks are almost always driven: `tanh`, soft clip `x − x³/3` (for |x| ≤ 1), or asymmetric
+shaping for even harmonics. Nonlinearities create harmonics that let a 50 Hz sine be heard
+on small speakers. They also **alias**. Oversample 2–4× around the shaper, or use
+antiderivative antialiasing (ADAA), when drive is high or the input contains highs (click,
+FM).
+
+### 2.8 Velocity and humanisation
+
+Map velocity to more than just amplitude:
+
+- pitch-envelope depth (harder hit → higher start pitch, physically correct),
+- click/transient level and brightness (exciter cutoff),
+- decay (slightly longer at higher velocities for acoustic models),
+- small random per-hit offsets: ±1–3 cents pitch, ±5% decay, noise seed. This avoids the
+  "machine gun" effect without samples.
+
+---
+
+## 3. Method A — Subtractive / "analog" oscillator kick
+
+Issue #2. This is the TR-909 lineage: a VCO with a fast pitch envelope, an amplitude
+envelope, a separate click/noise attack, then filtering and saturation. "Subtractive" here
+means *source + shaping*. The source is already almost a sine, so the filter mostly trims
+the click and adds tone.
+
+### 3.1 Signal flow
+
+```
+trigger ─┬─► PitchEnv ─► Osc (sine/tri→sine) ─► VCA(AmpEnv) ─┐
+         ├─► Click (pulse + HP noise burst) ─► VCA(fast) ────┼─► Mix ─► Drive ─► Tone LPF ─► out
+         └─► (optional) Sub osc / 2nd body osc ──────────────┘
+```
+
+### 3.2 Pseudo code
+
+```python
+class AnalogKick:
+    def __init__(self, fs):
+        self.fs = fs
+        self.phase = 0.0
+        self.pitch = PitchEnv(f_start=300, f_end=50, tau=0.012, fs=fs)
+        self.amp   = ExpDecay(t60=0.5, fs=fs)
+        self.click = ExpDecay(t60=0.008, fs=fs)
+        self.hp    = SVF(mode='hp', cutoff=3000, q=0.7, fs=fs)
+        self.tone  = SVF(mode='lp', cutoff=4000, q=0.5, fs=fs)
+        self.drive = 2.0
+
+    def trigger(self, velocity):
+        self.phase = 0.0            # phase reset → consistent attack (0 = zero crossing)
+        self.pitch.trigger()
+        self.amp.trigger(velocity)
+        self.click.trigger(velocity)
+
+    def tick(self):
+        f = self.pitch.tick()
+        self.phase = (self.phase + f / self.fs) % 1.0
+        body = sin(TAU * self.phase) * self.amp.tick()
+        clk  = self.hp.tick(white_noise()) * self.click.tick()
+        x = body + 0.3 * clk
+        x = tanh(self.drive * x) / tanh(self.drive)
+        return self.tone.tick(x)
+```
+
+### 3.3 Design notes
+
+- **Phase reset to 0** gives a clean start. Starting at 90° (cosine) gives a hard initial
+  step, an intentional "knock" used in many hardcore/techno kicks.
+- The 909 "Attack" control mixes in a short pulse plus filtered noise. The "Tune" control
+  changes the depth/decay of the pitch envelope rather than just the end pitch.
+- Two pitch envelopes (fast + slow) cover most modern kick shapes: a fast drop of 4–8
+  octaves in 5–20 ms, then a slow drop of a few Hz over 100–300 ms.
+- **Toms/congas**: same structure with a higher end pitch (100–400 Hz), smaller sweep,
+  and 1–2 extra oscillators at inharmonic ratios (e.g. 1.59, 2.14) for a membrane
+  character. This turns into a small additive/modal model (see Method D).
+
+### 3.4 Limitations
+
+- Static spectrum: one sine body has no evolving overtones. Acoustic drums need many more
+  partials (use Method D or F).
+- The "machine" consistency is a feature for electronic styles, a flaw for acoustic
+  emulation.
+- Drive and FM-like fast pitch sweeps alias at high `f_start`. Oversample the shaper.
+
+### 3.5 Cost
+
+~15–30 operations per sample per voice (float). Viable everywhere, including 8-bit MCUs
+with a table oscillator and fixed-point envelopes.
+
+---
+
+## 4. Method B — Pinged resonator (808-style)
+
+The TR-808 bass drum has no free-running oscillator. A **bridged-T network** with
+feedback sits just below self-oscillation. A trigger pulse "pings" it, and it rings at
+≈ 50–60 Hz with a decay set by the Decay control (the feedback amount). A low-pass "Tone"
+control shapes the output. The trigger pulse briefly loads the network, which produces a
+small pitch drop and a soft transient at the start.
+
+Digital equivalent: **an impulse-excited two-pole resonator**. The same idea gives the 808
+toms/congas (bridged-T at higher frequencies) and rimshots.
+
+### 4.1 Pseudo code
+
+```python
+class PingKick:
+    def __init__(self, fs, freq=52.0, decay=0.8):
+        self.fs = fs
+        self.res = Resonator(freq, decay, fs)
+        self.base_f, self.decay = freq, decay
+        self.bend = ExpDecay(t60=0.03, fs=fs)      # short pitch bend at onset
+        self.tone = OnePoleLP(cutoff=3000, fs=fs)
+        self.exc = 0.0
+
+    def trigger(self, velocity, accent=False):
+        a = velocity * (1.5 if accent else 1.0)
+        self.exc = a                              # impulse; or a 1-2 ms half-sine pulse
+        self.bend.trigger(0.15 * a)               # +15% pitch at onset, decays fast
+
+    def tick(self):
+        f = self.base_f * (1.0 + self.bend.tick())
+        self.res.set(f, self.decay, self.fs)      # cheap enough per sample; or every N samples
+        y = self.res.tick(self.exc)
+        self.exc = 0.0
+        return self.tone.tick(soft_clip(y))
+```
+
+Exciting with a **short pulse (0.5–2 ms)** instead of a single-sample impulse controls
+brightness: a longer pulse means a softer attack. Low-pass filtering the excitation does
+the same.
+
+### 4.2 Long decays and "808 bass"
+
+Modern 808 bass patches are long-decay versions (several seconds) with a pitch glide and
+heavy saturation. Use Method A with a long decay, or this resonator with
+`decay` up to 5 s plus a slow pitch envelope. They play as tuned bass notes, so map MIDI
+note to `base_f`.
+
+### 4.3 Limitations
+
+- Changing frequency while ringing slightly changes amplitude in some resonator forms. The
+  complex one-pole above does not, which is one reason to prefer it.
+- A pure two-pole has no click of its own; any attack has to come from the exciter.
+- A linear resonator cannot reproduce the 808's nonlinear behavior at very high accent
+  levels. Add a soft clipper inside the feedback loop for a closer match, at the cost of
+  making tuning level-dependent.
+
+### 4.4 Cost
+
+~10 operations per sample. Viable on every target. In fixed point, prefer the coupled form
+or SVF over a direct-form biquad (a 50 Hz pole at 48 kHz sits very close to z = 1).
+
+---
+
+## 5. Method C — FM / phase modulation
+
+Issue #3. A carrier sine is phase-modulated by one or more modulators. With a decaying
+modulation index, the spectrum starts bright and collapses toward the carrier, the same
+"bright attack → pure body" evolution that real drums have. Classic for FM toms, bells,
+metallic percussion, and the "DX kick".
+
+### 5.1 Two-operator kick / tom
+
+```python
+class FMDrum:
+    def __init__(self, fs, f_c=55.0, ratio=1.0, index=6.0):
+        self.fs = fs
+        self.pc = self.pm = 0.0
+        self.f_c, self.ratio, self.index0 = f_c, ratio, index
+        self.pitch = PitchEnv(f_start=4*f_c, f_end=f_c, tau=0.015, fs=fs)
+        self.amp   = ExpDecay(t60=0.6, fs=fs)
+        self.ienv  = ExpDecay(t60=0.05, fs=fs)    # modulation-index envelope
+        self.fb = 0.0; self.prev = 0.0
+
+    def trigger(self, velocity):
+        self.pc = self.pm = 0.0
+        self.pitch.trigger(); self.amp.trigger(velocity)
+        self.ienv.trigger(velocity)               # harder = brighter: physically plausible
+
+    def tick(self):
+        f = self.pitch.tick()
+        self.pm = (self.pm + f * self.ratio / self.fs) % 1.0
+        mod = sin(TAU * self.pm + self.fb * self.prev)  # optional modulator self-feedback
+        self.prev = mod
+        I = self.index0 * self.ienv.tick()
+        self.pc = (self.pc + f / self.fs) % 1.0
+        return sin(TAU * self.pc + I * mod) * self.amp.tick()
+```
+
+### 5.2 Useful ratios
+
+| Ratio C:M | Result |
+|-----------|--------|
+| 1:1, 1:2 | harmonic, kick/bass body with "skin" at high index |
+| 1:1.41, 1:1.59 | inharmonic, membrane/tom-like (1.59 ≈ mode (1,1)) |
+| 1:2.14, 1:3.5 | metallic, conga slap, cowbell, rim |
+| feedback > 1 | noise-like, used for snare/click layers |
+
+Several modulators in parallel at membrane ratios (1.59, 2.14, 2.30) approximate a membrane
+more convincingly than a single high-index pair.
+
+### 5.3 Limitations
+
+- Sidebands from a high index plus high carrier frequency, and especially operator
+  feedback, **alias**. For kicks (low carrier) this is rarely a problem; for metallic hits
+  above ~1 kHz use 2× oversampling or limit the index.
+- Not intuitive. Exposing "brightness" (index), "inharmonicity" (ratio preset) and
+  "brightness decay" (index env) is better than raw operator parameters.
+- Mode decays are not independent: every sideband shares the carrier's amplitude
+  envelope, unlike real membranes where high modes die first. The index envelope partly
+  imitates this.
+
+### 5.4 Cost
+
+~20–40 operations per sample per 2-op voice. Viable everywhere. FM is ideal for FPGA and
+fixed-point (phase accumulators + one sine table, no division).
+
+---
+
+## 6. Method D — Modal synthesis
+
+Issue #4. Model the instrument as a **bank of independent damped resonators**, one per
+vibrational mode, each with its own frequency, decay and gain, driven by an exciter.
+This is the most flexible and scalable approach for acoustic-style percussion. It covers
+congas, timpani, taiko and darbuka well, and also does kicks.
+
+### 6.1 Structure
+
+```
+Exciter (impulse / mallet pulse / noise burst / sample)
+   │
+   ├─► Resonator(f1, T1, g1) ─┐
+   ├─► Resonator(f2, T2, g2) ─┤
+   ├─► ...                    ├─► Σ ─► (body filter) ─► Drive ─► out
+   └─► Resonator(fN, TN, gN) ─┘
+```
+
+### 6.2 Pseudo code
+
+```python
+class ModalDrum:
+    def __init__(self, fs, f0, ratios, t60s, gains, max_modes=32):
+        self.fs = fs
+        self.modes = [Resonator(f0*r, t, fs) for r, t in zip(ratios, t60s)]
+        self.base_gains = gains
+        self.gains = list(gains)
+        self.exciter = MalletExciter(fs)
+        self.tm = ExpDecay(t60=0.1, fs=fs)            # tension-modulation energy proxy
+        self.f0, self.ratios, self.t60s = f0, ratios, t60s
+
+    def trigger(self, velocity, position=0.3, hardness=0.5):
+        # position: 0 = centre, 1 = rim
+        self.exciter.trigger(velocity, contact_ms=lerp(6.0, 0.5, hardness))
+        self.gains = [g * strike_weight(i, position) for i, g in enumerate(self.base_gains)]
+        self.tm.trigger(velocity)
+
+    def tick(self):
+        x = self.exciter.tick()
+        glide = 1.0 + 0.08 * self.tm.tick() ** 2         # pitch rises with energy
+        out = 0.0
+        for i, m in enumerate(self.modes):
+            if glide_changed_enough():                   # update every ~16-64 samples
+                m.set(self.f0 * self.ratios[i] * glide, self.t60s[i], self.fs)
+            out += self.gains[i] * m.tick(x)
+        return out
+```
+
+Helpers:
+
+```python
+def strike_weight(i, position):
+    # for membranes: |J_m(k_mn * position)| using a precomputed table per mode
+    return abs(BESSEL_TABLE[i](position))
+
+class MalletExciter:
+    # half-sine force pulse; shorter contact = brighter (more high-mode energy)
+    def trigger(self, velocity, contact_ms):
+        self.len = max(1, int(contact_ms * 1e-3 * fs)); self.n = 0; self.a = velocity
+    def tick(self):
+        if self.n >= self.len: return 0.0
+        y = self.a * sin(pi * self.n / self.len); self.n += 1
+        return y
+```
+
+### 6.3 Choosing mode data
+
+- **Analytical**: Bessel zero ratios (§1.2) for ideal membranes; adjusted ratios for
+  kettled drums (timpani ≈ harmonic). Decays: high modes decay faster. A good default is
+  `T60_i = T60_0 · (f_0 / f_i)^p` with `p` between 0.5 and 1.5 ("damping tilt").
+- **Measured**: estimate from recordings (Method E). This gives the most realistic results.
+- **Designed**: free ratios become a "tone color" parameter: blend from membrane ratios
+  toward harmonic (timpani) or metallic (bar/plate) ratios.
+
+### 6.4 Features for expressivity
+
+- **Strike position** → per-mode gain (Bessel weights). Rolling position per hit
+  reproduces the natural variation of hand drums.
+- **Mallet hardness / hand** → exciter contact time and spectrum.
+- **Muting / damping** (hand pressed on head, muted conga, damped kick) → multiply all
+  T60 by a factor, more strongly on high modes. Can also be applied *during* the note
+  (choke).
+- **Pitch glide** (tension modulation) → shift all mode frequencies by a factor tied to the
+  energy envelope.
+- **Re-striking a ringing drum** → do *not* reset resonator state. Add the new
+  excitation, as in a real drum. This is the main advantage over sample playback.
+- **Two-headed drums** → duplicate the lowest 2–4 modes with a small detune (0.5–3%) to
+  get beating/coupling.
+
+### 6.5 Limitations
+
+- Linear model: no mode coupling or energy transfer between modes (cymbal-like
+  "shimmer build-up" is impossible; for drums this matters little).
+- Cost grows linearly with the number of modes. Kicks need 2–8 modes, congas 10–20,
+  timpani/taiko 20–40 for a convincing result.
+- Quality depends on mode data. Hand-tuned tables take effort.
+- Noise-like components (snare wires, hand slap air, cascara/shell) are not modal and need
+  a separate noise layer.
+
+### 6.6 Cost and optimisations
+
+~7–8 operations per mode per sample → 32 modes ≈ 250 ops/sample ≈ 12 MFLOP/s per voice at
+48 kHz. Optimisations:
+
+- Vectorise across modes (SIMD: 4–16 modes per instruction). Data is structure-of-arrays.
+- **Cull** modes whose amplitude falls below −90 dB, and skip modes above Nyquist.
+- Update frequencies (glide) every 16–64 samples, not every sample.
+- Run high modes at full rate and the lowest modes at reduced rate only if desperate; it is
+  usually not worth the complexity.
+
+---
+
+## 7. Method E — Spectral / analysis-resynthesis modal
+
+Also issue #4. Derive the modal parameters (frequency, decay, amplitude, phase) from a
+recording, then resynthesize with the Method D resonator bank. This yields realistic
+instruments without sample memory and keeps modal expressivity (re-strike, damping,
+position, pitch shift without time stretch).
+
+### 7.1 Analysis pipeline (offline, desktop)
+
+```python
+def analyse_hit(x, fs, max_modes=40):
+    onset = detect_onset(x)
+    tail = x[onset + int(0.005*fs):]               # skip the non-modal contact transient
+    # Option 1: STFT peak tracking
+    S = stft(tail, win=hann(4096), hop=256)
+    peaks = track_peaks(S, max_peaks=max_modes)   # partial tracks over time
+    modes = []
+    for track in peaks:
+        f = median(track.freq)
+        # fit log-magnitude vs time with a line → decay rate
+        slope, intercept = linfit(track.time, 20*log10(track.mag))
+        t60 = -60.0 / slope
+        modes.append((f, t60, 10**(intercept/20)))
+    # Option 2 (higher resolution for close modes): ESPRIT / matrix pencil
+    #   on a band-limited, decimated segment for each frequency region
+    transient = x[onset:onset + int(0.01*fs)] - resynth(modes, 0.01, fs)  # residual
+    return modes, transient
+```
+
+- **STFT peak tracking** is simple and robust; frequency resolution limits it for closely
+  spaced modes (two-headed drums, beating).
+- **High-resolution methods** (ESPRIT, matrix pencil, Prony / LPC on sub-bands) separate
+  close modes and estimate decays directly, but are sensitive to noise and model order.
+- The **residual** (recording − modal resynthesis, first few ms) is the contact transient
+  and noise. Store it as a short sample (Method G, commuted) or model it with filtered
+  noise.
+
+### 7.2 Runtime
+
+Identical to Method D. Store per-instrument tables of `(ratio, t60, gain)` plus an
+optional short residual. Store several tables per instrument (center/edge/rim, soft/hard)
+and **interpolate** between them by position/velocity.
+
+### 7.3 Sinusoidal + noise (SMS) as an alternative
+
+Spectral Modeling Synthesis represents the sound as time-varying sinusoids plus a filtered
+noise envelope. It is more general (handles pitch glides in the data) but needs per-frame
+parameter streams. That is heavier on memory and less "playable" than a modal table. For
+drums, modal tables are preferred. SMS is useful as an analysis step.
+
+### 7.4 Limitations
+
+- Requires good, dry recordings (room reverb looks like extra slow modes).
+- Pitch glide in the recording smears peaks. Analyse the post-glide region, then model the
+  glide parametrically.
+- Analysis tooling is desktop-only, but the output tables run anywhere Method D does.
+
+---
+
+## 8. Method F — Physical modeling
+
+Issue #5. Simulate the vibrating system itself. This gives the most natural expressive
+behavior (position, damping, re-strike, nonlinear pitch glide, coupling) at the highest
+cost and development effort.
+
+### 8.1 Karplus–Strong drum variant (cheapest)
+
+The original Karplus–Strong paper includes a "drum" variant: a delay-line loop with an
+averaging filter where the sign of each output sample is randomly flipped with probability
+`b`. `b = 0.5` gives a noisy, drum-like decay. Pitch is only loosely defined.
+
+```python
+def ks_drum_tick(dl, b=0.5, decay=0.996):
+    y = 0.5 * (dl.read(N) + dl.read(N + 1)) * decay
+    if random() < b: y = -y
+    dl.write(y)
+    return y
+# init: fill delay line with noise (or a filtered burst) at trigger
+```
+
+Cheap (5–10 ops/sample + N words of memory), fine for snare/tom-like noise drums and
+lo-fi percussion. It cannot reproduce membrane modes, so it is unsuitable for timpani or
+convincing congas.
+
+### 8.2 Digital waveguide mesh (2D)
+
+A grid of scattering junctions connected by unit delays propagates waves across a 2D
+surface. For a rectilinear mesh, each junction does:
+
+```python
+# per junction J with 4 neighbours, lossless:
+p_J = 0.5 * (in_N + in_E + in_S + in_W)          # 2/N * sum, N = 4
+out_dir = p_J - in_dir                           # for each direction
+# boundary: reflect with -1 (clamped) times a loss factor
+```
+
+- Pros: physically intuitive. Strike position, boundary shape and damping fall out
+  naturally.
+- Cons: **dispersion** (wave speed depends on direction and frequency) detunes high modes.
+  Triangular/interpolated meshes reduce it at higher cost. Cost is ∝ number of junctions:
+  a 40×40 mesh ≈ 1,600 junctions × ~10 ops × 48 kHz ≈ 0.8 GFLOP/s per voice. Mode
+  frequencies are hard to control exactly; tuning a specific pitch requires scaling the grid
+  or sample rate.
+
+### 8.3 Finite-difference (FDTD) membrane
+
+Discretise the damped wave equation with a frequency-dependent loss term:
+
+`u_tt = c² ∇²u − 2σ₀ u_t + 2σ₁ ∇²u_t`
+
+Explicit scheme on a grid with spacing `h`, time step `k = 1/fs`, Courant number
+`λ = c·k/h ≤ 1/√2`:
+
+```python
+# u, u1, u2 = current, previous, before-previous grids (N x N)
+for each interior point (i, j):
+    lap  = u1[i+1,j] + u1[i-1,j] + u1[i,j+1] + u1[i,j-1] - 4*u1[i,j]
+    lap2 = u2[i+1,j] + u2[i-1,j] + u2[i,j+1] + u2[i,j-1] - 4*u2[i,j]
+    u[i,j] = ( 2*u1[i,j] - (1 - s0*k)*u2[i,j]
+               + lam**2 * lap
+               + (2*s1*k/h**2) * (lap - lap2) ) / (1 + s0*k)
+# boundary: u = 0 on the rim (mask for circular shape)
+# excitation: add force from mallet model at strike point
+# output: read u at a pickup point (or sum a weighted region) + highpass
+rotate(u, u1, u2)
+```
+
+- Pros: most accurate. Supports **nonlinear membranes** (Berger / von Kármán models →
+  real tension-modulation glide and mode coupling), **air coupling** (kettle, shell,
+  second head), and arbitrary shapes. This is the research state of the art for timpani and
+  large drums.
+- Cons: very expensive (a 64×64 grid at 48 kHz ≈ 1.5–3 GFLOP/s per voice, more with air
+  models), stability constraints, numerical dispersion, and hard to tune to an exact pitch.
+  Realistic for desktop with SIMD/multithreading or GPU. Not viable on MCUs.
+
+### 8.4 Nonlinear mallet / hand contact
+
+A Hertzian contact model replaces the fixed exciter pulse and makes brightness respond
+physically to velocity and hardness:
+
+```python
+# mallet mass M, position xm, velocity vm; membrane displacement at strike point us
+compression = max(0.0, xm - us)
+F = K * compression ** alpha          # alpha ≈ 1.5 (hard) to 2.5–3 (felt)
+vm -= (F / M) / fs
+xm += vm / fs
+# feed F into the membrane model (modal: as resonator input; FDTD: at strike point)
+```
+
+Works with modal models too (feedback from the modal displacement at the strike point).
+This needs care with stability (implicit or small-step integration).
+
+### 8.5 Banded waveguides
+
+A banded waveguide is one delay loop per mode, each with a bandpass filter. It is between
+modal and waveguide in cost and better at sustained/bowed excitation. For struck drums it
+offers little over modal synthesis.
+
+### 8.6 Tension-modulation glide (cheap approximation)
+
+Usable in Methods A, D and F without solving a nonlinear PDE:
+
+```python
+E = energy_follower.tick(out**2)          # smoothed squared output (or modal energy sum)
+glide = 1.0 + k_tm * E                    # k_tm per instrument; taiko/tom > timpani > conga
+f_i = f_i0 * glide
+```
+
+### 8.7 Limitations summary
+
+- High development effort and tuning difficulty. Parameters are physical (tension, density,
+  damping), not musical (pitch, decay). Provide a mapping layer.
+- CPU scales with surface area (FDTD/mesh) rather than with the number of audible modes.
+- Most of the perceptual benefit for drums can be had with modal synthesis plus a good
+  exciter, nonlinear glide approximation and coupled-mode detuning.
+
+---
+
+## 9. Method G — Hybrid approaches
+
+Combine methods so each layer does what it is best at.
+
+### 9.1 Transient sample + synthesized body
+
+The most common commercial approach for electronic kicks.
+
+```python
+out = sample_player(click_sample, velocity)        # 5-30 ms beater/click/noise
+    + analog_kick_body(...)                        # Method A or B
+# align: body phase reset at sample onset; crossfade body in over 1-3 ms
+```
+
+Small memory (a few KB per transient), fully tunable body, realistic attack.
+
+### 9.2 Exciter → resonator (sample-excited modal / waveguide)
+
+Use a short recorded or synthesized excitation (hand slap, stick, felt mallet, even a
+kick's click) as the input to a modal bank (Method D/E). The exciter supplies
+realistic contact texture; the resonator supplies tunable, re-strikable body.
+
+### 9.3 Commuted synthesis
+
+For linear systems the body/shell response commutes with the membrane: convolve the
+excitation with the body impulse response **offline** and store the result as the
+excitation table. At runtime you only run the membrane/modal part. This captures complex
+shell/kettle resonances at zero runtime cost.
+
+### 9.4 Modal body + noise layer
+
+Modal for the tonal part plus filtered-noise bursts for non-modal components: snare wires,
+hand "slap" air, darbuka "ka" snaps, beater rattle.
+
+### 9.5 Layered kick ("sub + body + click")
+
+Production-standard kick: three layers with independent envelopes and crossover filters:
+
+| Layer | Method | Range |
+|-------|--------|-------|
+| Sub | sine, slow pitch env, long decay (Method A/B) | 30–80 Hz |
+| Body/punch | sine/FM/modal, fast pitch env, short decay | 80–400 Hz |
+| Click | noise burst / sample / FM high index | 1–10 kHz |
+
+### 9.6 Wavetable / single-cycle morph
+
+A wavetable oscillator whose table position is swept by an envelope, used as the body
+oscillator in Method A. It provides evolving harmonics cheaply. Good on MCUs with flash
+but little CPU.
+
+---
+
+## 10. Instrument recipes
+
+Parameters are starting points for 48 kHz.
+
+### 10.1 TR-808-style kick (Method B, or A with tiny sweep)
+
+- Resonator 45–60 Hz, T60 0.3–3 s (Decay).
+- Excitation: 1 ms pulse; onset bend +10–20% decaying in ~20 ms.
+- Tone: 1-pole LP 400 Hz–5 kHz on output, mixed with a little of the excitation.
+- Soft clip, mild, more with Accent.
+
+### 10.2 TR-909-style kick (Method A)
+
+- Triangle→sine shaped osc, end pitch 50–65 Hz, start ≈ 3–5× end, τ 5–15 ms.
+- Amp decay 0.2–0.8 s.
+- Attack: 1 ms pulse + HP noise (≈ 3–8 kHz) burst, 5–15 ms.
+- Output drive moderate.
+
+### 10.3 Modern techno / hardstyle kicks
+
+- Method A with cosine-phase start, double pitch envelope, heavy drive (oversampled),
+  post-drive EQ. Hardstyle: distorted body with a sustained tuned tail (play as notes).
+
+### 10.4 Acoustic kick
+
+- Modal (D): 4–8 modes. Lowest pair detuned (two heads), ratios ≈ 1, 1.02, 1.6, 2.2, 2.9…
+  T60 0.2–0.5 s with strong damping tilt.
+- Hertz mallet (α ≈ 2.5 felt, 1.5 plastic beater) or 1–3 ms half-sine pulse + 2–5 kHz
+  click sample.
+- Tension-modulation glide 3–8%.
+
+### 10.5 Conga / tumbadora (Method D/E)
+
+- f0: quinto ~350–450 Hz, conga ~250–330 Hz, tumba ~180–250 Hz.
+- 12–20 membrane modes, ratios slightly compressed from ideal Bessel values.
+  Measured data (Method E) is strongly preferred.
+- Strokes:
+  - **Open** — strike position ~0.8 (near edge), medium contact (1–2 ms), full T60
+    (0.3–0.5 s for low modes).
+  - **Muted** — same with T60 × 0.2.
+  - **Slap** — position 0.85–0.95, very short contact (≤ 0.5 ms), high modes emphasised,
+    T60 × 0.3, plus a band-passed noise "crack" at 2–5 kHz.
+  - **Bass (heel/palm)** — position ~0, long contact (5–8 ms) → mostly (0,1) and low body
+    resonance (~100–150 Hz shell mode).
+- Random ±10% position per hit.
+
+### 10.6 Timpani (Method D/E, or F at desktop)
+
+- Near-harmonic `(m,1)` series: ratios to (1,1) ≈ 1.00, 1.50, 1.98, 2.44, 2.94 (tune
+  these toward exact 1:1.5:2:2.5:3 for a "clean" instrument).
+- (0,1) mode at ≈ 0.6–0.8 × (1,1) with **very short** T60 (≈ 0.1–0.3 s); most other modes
+  T60 1–5 s.
+- Strike position ~0.2–0.3 of radius from the rim (standard playing spot); felt mallet
+  contact 2–5 ms (softer = longer).
+- Pedal glissando: modulate all frequencies continuously. Modal handles this natively.
+- Rolls: frequent re-strikes without resetting state (modal makes this sound right).
+
+### 10.7 Taiko (Method D + F-style extras)
+
+- Low f0 50–120 Hz, thick hide → strong damping tilt (`p` ≈ 1.2–1.5), 15–30 modes.
+- Two heads: duplicate low 3–4 modes with 1–3% detune and different decays → beating,
+  "bloom".
+- Large tension-modulation glide at ff (5–12%), slower recovery than kick (τ 60–150 ms).
+- Exciter: heavy bachi stick → 1–2 ms contact with a hard click; edge hits (*kara*)
+  → separate wood click (modal wood with 3–5 high modes or a sample).
+- Optional long, low-passed noise tail or short room IR for size.
+
+### 10.8 Darbuka (Method D + Helmholtz)
+
+- Membrane f0 ~ 250–400 Hz (thin, tight head), 10–20 modes, fast-decaying high modes.
+- Helmholtz body resonator ~ 80–150 Hz (from neck geometry), excited mainly by center
+  strokes.
+- Strokes:
+  - **Doum** — center (position ~0), 2–4 ms contact → Helmholtz + (0,n) modes,
+    T60 0.3–0.6 s.
+  - **Tek** — rim (position ~0.9–1.0), ≤ 0.5 ms contact, high modes + rim/shell click
+    (metal/ceramic body modes 1–4 kHz), short T60.
+  - **Ka** — like tek with the other hand, slightly softer/duller.
+  - **Slap/pop**, **snap** — tek variants with an added band-passed noise snap.
+- Couple membrane to Helmholtz: route ~10–30% of the modal (0,1) output into the Helmholtz
+  resonator rather than summing them independently. This gives the characteristic doum
+  "whoomp".
+
+---
+
+## 11. Architecture viability matrix
+
+Targets considered:
+
+- **8-bit / Cortex-M0** — no FPU, ~16–48 MHz (e.g. AVR, RP2040 core without FPU).
+- **Cortex-M4F/M7** — single-precision FPU, 80–480 MHz (e.g. STM32F4/H7, Daisy Seed).
+- **ESP32 / RISC-V MCU** — 160–240 MHz, limited FPU throughput.
+- **Desktop / plugin** — x86-64/ARM64 with SIMD, multi-core (VST3/AU/CLAP).
+- **Browser** — WebAudio AudioWorklet in JS or WebAssembly (SIMD available in WASM).
+- **FPGA** — fixed-point, massively parallel, per-sample pipelines.
+
+Cost per voice at 48 kHz; ✔ = comfortable, ◐ = possible with restrictions, ✘ = not viable.
+
+| Method | Ops/sample (approx.) | Memory | 8-bit / M0 | M4F/M7 | ESP32 | Desktop | Browser | FPGA |
+|--------|---------------------|--------|-----------|--------|-------|---------|---------|------|
+| A Subtractive / analog | 15–40 | tiny (sine table) | ✔ (fixed-point) | ✔ (many voices) | ✔ | ✔ | ✔ | ✔ |
+| B Pinged resonator | ~10 | tiny | ✔ (coupled-form, Q31 preferred) | ✔ | ✔ | ✔ | ✔ | ✔ |
+| C FM / PM | 20–60 | tiny | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (ideal) |
+| D Modal (8 modes) | ~70 | small | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| D Modal (32 modes) | ~250 | small | ✘ | ✔ (few voices; M7 ≈ 8–16) | ◐ | ✔ | ✔ (WASM SIMD) | ✔ |
+| E Analysis | offline | — | runtime = D | runtime = D | runtime = D | ✔ (tooling) | ◐ | runtime = D |
+| F Karplus–Strong drum | 5–10 | N samples | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| F Waveguide mesh 2D | ~10 × junctions | grid | ✘ | ✘ (tiny meshes only) | ✘ | ✔ | ◐ | ◐ (BRAM-limited) |
+| F FDTD membrane | ~10–20 × grid points | grid × 3 | ✘ | ✘ | ✘ | ◐–✔ (SIMD/threads/GPU) | ✘ | ◐ |
+| G Sample + synth | sample + A/B | KB–MB | ◐ (flash) | ✔ | ✔ | ✔ | ✔ | ◐ (external RAM) |
+| Oversampled drive (2–4×) | +30–100 | small | ✘ | ✔ | ◐ | ✔ | ✔ | ✔ |
+
+Portability notes:
+
+- **Fixed point**: use phase accumulators (uint32), Q15/Q31 tables, coupled-form or SVF
+  resonators. Avoid direct-form biquads with poles near DC. Use `r = 1 − ε` with ε ≥ 2⁻²⁰.
+  Exponential envelopes as multiply-by-constant in Q31.
+- **Float on desktop**: flush denormals (FTZ/DAZ) or add a tiny DC offset; long modal tails
+  decaying toward zero otherwise cause CPU spikes.
+- **Browser**: AudioWorklet with WASM (Rust/C++ → wasm32 + SIMD128). Pure JS is viable
+  for A/B/C and small modal banks. Process 128-sample blocks.
+- **FPGA**: modal banks map naturally to a time-multiplexed resonator pipeline: one
+  complex-multiply unit at 100+ MHz can serve 1,000+ modes at 48 kHz.
+- **Control rate**: compute envelopes/glide at block or sub-block rate (16–64 samples) on
+  constrained targets. Keep pitch envelopes at audio rate for the first ~20 ms of a kick
+  where the sweep is fast, or the sweep will step audibly.
+- **Determinism**: same seed + same parameters → bit-identical output on a single
+  architecture. Cross-architecture equality is not expected with float (fused multiply-add,
+  library `sin`). Test with tolerances.
+
+---
+
+## 12. Recommendations & roadmap
+
+### 12.1 Method choices
+
+| Goal | Primary method | Fallback (low-end targets) |
+|------|----------------|----------------------------|
+| Electronic kicks (808/909/modern) | A + B with layered click (G.5) | A/B in fixed point |
+| Toms, electronic congas | A with 2–3 inharmonic oscillators, or C | C (2-op) |
+| Acoustic kick | D (4–8 modes) + Hertz/pulse exciter + glide | A + click sample |
+| Conga, darbuka | D/E (12–20 modes) + noise layer + Helmholtz (darbuka) | D with 6–8 modes |
+| Timpani, taiko | D/E (20–40 modes), coupled-mode detune, glide | D with 10–12 modes |
+| Research / premium desktop | F FDTD with nonlinear membrane + air | — |
+
+**Core engine recommendation**: one shared **resonator-bank voice** (Method D) plus an
+**oscillator voice** (Methods A/C), with common envelopes, exciters, noise, drive and
+filter modules. This covers every instrument in the scope on every target except the
+smallest MCUs (which get A/B/C). Physical modeling (F) can be a desktop-only extra.
+
+### 12.2 Suggested implementation order
+
+1. **Building blocks** (§2): envelopes, pitch envelope with phase integration, sine
+   table, noise, SVF, complex resonator, soft clip. Include unit tests (frequency, T60,
+   stability at extreme params).
+2. **#2 Subtractive**: analog kick (A) and pinged 808 (B), velocity mapping, click layer.
+   Reference renders for regression tests.
+3. **#3 FM**: 2-op with index envelope and feedback; preset ratios for kick/tom/conga/metal.
+4. **#4 Modal**: resonator bank with Bessel strike weights, exciters, damping, glide,
+   coupled-head detune. Instrument presets for conga, timpani, taiko, darbuka. Then
+   offline analysis tool (E) producing mode tables from recordings.
+5. **#5 Physical modeling**: Hertz mallet for modal first (biggest gain per effort); then
+   Karplus–Strong drum; then an experimental FDTD membrane on desktop.
+6. **Ports**: fixed-point variant of A/B/C, then M4F/M7 float build of D, WASM build.
+
+### 12.3 Open questions
+
+- Which target architectures are mandatory (and voice counts per target)?
+- Is a sample-free design a hard requirement, or are small transient samples acceptable?
+- Source of recordings for Method E (licensing, dry/close-mic requirement).
+- Fixed sample rate (48 kHz) or support for 44.1/96 kHz? (Affects precomputed coefficients
+  and FDTD grid sizes.)
+
+---
+
+## 13. References
+
+- N. H. Fletcher, T. D. Rossing — *The Physics of Musical Instruments*, 2nd ed., Springer,
+  1998 (membranes, timpani, drums: ch. 18).
+- T. D. Rossing — *Science of Percussion Instruments*, World Scientific, 2000.
+- K. Karplus, A. Strong — "Digital Synthesis of Plucked-String and Drum Timbres",
+  *Computer Music Journal* 7(2), 1983.
+- J. Chowning — "The Synthesis of Complex Audio Spectra by Means of Frequency
+  Modulation", *JAES* 21(7), 1973.
+- S. Van Duyne, J. O. Smith — "Physical Modeling with the 2-D Digital Waveguide Mesh",
+  ICMC 1993.
+- J. O. Smith — *Physical Audio Signal Processing* (online book, CCRMA) — waveguides,
+  commuted synthesis, modal synthesis.
+- S. Bilbao — *Numerical Sound Synthesis*, Wiley, 2009 (FDTD membranes, nonlinear plates,
+  stability).
+- S. Bilbao, C. Webb — "Physical Modeling of Timpani Drums in 3D on GPGPUs", *JAES*
+  61(10), 2013.
+- J.-M. Adrien — "The Missing Link: Modal Synthesis", in *Representations of Musical
+  Signals*, MIT Press, 1991.
+- X. Serra, J. O. Smith — "Spectral Modeling Synthesis", *Computer Music Journal* 14(4),
+  1990.
+- R. Roy, T. Kailath — "ESPRIT — Estimation of Signal Parameters via Rotational Invariance
+  Techniques", *IEEE Trans. ASSP* 37(7), 1989.
+- A. Chaigne, V. Doutaut — "Numerical Simulations of Xylophones" (Hertz contact model for
+  mallets), *JASA* 101(1), 1997.
+- K. J. Werner, J. S. Abel, J. O. Smith — "A Physically-Informed, Circuit-Bendable,
+  Digital Model of the Roland TR-808 Bass Drum Circuit", DAFx 2014.
+- V. Zavalishin — *The Art of VA Filter Design* (TPT/ZDF state-variable filter), 2012/2018.
+- J. Parker, V. Zavalishin, E. Le Bivic — "Reducing the Aliasing of Nonlinear Waveshaping
+  Using Continuous-Time Convolution" (ADAA), DAFx 2016.
+- Roland TR-808 and TR-909 service notes (circuit descriptions of the bass drum voices).
