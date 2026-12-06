@@ -192,13 +192,13 @@ impl Dispersion {
             a: [0.0; MAX_SECTIONS],
             z: [0.0; MAX_SECTIONS],
         };
-        for k in 0..m {
+        for (k, a) in chain.a.iter_mut().enumerate().take(m) {
             let f = if m > 1 {
                 k as f64 / (m - 1) as f64
             } else {
                 0.0
             };
-            chain.a[k] = p[2] + (p[3] - p[2]) * f;
+            *a = p[2] + (p[3] - p[2]) * f;
         }
         Dispersion {
             sr,
