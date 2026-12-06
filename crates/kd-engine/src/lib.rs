@@ -11,7 +11,7 @@ const PI: f64 = TAU * 0.5;
 use kd_dsp::{
     BeaterKind, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, ToneFilter, MAX_PARAMS,
 };
-use libm::{cos, tanh};
+use libm::{cos, exp, log10, tanh};
 
 pub const MAX_ELEMENTS: usize = 10;
 pub const VOICES: usize = 16;
@@ -98,6 +98,12 @@ const IDLE: Voice = Voice {
     layer: 0.0,
 };
 
+const COMP_THRESH_DB: f64 = -3.0;
+const COMP_KNEE_DB: f64 = 6.0;
+const COMP_RATIO: f64 = 8.0;
+const COMP_ATTACK_MS: f64 = 0.5;
+const COMP_RELEASE_MS: f64 = 150.0;
+
 pub struct Engine {
     sr: f64,
     pub master: f64,
@@ -110,6 +116,10 @@ pub struct Engine {
     clock: u64,
     seed: u64,
     peak: f64,
+    /// Master compressor gain (linear, 1 = no reduction).
+    cg: f64,
+    /// Gentle master compressor on/off (the tanh safety stage always stays on).
+    pub comp: bool,
 }
 
 impl Engine {
@@ -126,6 +136,8 @@ impl Engine {
             clock: 0,
             seed: 1,
             peak: 0.0,
+            cg: 1.0,
+            comp: true,
         }
     }
 
@@ -267,11 +279,40 @@ impl Engine {
         }
         let m = self.master;
         let mut peak = self.peak;
+        // very gentle feed-forward limiting compressor: untouched below ~-3 dBFS, then a soft
+        // knee into a high ratio with a fast attack and a slow release, so stacked voices are
+        // tamed smoothly instead of being squashed by the tanh stage alone
+        let on = self.comp;
+        let atk = exp(-1.0 / (COMP_ATTACK_MS * 1e-3 * self.sr));
+        let rel = exp(-1.0 / (COMP_RELEASE_MS * 1e-3 * self.sr));
+        let mut g = self.cg;
+        let lo = COMP_THRESH_DB - 0.5 * COMP_KNEE_DB;
+        let lo_lin = exp(lo * core::f64::consts::LN_10 / 20.0);
         for s in out.iter_mut() {
-            let v = m * *s as f64;
+            let mut v = m * *s as f64;
             peak = peak.max(v.abs());
-            *s = tanh(v) as f32; // master gain + soft limiter
+            if on {
+                let lvl = v.abs();
+                let target = if lvl <= lo_lin {
+                    1.0
+                } else {
+                    let x = 20.0 * log10(lvl);
+                    let over = x - COMP_THRESH_DB;
+                    let y = if 2.0 * over > COMP_KNEE_DB {
+                        COMP_THRESH_DB + over / COMP_RATIO
+                    } else {
+                        let k = over + 0.5 * COMP_KNEE_DB;
+                        x + (1.0 / COMP_RATIO - 1.0) * k * k / (2.0 * COMP_KNEE_DB)
+                    };
+                    exp((y - x) * core::f64::consts::LN_10 / 20.0)
+                };
+                let c = if target < g { atk } else { rel };
+                g = c * g + (1.0 - c) * target;
+                v *= g;
+            }
+            *s = tanh(v) as f32; // master gain + soft safety clip
         }
+        self.cg = g;
         self.peak = peak;
     }
 }
@@ -620,5 +661,29 @@ mod tests {
             e.take_peak() > 1.0,
             "a hot patch must read above 1.0 (limiter saturating)"
         );
+    }
+
+    #[test]
+    fn compressor_is_transparent_for_quiet_signals_and_tames_stacked_hits() {
+        let run = |comp: bool, master: f64, n: usize| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.comp = comp;
+            e.master = master;
+            for _ in 0..n {
+                e.trigger(1.0);
+            }
+            let mut buf = vec![0.0f32; 4800];
+            e.process(&mut buf);
+            buf
+        };
+        // a single quiet hit is bit-identical with the compressor on or off
+        assert_eq!(run(true, 0.2, 1), run(false, 0.2, 1));
+        // many stacked voices: peak is lower with the compressor, finite, and never above 1
+        let peak = |b: &[f32]| b.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let (on, off) = (run(true, 0.7, 8), run(false, 0.7, 8));
+        assert!(on.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+        assert!(peak(&on) < peak(&off), "{} vs {}", peak(&on), peak(&off));
     }
 }
