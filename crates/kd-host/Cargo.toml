@@ -10,7 +10,7 @@ kd-dsp = { path = "../kd-dsp" }
 kd-engine = { path = "../kd-engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-cpal = { version = "0.15", optional = true }
+cpal = { version = "0.17", optional = true }
 midir = { version = "0.10", optional = true }
 rtrb = { version = "0.3", optional = true }
 
