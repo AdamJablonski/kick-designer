@@ -9,6 +9,17 @@ their pseudo code, cost and limitations.
 Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal resonators,
 #5 physical modeling.
 
+**Project constraints (decided):**
+
+- **Target**: Raspberry Pi 4 or better (ARM Cortex-A72 or newer, 64-bit Linux, NEON SIMD).
+- **Polyphony**: 16 simultaneous voices.
+- **Fully synthesized**: no sample playback at runtime.
+- **Attack and body may use different methods**: the engine is **modular**, with exciter /
+  attack, body and output-shaping modules combined freely per voice.
+
+Sections 1–11 survey all methods, including some that these constraints rule out.
+[Section 12](#12-target-platform--engine-design) applies the constraints.
+
 ---
 
 ## Contents
@@ -24,7 +35,7 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
 9. [Method G — Hybrid approaches](#9-method-g--hybrid-approaches)
 10. [Instrument recipes](#10-instrument-recipes)
 11. [Architecture viability matrix](#11-architecture-viability-matrix)
-12. [Recommendations & roadmap](#12-recommendations--roadmap)
+12. [Target platform & engine design](#12-target-platform--engine-design)
 13. [References](#13-references)
 
 Pseudo code uses Python-like syntax. `fs` = sample rate, `n` = sample index,
@@ -592,6 +603,11 @@ noise envelope. It is more general (handles pitch glides in the data) but needs 
 parameter streams. That is heavier on memory and less "playable" than a modal table. For
 drums, modal tables are preferred. SMS is useful as an analysis step.
 
+> **Fully-synth note:** recordings are used only offline to derive parameter tables
+> (frequencies, decays, gains). No audio is played back, so this fits the "fully
+> synthesized" constraint. The residual transient below is *not* stored as audio. Model it
+> with a synthesized attack module instead (§12.3).
+
 ### 7.4 Limitations
 
 - Requires good, dry recordings (room reverb looks like extra slow modes).
@@ -724,7 +740,11 @@ f_i = f_i0 * glide
 
 Combine methods so each layer does what it is best at.
 
-### 9.1 Transient sample + synthesized body
+> Under the project constraints (§12), the sample-based variants in 9.1–9.3 are replaced
+> by **synthesized attack modules**. The layering *structure* is kept: a separate attack
+> method in front of, or feeding, a separate body method.
+
+### 9.1 Transient sample + synthesized body *(excluded: uses samples)*
 
 The most common commercial approach for electronic kicks.
 
@@ -736,13 +756,13 @@ out = sample_player(click_sample, velocity)        # 5-30 ms beater/click/noise
 
 Small memory (a few KB per transient), fully tunable body, realistic attack.
 
-### 9.2 Exciter → resonator (sample-excited modal / waveguide)
+### 9.2 Exciter → resonator (sample-excited modal / waveguide) *(use a synthesized exciter instead)*
 
 Use a short recorded or synthesized excitation (hand slap, stick, felt mallet, even a
 kick's click) as the input to a modal bank (Method D/E). The exciter supplies
 realistic contact texture; the resonator supplies tunable, re-strikable body.
 
-### 9.3 Commuted synthesis
+### 9.3 Commuted synthesis *(only with a synthesized body IR, rendered offline; low priority)*
 
 For linear systems the body/shell response commutes with the membrane: convolve the
 excitation with the body impulse response **offline** and store the result as the
@@ -904,48 +924,168 @@ Portability notes:
 
 ---
 
-## 12. Recommendations & roadmap
+## 12. Target platform & engine design
 
-### 12.1 Method choices
+### 12.1 Platform: Raspberry Pi 4 or better
 
-| Goal | Primary method | Fallback (low-end targets) |
-|------|----------------|----------------------------|
-| Electronic kicks (808/909/modern) | A + B with layered click (G.5) | A/B in fixed point |
-| Toms, electronic congas | A with 2–3 inharmonic oscillators, or C | C (2-op) |
-| Acoustic kick | D (4–8 modes) + Hertz/pulse exciter + glide | A + click sample |
-| Conga, darbuka | D/E (12–20 modes) + noise layer + Helmholtz (darbuka) | D with 6–8 modes |
-| Timpani, taiko | D/E (20–40 modes), coupled-mode detune, glide | D with 10–12 modes |
-| Research / premium desktop | F FDTD with nonlinear membrane + air | — |
+| | Raspberry Pi 4 | Raspberry Pi 5 |
+|---|---|---|
+| CPU | 4× Cortex-A72 @ 1.5–1.8 GHz | 4× Cortex-A76 @ 2.4 GHz |
+| SIMD | NEON, 4× float32 | NEON, 4× float32 (≈ 2–3× A72 throughput) |
+| Audio I/O | USB audio interface or I²S DAC HAT | same |
 
-**Core engine recommendation**: one shared **resonator-bank voice** (Method D) plus an
-**oscillator voice** (Methods A/C), with common envelopes, exciters, noise, drive and
-filter modules. This covers every instrument in the scope on every target except the
-smallest MCUs (which get A/B/C). Physical modeling (F) can be a desktop-only extra.
+**Design for the Pi 4. A Pi 5 then simply has headroom.**
 
-### 12.2 Suggested implementation order
+CPU budget estimate per voice at 48 kHz, worst-case patch:
 
-1. **Building blocks** (§2): envelopes, pitch envelope with phase integration, sine
-   table, noise, SVF, complex resonator, soft clip. Include unit tests (frequency, T60,
-   stability at extreme params).
-2. **#2 Subtractive**: analog kick (A) and pinged 808 (B), velocity mapping, click layer.
-   Reference renders for regression tests.
-3. **#3 FM**: 2-op with index envelope and feedback; preset ratios for kick/tom/conga/metal.
-4. **#4 Modal**: resonator bank with Bessel strike weights, exciters, damping, glide,
-   coupled-head detune. Instrument presets for conga, timpani, taiko, darbuka. Then
-   offline analysis tool (E) producing mode tables from recordings.
-5. **#5 Physical modeling**: Hertz mallet for modal first (biggest gain per effort); then
-   Karplus–Strong drum; then an experimental FDTD membrane on desktop.
-6. **Ports**: fixed-point variant of A/B/C, then M4F/M7 float build of D, WASM build.
+| Module | Ops/sample |
+|--------|-----------:|
+| Attack module (noise burst + filter, or FM burst, or mallet) | ~50 |
+| Body: modal bank, 48 modes × ~8 ops | ~400 |
+| Envelopes, glide, control-rate updates (amortised) | ~30 |
+| Drive with 4× oversampling (polyphase up/down + shaper) | ~150 |
+| Tone filter / EQ | ~30 |
+| **Total** | **~660** |
 
-### 12.3 Open questions
+That is ≈ 32 MFLOP/s per voice and ≈ 510 MFLOP/s for 16 voices. A single A72 core does
+roughly 1.5 GFLOP/s in scalar code and several times that with NEON. **All 16 voices
+should fit on one core** at an estimated 30–50% load, leaving other cores for UI, MIDI and
+control. These are paper estimates. Benchmark early (step 1 in §12.6).
 
-- Which target architectures are mandatory (and voice counts per target)?
-- Is a sample-free design a hard requirement, or are small transient samples acceptable?
-- Source of recordings for Method E (licensing, dry/close-mic requirement).
-- Fixed sample rate (48 kHz) or support for 44.1/96 kHz? (Affects precomputed coefficients
-  and FDTD grid sizes.)
+Consequences for method choice:
 
----
+| Method | Status at 16 voices on Pi 4 |
+|--------|-----------------------------|
+| A Subtractive, B pinged resonator, C FM | ✔ trivial |
+| D Modal, up to ~64 modes/voice | ✔ |
+| E Analysis tooling | ✔ offline (runs on the Pi or desktop); runtime = D |
+| F Karplus–Strong drum, Hertz mallet, glide approximation | ✔ |
+| F Waveguide mesh / FDTD membrane | ✘ for 16 voices. A 24×24 FDTD grid is already ~0.4 GFLOP/s per voice. At most 1–2 experimental voices; out of scope for v1 |
+| G Hybrids with samples | ✘ (fully synth). Replaced by synthesized attack modules |
+
+### 12.2 Real-time setup on the Pi
+
+- 64-bit OS (AArch64), float32 DSP throughout. No fixed-point port needed.
+- Audio via ALSA directly or JACK/PipeWire; block size 64–128 frames at 48 kHz
+  (1.3–2.7 ms buffer).
+- Real-time hygiene: `SCHED_FIFO` audio thread, CPU governor `performance`, optionally
+  `isolcpus` to pin the audio thread to a dedicated core, PREEMPT_RT kernel if xruns appear.
+- No allocation, locks or I/O in the audio thread. Parameter changes go through lock-free
+  queues. Voices are preallocated (16 + a few for release/steal tails).
+- Enable flush-to-zero (FZ bit in AArch64 `FPCR`) to avoid denormal slowdowns in long
+  modal tails.
+- NEON: lay out the modal bank as structure-of-arrays and process **4 modes per
+  instruction**. Compilers auto-vectorise this well (`-O3 -mcpu=cortex-a72`). Voice-level
+  parallelism (4 voices per lane) is an alternative but complicates per-voice module
+  choices.
+- If one core is ever insufficient, split voices across two worker threads per block;
+  this costs one block of latency or careful synchronisation, so keep it as a fallback.
+
+### 12.3 Modular voice architecture
+
+Each voice is a fixed graph of **slots**. Each slot holds one module chosen per patch:
+
+```
+                ┌──────────── direct mix (attack_level) ─────────────┐
+trigger ─► ATTACK module ─┤                                         ├─► Σ ─► SHAPER ─► VCA ─► out
+                          └─► excite (excite_level) ─► BODY module ─┘
+                                                          ▲
+   MOD sources (envelopes, pitch env, glide, velocity, random) ──┘ (modulate any parameter)
+```
+
+- **ATTACK** (transient, 0–30 ms): heard directly, and/or used as the body's excitation.
+  The two gains let the same module act as a click layer (909-style), an exciter
+  (modal/808-style), or both.
+- **BODY**: the tonal, decaying part. It either self-generates (oscillator, FM) or rings
+  from the excitation (resonator, modal, KS).
+- **SHAPER**: drive (oversampled), tone filter, EQ, applied to the voice sum.
+- **MOD**: shared envelopes and pitch envelopes, plus velocity and per-hit random offsets.
+
+Module catalogue:
+
+| Slot | Module | Method | Notes |
+|------|--------|--------|-------|
+| ATTACK | Impulse / half-sine pulse | §6.2 | width sets brightness |
+| ATTACK | Filtered noise burst | §2.4, §3 | 909 click, slap crack, darbuka snap |
+| ATTACK | FM burst (high index, fast decay) | §5 | metallic/stick clicks |
+| ATTACK | Hertz mallet / hand | §8.4 | needs body displacement feedback (modal only) |
+| ATTACK | Mini modal (3–6 high modes) | §6 | wood/rim/shell clicks (taiko *kara*, darbuka tek) |
+| BODY | Analog oscillator + pitch env | §3 | 909, modern kicks, 808 bass |
+| BODY | Pinged resonator | §4 | 808 kick/toms |
+| BODY | FM 2-op (+feedback) | §5 | toms, electronic congas |
+| BODY | Modal bank (≤ 64 modes) | §6, §7 | acoustic kick, conga, timpani, taiko, darbuka |
+| BODY | Karplus–Strong drum | §8.1 | noisy/lo-fi drums |
+| BODY add-on | Helmholtz resonator | §10.8 | darbuka, bass strokes |
+| SHAPER | Drive (tanh/asym, 2–4× OS), SVF tone, EQ | §2.5, §2.7 | per voice |
+
+Interface sketch:
+
+```python
+class Module:
+    def prepare(self, fs, max_block): ...        # allocate here, never in process()
+    def trigger(self, hit): ...                  # hit = velocity, position, hardness, random seed
+    def process(self, inp, out, n): ...          # block processing, n ≤ max_block
+    def set_param(self, pid, value): ...         # called between blocks from lock-free queue
+    def is_silent(self) -> bool: ...             # for voice release and mode culling
+
+class Voice:
+    attack: Module; body: Module; shaper: Module
+    attack_level: float; excite_level: float
+    def process(self, out, n):
+        self.attack.process(None, a_buf, n)
+        exc = a_buf * self.excite_level
+        self.body.process(exc, b_buf, n)
+        mix = b_buf + a_buf * self.attack_level
+        self.shaper.process(mix, out, n)
+```
+
+Notes:
+
+- **Hertz mallet** needs per-sample feedback from body displacement. Implement it as a
+  combined `MalletModal` body module rather than breaking the block interface.
+- **Re-trigger**: `trigger()` on a ringing voice adds excitation without resetting the
+  body state (modal/resonator bodies). Oscillator bodies may reset phase. This is a
+  per-module option.
+- **Voice allocation**: 16 voices. Same-note re-strike reuses its voice (drum behavior).
+  Stealing picks the quietest voice, with a 2–5 ms fade.
+- **Patch = module choices + parameters**. Instrument recipes in §10 become presets.
+
+### 12.4 Method choices per instrument
+
+| Instrument | ATTACK | BODY | Extras |
+|------------|--------|------|--------|
+| 808 kick | half-sine pulse (excite only) | pinged resonator | onset bend, soft clip |
+| 909 kick | pulse + HP noise burst (direct) | analog osc + pitch env | drive |
+| Modern kick | noise/FM burst (direct) | analog osc, 2 pitch envs | heavy OS drive |
+| Acoustic kick | Hertz mallet or pulse + noise click | modal 4–8 modes, detuned pair | glide 3–8% |
+| Conga | pulse (contact time by stroke) + noise crack for slap | modal 12–20 | position random, mute = damping |
+| Timpani | felt pulse / Hertz mallet | modal 20–40 near-harmonic | pedal glide, rolls without reset |
+| Taiko | hard pulse + mini-modal wood (kara) | modal 15–30, detuned head pairs | strong glide, slow recovery |
+| Darbuka | pulse; tek: pulse + mini-modal shell + noise snap | modal 10–20 + Helmholtz | doum/tek/ka presets |
+
+### 12.5 Assumptions
+
+- Mode tables derived offline from recordings (Method E) count as synthesis parameters,
+  not samples. If that is not acceptable, use analytical and hand-tuned tables only.
+- Sample rate 48 kHz. 44.1/96 kHz supported by recomputing coefficients at `prepare()`.
+- Implementation language not yet chosen. C++ or Rust both suit the real-time and NEON
+  requirements.
+
+### 12.6 Roadmap
+
+1. **Engine skeleton + benchmark**: ALSA/JACK host, voice allocator, module interface, a
+   modal bank of 48 modes × 16 voices with OS drive on a Pi 4. Confirms the §12.1 budget
+   before committing further.
+2. **Building blocks** (§2) with unit tests: frequency accuracy, T60, stability at
+   extreme parameters, no denormal slowdowns.
+3. **#2 Subtractive**: analog-oscillator body, pinged-resonator body, pulse and noise-burst
+   attacks. 808/909/modern kick presets.
+4. **#3 FM**: FM body and FM-burst attack.
+5. **#4 Modal**: modal bank body (NEON), strike position, damping/choke, glide,
+   detuned head pairs, Helmholtz add-on, mini-modal attack. Conga/timpani/taiko/darbuka
+   presets. Then the offline analysis tool (E) for mode tables.
+6. **#5 Physical modeling**: Hertz `MalletModal` body, Karplus–Strong drum body.
+   FDTD/mesh only as a later single-voice experiment.
 
 ## 13. References
 
