@@ -1,0 +1,8 @@
+//! Allocation-free, `no_std` synthesis methods. Streaming (per-sample) so they can run in
+//! an audio callback; verified against the Python reference (`spec/golden.json`).
+#![cfg_attr(not(test), no_std)]
+
+pub mod methods;
+pub mod util;
+
+pub use methods::{Hit, Method, MAX_PARAMS};
