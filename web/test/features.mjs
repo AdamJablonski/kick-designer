@@ -50,10 +50,10 @@ await p.mouse.click(5, 760);
 await p.waitForTimeout(400); // let the debounced preview from earlier edits finish
 await p.keyboard.press('s'); await p.waitForTimeout(150);
 const st = await p.textContent('#status');
-if (!/D · \+2 st/.test(st)) fail.push(`key s status: ${st}`);
+if (!/D \(\+2 st\)/.test(st)) fail.push(`key s status: ${st}`);
 await p.keyboard.press('x'); await p.keyboard.press('a'); await p.waitForTimeout(150);
 const st2 = await p.textContent('#status');
-if (!/C · \+12 st/.test(st2)) fail.push(`octave status: ${st2}`);
+if (!/C \(\+12 st\)/.test(st2)) fail.push(`octave status: ${st2}`);
 // octave keys work right after using a dropdown and a number field (focus must not swallow them)
 await p.fill('#oct', '0'); await p.keyboard.press('Enter');
 await p.selectOption('#preset', '1'); await p.keyboard.press('z');

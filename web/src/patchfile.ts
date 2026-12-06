@@ -1,0 +1,40 @@
+// The lab's saved file (format v2). The top level (master, beater, reverb, voice, patch) is the part
+// crates/kd-host reads (PatchFile); the rest is lab state. Version 1 files (no voice / kit / patterns) load too.
+// No DOM: callers refresh the panels after `applyPatchFile`.
+import { Sound, defaultBeater, defaultReverb } from './engine';
+import { kitFromJson, kitToJson } from './kit';
+import { validMods, validWheel } from './mods';
+import { normaliseSeq } from './seq';
+import { Lab, syncLocks } from './state';
+import { clamp } from './util';
+
+export function toPatchFile(lab: Lab) {
+  syncLocks();
+  return {
+    version: 2, name: lab.name, master: lab.master,
+    beater: lab.base.beater, reverb: lab.bus.reverb,
+    voice: { choke: lab.base.choke, steal: lab.bus.steal, duck: lab.bus.duck },
+    patch: lab.base.patch,
+    aphex: lab.aphex, pitch_scale: lab.pitchScale, seq: lab.seq,
+    kit: kitToJson(lab.kit), kit_on: lab.kitOn,
+    mods: { seed: lab.modSeed, entries: lab.mods }, wheel: lab.wheel,
+  };
+}
+
+/** Load a parsed file into `lab`; false (and `lab` untouched) if it is not a patch file. */
+export function applyPatchFile(lab: Lab, j: any): boolean {
+  if (!j || !Array.isArray(j.patch)) return false;
+  const patch = (j.patch as Sound['patch']).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
+  lab.base = { patch, beater: { ...defaultBeater(), ...(j.beater ?? {}) }, choke: +j.voice?.choke || 0 };
+  lab.bus = { reverb: { ...defaultReverb(), ...(j.reverb ?? {}) }, steal: j.voice?.steal === 'quietest' ? 'quietest' : 'oldest', duck: clamp(+j.voice?.duck || 0, 0, 1) };
+  if (Number.isFinite(j.master)) lab.master = j.master;
+  if (typeof j.name === 'string') lab.name = j.name;
+  if (j.aphex) Object.assign(lab.aphex, j.aphex);
+  if (Number.isFinite(j.pitch_scale)) lab.pitchScale = j.pitch_scale > 4 ? j.pitch_scale / 100 : j.pitch_scale; // v1 stored percent
+  lab.seq = normaliseSeq(j.seq) ?? lab.seq;
+  if (j.kit) lab.kit = kitFromJson(j.kit);
+  if (typeof j.kit_on === 'boolean') lab.kitOn = j.kit_on;
+  if (j.mods) { lab.mods = validMods(j.mods.entries, patch.length); lab.modSeed = j.mods.seed ?? 0; }
+  if (j.wheel) lab.wheel = validWheel(j.wheel);
+  return true;
+}

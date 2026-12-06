@@ -30,7 +30,7 @@ class KD extends AudioWorkletProcessor {
     else if (m.type === 'trigger') this.x.kd_trigger(m.velocity);
   }
   process(_i, outputs) {
-    const out = outputs[0][0];
+    const out = outputs[0][0], outR = outputs[0][1] ?? null; // stereo: left, right
     if (this.x) {
       const n = out.length;
       let pos = 0;
@@ -38,12 +38,12 @@ class KD extends AudioWorkletProcessor {
         while (this.q.length && this.q[0].at <= currentFrame + pos) this.apply(this.q.shift());
         let end = n;
         if (this.q.length && this.q[0].at < currentFrame + n) end = Math.max(pos + 1, this.q[0].at - currentFrame);
-        this.x.kd_process(end - pos);
+        this.x.kd_process_stereo(end - pos);
         out.set(new Float32Array(this.x.memory.buffer, this.x.kd_out_ptr(), end - pos), pos);
+        if (outR) outR.set(new Float32Array(this.x.memory.buffer, this.x.kd_out_r_ptr(), end - pos), pos);
         this.peak = Math.max(this.peak, this.x.kd_take_peak());
         pos = end;
       }
-      for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
       // pre-limiter peak for the lab's clipping indicator, reported about every 30 ms
       if (++this.blocks >= 12) { this.port.postMessage({ type: 'peak', value: this.peak }); this.peak = 0; this.blocks = 0; }
     }

@@ -174,7 +174,7 @@ impl Contact {
                 let hp = x - self.lp_a;
                 self.lp_b = self.a_lp * self.lp_b + (1.0 - self.a_lp) * hp;
                 let f = 0.2 * rise * self.env * self.lp_b;
-                self.env *= self.env_mul;
+                crate::util::decay(&mut self.env, self.env_mul);
                 (f, 4.0 * f)
             }
             _ => {
@@ -234,8 +234,8 @@ impl ToneFilter {
         if !self.on {
             return x;
         }
-        self.z1 = (1.0 - self.a) * x + self.a * self.z1;
-        self.z2 = (1.0 - self.a) * self.z1 + self.a * self.z2;
+        self.z1 = crate::util::flush((1.0 - self.a) * x + self.a * self.z1);
+        self.z2 = crate::util::flush((1.0 - self.a) * self.z1 + self.a * self.z2);
         x + self.mix * (self.z2 - x)
     }
 }

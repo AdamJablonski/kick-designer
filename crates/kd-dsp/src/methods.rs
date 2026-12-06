@@ -6,7 +6,7 @@
 //! time. That costs one 0.4 s render per hit; fine offline, to be moved off the audio thread.
 use libm::{cos, exp, rint, sin, tanh};
 
-use crate::util::{decay_mul, soft_drive, Click, TAU};
+use crate::util::{decay, decay_mul, flush, soft_drive, Click, TAU};
 
 pub const MAX_PARAMS: usize = 32;
 const NORM_SECONDS: f64 = 0.4;
@@ -26,9 +26,10 @@ pub enum Method {
     Modal = 4,
     Reson = 5,
     Fm = 6,
+    Fm4 = 7,
 }
 
-pub const METHODS: [Method; 7] = [
+pub const METHODS: [Method; 8] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -36,6 +37,7 @@ pub const METHODS: [Method; 7] = [
     Method::Modal,
     Method::Reson,
     Method::Fm,
+    Method::Fm4,
 ];
 
 impl Method {
@@ -51,10 +53,11 @@ impl Method {
             "modal",
             "reson",
             "fm",
+            "fm4",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 24, 11][self as usize]
+        [8, 7, 9, 25, 22, 24, 11, 18][self as usize]
     }
 }
 
@@ -100,8 +103,8 @@ impl Osc {
         let f = self.f_end * (1.0 + self.ratio_m1 * self.env);
         self.phase += f / self.sr;
         let y = sin(TAU * self.phase) * self.amp;
-        self.env *= self.env_mul;
-        self.amp *= self.amp_mul;
+        decay(&mut self.env, self.env_mul);
+        decay(&mut self.amp, self.amp_mul);
         y
     }
 }
@@ -144,8 +147,8 @@ impl Duffing {
     #[inline]
     fn step(&mut self) {
         let a = -self.c1 * self.v - self.c2 * self.x * (1.0 + self.nl * self.x * self.x);
-        self.v += a * self.dt; // semi-implicit (symplectic) Euler
-        self.x += self.v * self.dt;
+        self.v = flush(self.v + a * self.dt); // semi-implicit (symplectic) Euler
+        self.x = flush(self.x + self.v * self.dt);
     }
     #[inline]
     fn core(&mut self) -> f64 {
@@ -249,10 +252,16 @@ impl Dispersion {
     #[inline]
     fn tick(&mut self) -> f64 {
         let n = self.n;
-        let c = self.chirp() * self.gain * self.env;
+        // once the chirp envelope has decayed to 0 the allpass chain no longer matters: skip it
+        let c = if self.env > 0.0 {
+            self.chirp() * self.gain * self.env
+        } else {
+            self.n += 1;
+            0.0
+        };
         let tail = sin(TAU * self.tail_f * n as f64 / self.sr) * self.tail_env * self.tail_level;
-        self.env *= self.env_mul;
-        self.tail_env *= self.tail_mul;
+        decay(&mut self.env, self.env_mul);
+        decay(&mut self.tail_env, self.tail_mul);
         c + tail
     }
 }
@@ -307,7 +316,7 @@ impl Cycle {
         let s = sin(TAU * phi);
         let shaped = tanh(4.0 * s) / tanh(4.0);
         let y = ((1.0 - morph) * s + morph * shaped) * self.amp * self.amp_lin[self.ci];
-        self.amp *= self.amp_mul;
+        decay(&mut self.amp, self.amp_mul);
         self.n += 1;
         y
     }
@@ -369,9 +378,9 @@ impl Modal {
         for i in 0..N_MODES {
             self.phase[i] += self.f0 * self.ratio[i] * g / self.sr;
             x += self.gain_i[i] * sin(TAU * self.phase[i]) * self.amp[i];
-            self.amp[i] *= self.mul[i];
+            decay(&mut self.amp[i], self.mul[i]);
         }
-        self.genv *= self.gmul;
+        decay(&mut self.genv, self.gmul);
         x
     }
     #[inline]
@@ -420,7 +429,7 @@ impl Reson {
         for i in 0..N_RES {
             let y = self.c1[i] * self.y1[i] - self.c2[i] * self.y2[i] + self.b[i] * x;
             self.y2[i] = self.y1[i];
-            self.y1[i] = y;
+            self.y1[i] = flush(y);
             s += y;
         }
         s
@@ -475,10 +484,111 @@ impl Fm {
         self.pm += f * self.mod_ratio / self.sr;
         self.m = sin(TAU * self.pm + self.fb * self.m);
         let y = sin(TAU * self.pc + self.idx * self.m) * self.amp;
-        self.env *= self.env_mul;
-        self.idx *= self.idx_mul;
-        self.amp *= self.amp_mul;
+        decay(&mut self.env, self.env_mul);
+        decay(&mut self.idx, self.idx_mul);
+        decay(&mut self.amp, self.amp_mul);
         y
+    }
+}
+
+// ---------------------------------------------------------------------------- fm4
+/// Modulators of ops 1..3 (op 4 has only self-feedback) and the carrier set, per algorithm.
+/// Bit k-1 set = op k. Mirrors `ALGOS` in `experiments/kdeval/synth/fm.py`.
+const FM4_ALGOS: [([u8; 3], u8); 8] = [
+    ([0b0010, 0b0100, 0b1000], 0b0001), // 0: 4 > 3 > 2 > 1
+    ([0b0010, 0b1100, 0b0000], 0b0001), // 1: (3 + 4) > 2 > 1
+    ([0b0110, 0b0000, 0b1000], 0b0001), // 2: 4 > 3 > 1, 2 > 1
+    ([0b1110, 0b0000, 0b0000], 0b0001), // 3: 2, 3, 4 > 1
+    ([0b0010, 0b0000, 0b1000], 0b0101), // 4: 2 > 1, 4 > 3
+    ([0b1000, 0b1000, 0b1000], 0b0111), // 5: 4 > 1, 2, 3
+    ([0b0000, 0b0000, 0b1000], 0b0111), // 6: 4 > 3, plus 1 and 2
+    ([0b0000, 0b0000, 0b0000], 0b1111), // 7: additive
+];
+
+/// 4-operator FM with 8 algorithms. Params: f_end, ratio, tau_ms, t60, algo, r2..r4, i2..i4
+/// (index as modulator, level index/12 as carrier), d2..d4 (decay ms), fb (op 4), click,
+/// click_ms, drive.
+#[derive(Clone)]
+struct Fm4 {
+    sr: f64,
+    f_end: f64,
+    ratio_m1: f64,
+    env: f64,
+    env_mul: f64,
+    ratio: [f64; 4],
+    phase: [f64; 4],
+    amp: [f64; 4],
+    amp_mul: [f64; 4],
+    idx: [f64; 4],
+    mods: [u8; 3],
+    carriers: u8,
+    inv_n: f64,
+    fb: f64,
+    s4: f64,
+}
+
+impl Fm4 {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let algo = (rint(p[4]) as i64).clamp(0, 7) as usize;
+        let (mods, carriers) = FM4_ALGOS[algo];
+        Fm4 {
+            sr,
+            f_end: p[0],
+            ratio_m1: p[1] - 1.0,
+            env: 1.0,
+            env_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            ratio: [1.0, p[5], p[6], p[7]],
+            phase: [0.0; 4],
+            amp: [1.0; 4],
+            amp_mul: [
+                decay_mul(p[3], sr),
+                exp(-1.0 / (p[11] * 1e-3 * sr)),
+                exp(-1.0 / (p[12] * 1e-3 * sr)),
+                exp(-1.0 / (p[13] * 1e-3 * sr)),
+            ],
+            idx: [1.0, p[8], p[9], p[10]],
+            mods,
+            carriers,
+            inv_n: 1.0 / carriers.count_ones() as f64,
+            fb: p[14],
+            s4: 0.0,
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let f = self.f_end * (1.0 + self.ratio_m1 * self.env);
+        for k in 0..4 {
+            self.phase[k] += f * self.ratio[k] / self.sr;
+        }
+        let mut o = [0.0f64; 4];
+        let mut y = 0.0;
+        for k in (0..4).rev() {
+            let s = if k == 3 {
+                self.s4 = sin(TAU * self.phase[3] + self.fb * self.s4);
+                self.s4
+            } else {
+                let mut m = 0.0;
+                for (j, oj) in o.iter().enumerate() {
+                    if self.mods[k] & (1 << j) != 0 {
+                        m += oj;
+                    }
+                }
+                sin(TAU * self.phase[k] + m)
+            };
+            o[k] = self.idx[k] * self.amp[k] * s;
+            if self.carriers & (1 << k) != 0 {
+                y += if k == 0 {
+                    self.amp[0] * s
+                } else {
+                    self.idx[k] / 12.0 * self.amp[k] * s
+                };
+            }
+        }
+        decay(&mut self.env, self.env_mul);
+        for k in 0..4 {
+            decay(&mut self.amp[k], self.amp_mul[k]);
+        }
+        y * self.inv_n
     }
 }
 
@@ -494,6 +604,7 @@ enum Src {
     Modal(Modal),
     Reson(Reson),
     Fm(Fm),
+    Fm4(Fm4),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -520,7 +631,7 @@ impl Hit {
             Method::Duffing => Duffing::norm(p, sr),
             Method::Dispersion => Dispersion::norm(p, sr),
             Method::Modal => Modal::norm(p, sr),
-            Method::Osc | Method::Cycle | Method::Reson | Method::Fm => 1.0,
+            Method::Osc | Method::Cycle | Method::Reson | Method::Fm | Method::Fm4 => 1.0,
         }
     }
 
@@ -560,6 +671,11 @@ impl Hit {
                 Click::new(p[8], p[9], 3000.0, sr, seed),
                 p[10],
             ),
+            Method::Fm4 => (
+                Src::Fm4(Fm4::new(p, sr)),
+                Click::new(p[15], p[16], 3000.0, sr, seed),
+                p[17],
+            ),
         };
         Hit {
             src,
@@ -585,6 +701,7 @@ impl Hit {
             Src::Modal(s) => s.tick(),
             Src::Reson(s) => s.tick(exc),
             Src::Fm(s) => s.tick(),
+            Src::Fm4(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();

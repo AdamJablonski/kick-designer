@@ -11,9 +11,12 @@ import numpy as np
 from kdeval import N, SR
 from kdeval.synth.beater import KINDS, RESON, contact, render_reson, tone_filter
 from kdeval.synth.experiments import EXPERIMENTS
-from kdeval.synth.fm import FM, render_fm
+from kdeval.synth.fm import FM, FM4, render_fm, render_fm4
 
 NO_CLICK = {"click": 0.0}
+# parameters that scale with pitch when a note is transposed (single source for the lab and kd-host)
+PITCH = {"osc": ["f_end"], "duffing": ["f0"], "dispersion": ["tail_f"], "cycle": ["f_start", "f_end"],
+         "modal": ["f0"], "reson": ["f0"], "fm": ["f_end"], "fm4": ["f_end"]}
 
 
 def case(spec, render, u):
@@ -45,12 +48,18 @@ def main(out):
     rng = np.random.default_rng(2024)
     doc = {"sr": SR, "n": N, "methods": {}}
     # the resonator bank and FM are methods here but not a kdeval fitting target (it needs an excitation)
-    for name, (spec, render) in {**EXPERIMENTS, "reson": (RESON, render_reson), "fm": (FM, render_fm)}.items():
+    for name, (spec, render) in {**EXPERIMENTS, "reson": (RESON, render_reson), "fm": (FM, render_fm), "fm4": (FM4, render_fm4)}.items():
         cases = [case(spec, render, np.full(spec.dim, 0.5))]
         for _ in range(3):
             cases.append(case(spec, render, rng.uniform(0.05, 0.95, spec.dim)))
+        if name == "fm4":  # one case per algorithm (slot 4 is `algo`)
+            for a in range(8):
+                u = rng.uniform(0.05, 0.95, spec.dim)
+                u[4] = a / 7
+                cases.append(case(spec, render, u))
         doc["methods"][name] = {
-            "spec": [{"name": n, "lo": lo, "hi": hi, "scale": k} for n, lo, hi, k in spec.items],
+            "spec": [{"name": n, "lo": lo, "hi": hi, "scale": k} | ({"pitch": True} if n in PITCH.get(name, []) else {})
+                     for n, lo, hi, k in spec.items],
             "cases": cases}
     doc["beater"] = beater_cases()
     with open(out, "w") as f:

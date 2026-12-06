@@ -1,0 +1,121 @@
+// The lab's state, what is derived from it, and the change hub. Panels read and write `lab`, then call
+// `changed()`; listeners (audio sync, preview, panel redraws) subscribe with `onChange`.
+//
+// The "edit context" decides which Sound the sound panels (elements, parameters, beater, choke) edit:
+// the base patch, a kit slot, or a sequencer step's parameter locks. For locks the panels edit a copy
+// (`view`) and every change is diffed against the base into the step's locks.
+import { Bus, Patch, Sound, Spec, cloneSound, defaultBeater, defaultBus, emptyPatch } from './engine';
+import { Kit, PlayContext, resolveNote } from './kit';
+import { BeaterWheel, ModEntry, applyMods, applyWheel, emptyWheel } from './mods';
+import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks } from './notes';
+import { Seq, newSeq } from './seq';
+
+export interface Preset {
+  name: string; group?: string; inspiration: string; master: number;
+  beater?: Partial<Sound['beater']>; reverb?: Partial<Bus['reverb']>; choke?: number; patch: Patch;
+}
+
+export type Edit =
+  | { kind: 'base' }
+  | { kind: 'slot'; note: number }
+  | { kind: 'lock'; pattern: number; step: number; view: Sound };
+
+export interface Lab {
+  spec: Spec; presets: Preset[];
+  /** The edited sound (what the panels show in base mode). */
+  base: Sound;
+  bus: Bus;
+  master: number; vel: number;
+  aphex: AphexSettings;
+  /** 1 = 12 notes per octave. */
+  pitchScale: number;
+  kit: Kit; kitOn: boolean;
+  seq: Seq;
+  mods: ModEntry[]; modSeed: number; knob: number;
+  wheel: BeaterWheel; wheelKnob: number;
+  /** Notes of the last played note or chord (what exports render). */
+  chord: number[];
+  name: string;
+  edit: Edit;
+  /** Selected element row. */
+  sel: number;
+}
+
+export let lab: Lab;
+
+export function initLab(spec: Spec, presets: Preset[]) {
+  lab = {
+    spec, presets,
+    base: { patch: emptyPatch(spec), beater: defaultBeater(), choke: 0 },
+    bus: defaultBus(), master: 0.7, vel: 0.9,
+    aphex: defaultAphex(), pitchScale: 1,
+    kit: {}, kitOn: true,
+    seq: newSeq(),
+    mods: [], modSeed: 0, knob: 0,
+    wheel: emptyWheel(), wheelKnob: 0,
+    chord: [0], name: 'kick', edit: { kind: 'base' }, sel: 0,
+  };
+}
+
+/** The base sound with the mod knob and beater wheel applied. */
+export const effectiveBase = (): Sound => ({
+  patch: applyMods(lab.spec, lab.base.patch, lab.mods, lab.knob),
+  beater: applyWheel(lab.base.beater, lab.wheel, lab.wheelKnob),
+  choke: lab.base.choke,
+});
+export const playContext = (): PlayContext => ({
+  spec: lab.spec, base: effectiveBase(), kit: lab.kit, kitOn: lab.kitOn, aphex: lab.aphex, pitchScale: lab.pitchScale,
+});
+/** What a note plays (kit slot or transposed / varied patch), with optional step locks. */
+export const noteSound = (note: number, locks?: Locks): Sound => resolveNote(playContext(), note, locks);
+
+/** The Sound the sound panels edit. */
+export function editing(): Sound {
+  const e = lab.edit;
+  if (e.kind === 'slot') return lab.kit[e.note]?.sound ?? lab.base;
+  if (e.kind === 'lock') return e.view;
+  return lab.base;
+}
+/** True when panels must not change structure (method, shape kind): only lockable values may change. */
+export const lockEditing = () => lab.edit.kind === 'lock';
+
+export function setEdit(e: Edit | { kind: 'lockstep'; pattern: number; step: number }) {
+  syncLocks(); // keep what was edited in the context being left
+  if (e.kind === 'lockstep') {
+    const st = lab.seq.patterns[e.pattern].steps[e.step];
+    lab.edit = { kind: 'lock', pattern: e.pattern, step: e.step, view: applyLocks(lab.spec, cloneSound(lab.base), st.locks) };
+  } else lab.edit = e;
+  lab.sel = Math.min(lab.sel, editing().patch.length - 1);
+  changed();
+}
+
+/** What the preview shows: the sound being edited, as it plays. */
+export function previewSound(): Sound {
+  const e = lab.edit;
+  if (e.kind === 'slot') return editing();
+  if (e.kind === 'lock') {
+    syncLocks();
+    const st = lab.seq.patterns[e.pattern].steps[e.step];
+    return noteSound(st.note, st.locks);
+  }
+  return lab.aphex.on ? noteSound(lab.chord[0]) : effectiveBase();
+}
+
+// ---- change hub ----------------------------------------------------------------------------------
+const listeners: (() => void)[] = [];
+export const onChange = (f: () => void) => { listeners.push(f); };
+/** Record the lock view's differences from the base on its step (no-op outside lock mode). Called by
+ *  `changed()` and `setEdit()`, and by every reader of step locks (transport, exports, save, the lock
+ *  buttons), so a lock edit is never lost even if a code path forgets to call `changed()`. */
+export function syncLocks() {
+  const e = lab.edit;
+  if (e.kind !== 'lock') return;
+  const st = lab.seq.patterns[e.pattern].steps[e.step];
+  const locks = diffLocks(lab.spec, lab.base, e.view);
+  st.locks = Object.keys(locks).length ? locks : undefined;
+}
+/** Call after any change to `lab`: records p-locks, then notifies listeners (audio, preview, panels). */
+export function changed() {
+  syncLocks();
+  for (const f of listeners) f();
+}

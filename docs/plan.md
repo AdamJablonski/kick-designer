@@ -329,17 +329,21 @@ Known open items:
 
 | Area | Features | Size / cost |
 |------|----------|-------------|
-| Synthesis | 7 methods: osc, Duffing, dispersion, cycle, modal, resonator bank, **FM (2-op + feedback)**; ≤ 10 elements per voice; attack 0–5 ms | Rust `no_std`, Python parity ≤ 5e-10 |
+| Synthesis | 8 methods: osc, Duffing, dispersion, cycle, modal, resonator bank, FM (2-op + feedback), **FM4 (4-op, 8 algorithms)**; ≤ 10 elements per voice; attack 0–5 ms; **per-element shaper (fold / crush / decimate / asym) and pan** | Rust `no_std`, Python parity ≤ 5e-10 |
 | Strike | 5 beaters (felt, metal ball, plastic, wood stick, brush), hardness / tick / tone | per voice |
-| Master | FDN reverb (room / hall / plate), **gentle limiting compressor**, tanh safety, clip meter | one instance |
-| Playing | Chromatic keys (Z/X octave), chords, **pitch scaling** (100 % = 12 notes per octave), **Aphex mode** (every note its own variation, reroll / adopt) | main thread |
-| Sequencer | **16 steps**: note, velocity, BPM, swing, random pattern, shift-click = last note, sample-accurate in the worklet, **seamless 1-bar loop WAV** | main thread + worklet |
+| Master | **Stereo** FDN reverb (room / hall / plate) with **ducking**, gentle limiting compressor (stereo-linked), tanh safety, clip meter | one instance |
+| Voices | 16, **choke groups (1–8)**, **stealing: oldest / quietest** | per engine |
+| Playing | Chromatic keys (Z/X octave), chords, pitch scaling, Aphex mode (reroll / adopt), **kit mode (a sound per key; store last note / a preset / a preset group; edit a slot)**, **Web MIDI in + clock sync** | main thread |
+| Sequencer | **4 patterns A–D + chain**, 16 steps: note, velocity, **probability, ratchet, nudge (micro-timing), parameter locks**; BPM, swing, copy pattern, seamless chain loop WAV | main thread + worklet |
 | Variation | Mod knob + random mod table (save / load), beater wheel | main thread |
 | Presets | 91 in 12 groups, incl. 10 bass guitar, 10 deep drums, 10 minimal / FM-altered, 8 multi-method stacks | `make_presets.py` |
-| Export | WAV / AIFF 24-bit 48 kHz, note or chord, loop | main thread |
+| Export | WAV / AIFF 24-bit 48 kHz **stereo**, note or chord, chain loop; patch JSON v2 (read by `kd-host`) | main thread |
+| Research | **Results sheet**: every preset rendered dry, peak / RMS / attack / centroid / T60 / pitch start–end, sortable, CSV | main thread |
+| Pi target | **`kd-host`: `kd-render` (patch file → WAV), `kd-bench` (16-voice CPU profile)** | std |
 
-Tests: cargo (parity, engine, reverb, compressor), pytest (30), WASM golden + presets (Node), three Playwright
-suites (smoke, features, sequencer/Aphex/pitch).
+Tests: cargo (parity, engine: stereo / choke / steal / duck / shaper / compressor, kd-host), pytest (32), WASM golden +
+presets (Node), four Playwright suites (smoke, features, sequencer/Aphex/pitch, lab: p-locks / kit / patterns /
+ratchet / save-load / results / MIDI mock).
 
 ### E.2 Suggested next features (complexity S < 1 day, M 1–3 days, L ≥ 1 week)
 
@@ -361,3 +365,35 @@ suites (smoke, features, sequencer/Aphex/pitch).
 Recommended order: 3 → 1 → 7 → 8 → 5 → 2 → 4, then 6 and 11. Items 1–4 and 7–8 are UI and scheduling only (the
 engine already keeps a patch per voice). Items 5, 6 and 9 need Rust DSP, Python references and parity tests like
 every method so far.
+
+### E.3 Status of E.2 (implemented)
+
+All twelve are in, with these limits:
+
+| # | Done | Not done / limits |
+|---|------|-------------------|
+| 1 | P-locks on any value (gain, times, pan, shape amount, parameters, beater, choke); edit a step's locks with the normal panels | Method and shape kind cannot be locked (structure) |
+| 2 | "Store last note" freezes the note's Aphex variation (and pitch) into a kit slot, which can then be edited | |
+| 3 | Kit per key, saved with the patch or alone (`kit.json`); auto-kit from a preset group | |
+| 4 | Patterns A–D, chain string (e.g. `AABC`), probability, ratchet 1–4 | 16 steps per pattern (64 via chain) |
+| 5 | fold / crush / decimate / asym per element | |
+| 6 | `fm4` with 8 algorithms + feedback | No cross-element modulation (see synthesis §16.5) |
+| 7 | Choke groups, steal policy, nudge ±½ step | |
+| 8 | Web MIDI notes and clock / start / stop | No MIDI out, no CC mapping |
+| 9 | Per-element pan, stereo reverb | |
+| 10 | Reverb ducking from the dry signal | Not multiband |
+| 11 | `kd-host` render + bench | No OSC / MIDI server or audio I/O yet; Pi numbers still to measure |
+| 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
+
+Lab code layout (web/src): `state.ts` (all lab state, edit context, change hub) · `engine.ts` (types, WASM
+packing, offline renderer) · pure models `notes.ts`, `seq.ts`, `kit.ts`, `mods.ts`, `metrics.ts`, `patchfile.ts` (saved file schema), `fields.ts` (per-element value fields), `util.ts` · audio
+`player.ts`, `transport.ts`, `midi.ts` · `panels/*` (DOM per panel) · `main.ts` (wiring only).
+
+Adding a per-element value (e.g. a filter cutoff): one entry in `web/src/fields.ts` (key, WASM slot, range,
+getter / setter, drag rule) gives packing, p-locks and the element-table column; on the Rust side add the
+field to `kd_engine::Element`, read its slot in `kd-wasm` (raise `STRIDE` in both places; the lab refuses to
+start if they disagree) and, if saved files should carry it, to `kd-host`'s `ElementJson`.
+
+P-locks: the panels edit a copy of the base sound; `syncLocks()` (state.ts) stores its differences on the
+step. `changed()`, `setEdit()` and every reader of step locks (transport, exports, save, lock buttons) call
+it, so an edit is kept even on a path that forgets `changed()` (that path only misses the preview update).

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/kd-dsp", "crates/kd-engine", "crates/kd-wasm"]
+members = ["crates/kd-dsp", "crates/kd-engine", "crates/kd-wasm", "crates/kd-host"]
 
 [workspace.package]
 version = "0.1.0"

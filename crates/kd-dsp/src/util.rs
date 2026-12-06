@@ -2,6 +2,30 @@ use libm::{cos, exp, pow, sin, tanh};
 
 pub const TAU: f64 = core::f64::consts::TAU;
 
+/// Below this a decaying state is set to exactly 0 (-400 dB, far below audibility). Without it,
+/// envelopes and filter states decay into denormal numbers, which are many times slower on x86
+/// (also in WebAssembly in the browser, where flush-to-zero cannot be switched on).
+pub const TINY: f64 = 1e-20;
+
+/// `x *= mul` for a positive decaying envelope, snapped to 0 once it is inaudible.
+#[inline]
+pub fn decay(x: &mut f64, mul: f64) {
+    *x *= mul;
+    if *x < TINY {
+        *x = 0.0;
+    }
+}
+
+/// A filter state snapped to 0 once it is inaudible.
+#[inline]
+pub fn flush(x: f64) -> f64 {
+    if x.abs() < TINY {
+        0.0
+    } else {
+        x
+    }
+}
+
 /// Per-sample multiplier giving a 60 dB fall in `t60` seconds.
 #[inline]
 pub fn decay_mul(t60: f64, sr: f64) -> f64 {
@@ -74,8 +98,8 @@ impl HighPass {
     #[inline]
     pub fn tick(&mut self, x: f64) -> f64 {
         let y = self.b0 * x + self.z1;
-        self.z1 = self.b1 * x - self.a1 * y + self.z2;
-        self.z2 = self.b2 * x - self.a2 * y;
+        self.z1 = flush(self.b1 * x - self.a1 * y + self.z2);
+        self.z2 = flush(self.b2 * x - self.a2 * y);
         y
     }
 }
@@ -119,6 +143,9 @@ impl Click {
         }
         let y = self.level * self.hp.tick(self.rng.gauss() * self.env);
         self.env *= self.mul;
+        if self.env < 1e-7 {
+            self.level = 0.0; // -140 dB: the burst is over; stop generating noise
+        }
         y
     }
 }

@@ -1,0 +1,74 @@
+// Bus panel (reverb, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
+// Both edit engine-wide / note-level settings in `lab`, never the sound being edited.
+import { DEFAULT_TIMES, REVERBS } from '../engine';
+import { aphexVary, noteLabel } from '../notes';
+import { changed, lab, setEdit } from '../state';
+import { $, attachDrag, clamp, linDrag, num, status } from '../ui';
+
+const rvSel = () => $<HTMLSelectElement>('rvkind');
+export function showBus() {
+  const r = lab.bus.reverb;
+  rvSel().value = r.kind;
+  $<HTMLInputElement>('rvtime').value = String(r.time);
+  $<HTMLInputElement>('rvmix').value = String(r.mix);
+  $<HTMLInputElement>('rvdamp').value = String(r.damp);
+  $('rvdb').textContent = r.mix > 0 ? `${(20 * Math.log10(r.mix)).toFixed(1)} dB` : '−∞ dB';
+  $<HTMLInputElement>('duck').value = String(lab.bus.duck);
+  $<HTMLSelectElement>('steal').value = lab.bus.steal;
+}
+
+export function bindBus() {
+  REVERBS.forEach(n => rvSel().add(new Option(n, n)));
+  const time = $<HTMLInputElement>('rvtime'), mix = $<HTMLInputElement>('rvmix'), damp = $<HTMLInputElement>('rvdamp');
+  const read = (typeChanged = false) => {
+    const kind = rvSel().value;
+    lab.bus.reverb = {
+      kind,
+      time: typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(time.value, 4), 0.1, 12),
+      mix: clamp(num(mix.value, 0.04), 0, 1),
+      damp: clamp(num(damp.value, 0.4), 0, 0.98),
+    };
+    showBus(); changed();
+  };
+  rvSel().onchange = () => read(true);
+  for (const el of [time, mix, damp]) el.onchange = () => read();
+  attachDrag(time, (v0, dy, fine) => +clamp(v0 * Math.pow(2, (dy * (fine ? 0.2 : 1)) / 100), 0.1, 12).toFixed(2));
+  // logarithmic: 60 px = x2 (6 dB); from 0 it starts at -60 dB, and dragging below -60 dB turns it off
+  attachDrag(mix, (v0, dy, fine) => {
+    const v = (v0 > 0 ? v0 : 0.001) * Math.pow(2, dy / (fine ? 300 : 60));
+    return v < 0.001 ? 0 : +clamp(v, 0.001, 1).toPrecision(3);
+  });
+  attachDrag(damp, linDrag(0, 0.98));
+  const duck = $<HTMLInputElement>('duck');
+  duck.onchange = () => { lab.bus.duck = clamp(num(duck.value, 0), 0, 1); showBus(); changed(); };
+  attachDrag(duck, linDrag(0, 1, 2));
+  $<HTMLSelectElement>('steal').onchange = e => { lab.bus.steal = (e.target as HTMLSelectElement).value === 'quietest' ? 'quietest' : 'oldest'; changed(); };
+}
+
+// ---- Aphex mode + pitch scaling ------------------------------------------------------------
+export function showNotes() {
+  const a = lab.aphex;
+  $<HTMLInputElement>('aphex').checked = a.on;
+  $<HTMLInputElement>('apdepth').value = String(a.depth);
+  $<HTMLInputElement>('apbeat').checked = a.beaters;
+  $('apseed').textContent = `seed ${a.seed}`;
+  $<HTMLInputElement>('pscale').value = String(Math.round(lab.pitchScale * 100));
+}
+export function bindNotes() {
+  const a = () => lab.aphex;
+  $<HTMLInputElement>('aphex').onchange = e => { a().on = (e.target as HTMLInputElement).checked; changed(); };
+  $<HTMLInputElement>('apbeat').onchange = e => { a().beaters = (e.target as HTMLInputElement).checked; changed(); };
+  const depth = $<HTMLInputElement>('apdepth');
+  depth.onchange = () => { a().depth = clamp(num(depth.value, 0.35), 0, 1); showNotes(); changed(); };
+  attachDrag(depth, linDrag(0, 1));
+  $('apreroll').onclick = () => { a().seed = ((Math.random() * 1e9) | 0) + 1; showNotes(); changed(); };
+  $('apadopt').onclick = () => {
+    // the last played note's variation becomes the base sound (pitch stays as edited)
+    lab.base = aphexVary(lab.spec, lab.base, lab.chord[0], a());
+    a().on = false; showNotes(); setEdit({ kind: 'base' });
+    status(`adopted the variation of ${noteLabel([lab.chord[0]])}; Aphex mode off`);
+  };
+  const ps = $<HTMLInputElement>('pscale');
+  ps.onchange = () => { lab.pitchScale = clamp(num(ps.value, 100), -400, 400) / 100; showNotes(); changed(); };
+  attachDrag(ps, (v0, dy, fine) => Math.round(clamp(v0 + dy / (fine ? 5 : 1), -400, 400)));
+}

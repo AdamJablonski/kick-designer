@@ -9,13 +9,27 @@
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
-    BeaterKind, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, ToneFilter, MAX_PARAMS,
+    BeaterKind, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
+    ToneFilter, MAX_PARAMS,
 };
 use libm::{cos, exp, log10, tanh};
 
 pub const MAX_ELEMENTS: usize = 10;
 pub const VOICES: usize = 16;
 pub const FADE_MS: f64 = 20.0;
+/// A choked voice fades by 60 dB over this time.
+pub const CHOKE_MS: f64 = 5.0;
+/// Internal block for the mono path (stack scratch for the right channel).
+const CHUNK: usize = 256;
+
+/// Which voice to take when all 16 are busy.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Steal {
+    /// The voice started longest ago.
+    Oldest,
+    /// The voice with the lowest recent peak level (least audible cut).
+    Quietest,
+}
 
 #[derive(Clone, Copy)]
 pub struct Element {
@@ -30,6 +44,11 @@ pub struct Element {
     /// Precomputed peak-normalisation gain from `Hit::norm` (computed off the audio thread);
     /// `0.0` = unknown, in which case `trigger` probes synchronously (fine offline, not in real time).
     pub norm: f64,
+    /// Waveshaper on the element's source, before its gain.
+    pub shape: Shape,
+    /// Stereo position -1 (left) .. 1 (right). Balance law: centre = full level on both sides,
+    /// so the mono output is unchanged by the stereo engine.
+    pub pan: f64,
 }
 
 impl Element {
@@ -42,7 +61,16 @@ impl Element {
         attack_ms: 0.0,
         params: [0.0; MAX_PARAMS],
         norm: 0.0,
+        shape: Shape::OFF,
+        pan: 0.0,
     };
+}
+
+/// Balance-law gains `(left, right)` for a pan position.
+#[inline]
+pub fn pan_gains(pan: f64) -> (f64, f64) {
+    let p = pan.clamp(-1.0, 1.0);
+    ((1.0 - p).min(1.0), (1.0 + p).min(1.0))
 }
 
 /// The thing that strikes the instrument; applies to every element (see `kd_dsp::beater`).
@@ -77,9 +105,19 @@ struct Voice {
     attack: [usize; MAX_ELEMENTS],
     gain: [f64; MAX_ELEMENTS],
     hits: [Option<Hit>; MAX_ELEMENTS],
+    shape: [Shaper; MAX_ELEMENTS],
+    pl: [f64; MAX_ELEMENTS],
+    pr: [f64; MAX_ELEMENTS],
     contact: Contact,
     tone: ToneFilter,
+    tone_r: ToneFilter,
     layer: f64,
+    /// Choke group (0 = none); a new hit in the same group fades this voice out.
+    choke: u8,
+    releasing: bool,
+    rel: f64,
+    /// Peak level of the last rendered block (for `Steal::Quietest`).
+    level: f64,
 }
 
 // A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
@@ -93,9 +131,17 @@ const IDLE: Voice = Voice {
     attack: [0; MAX_ELEMENTS],
     gain: [0.0; MAX_ELEMENTS],
     hits: [NO_HIT; MAX_ELEMENTS],
+    shape: [Shaper::OFF; MAX_ELEMENTS],
+    pl: [1.0; MAX_ELEMENTS],
+    pr: [1.0; MAX_ELEMENTS],
     contact: Contact::IDLE,
     tone: ToneFilter::OFF,
+    tone_r: ToneFilter::OFF,
     layer: 0.0,
+    choke: 0,
+    releasing: false,
+    rel: 1.0,
+    level: 0.0,
 };
 
 const COMP_THRESH_DB: f64 = -3.0;
@@ -120,6 +166,13 @@ pub struct Engine {
     cg: f64,
     /// Gentle master compressor on/off (the tanh safety stage always stays on).
     pub comp: bool,
+    /// Choke group given to the next triggered voice (0 = none). Part of the patch, so each kit
+    /// slot can have its own (e.g. closed hat chokes open hat).
+    pub choke: u8,
+    pub steal: Steal,
+    /// Reverb ducking 0..1: the wet signal is pulled down while the dry signal is loud.
+    pub duck: f64,
+    duck_env: f64,
 }
 
 impl Engine {
@@ -138,6 +191,10 @@ impl Engine {
             peak: 0.0,
             cg: 1.0,
             comp: true,
+            choke: 0,
+            steal: Steal::Oldest,
+            duck: 0.0,
+            duck_env: 0.0,
         }
     }
 
@@ -164,20 +221,38 @@ impl Engine {
         self.voices.iter().filter(|v| v.active).count()
     }
 
-    /// Start the patch on a free voice (or steal the oldest). `velocity` scales every element.
-    pub fn trigger(&mut self, velocity: f64) {
-        let mut idx = 0;
-        let mut oldest = u64::MAX;
-        for (i, v) in self.voices.iter().enumerate() {
-            if !v.active {
-                idx = i;
-                break;
+    /// A free voice, else a voice already fading out (choked), else one chosen by `steal`.
+    fn pick_voice(&self) -> usize {
+        if let Some(i) = self.voices.iter().position(|v| !v.active) {
+            return i;
+        }
+        let key = |v: &Voice| -> (u8, f64) {
+            let rank = if v.releasing { 0 } else { 1 };
+            match self.steal {
+                Steal::Oldest => (rank, v.started as f64),
+                Steal::Quietest => (rank, v.level),
             }
-            if v.started < oldest {
-                oldest = v.started;
-                idx = i;
+        };
+        let mut best = 0;
+        for i in 1..VOICES {
+            let (a, b) = (key(&self.voices[i]), key(&self.voices[best]));
+            if a.0 < b.0 || (a.0 == b.0 && a.1 < b.1) {
+                best = i;
             }
         }
+        best
+    }
+
+    /// Start the patch on a free voice (or steal one, see [`Steal`]). `velocity` scales every element.
+    pub fn trigger(&mut self, velocity: f64) {
+        if self.choke > 0 {
+            for v in self.voices.iter_mut() {
+                if v.active && v.choke == self.choke {
+                    v.releasing = true;
+                }
+            }
+        }
+        let idx = self.pick_voice();
         self.clock += 1;
         let sr = self.sr;
         let (patch, voice) = (&self.patch, &mut self.voices[idx]);
@@ -188,6 +263,11 @@ impl Engine {
             .wrapping_add(1442695040888963407);
         voice.contact = Contact::new(b.kind, b.hardness, velocity, sr, self.seed >> 11);
         voice.tone = ToneFilter::new(b.kind, b.hardness, velocity, b.tone, sr);
+        voice.tone_r = voice.tone.clone();
+        voice.choke = self.choke;
+        voice.releasing = false;
+        voice.rel = 1.0;
+        voice.level = 0.0;
         voice.layer = if b.kind == BeaterKind::None {
             0.0
         } else {
@@ -213,24 +293,78 @@ impl Engine {
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
                 voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
                 voice.gain[e] = el.gain * velocity;
+                voice.shape[e] = Shaper::new(el.shape);
+                (voice.pl[e], voice.pr[e]) = pan_gains(el.pan);
             } else {
                 voice.hits[e] = None;
             }
         }
     }
 
-    /// Render `out.len()` mono samples (overwrites `out`).
+    /// Render `out.len()` mono samples (overwrites `out`). Identical to the stereo engine's
+    /// mid signal through a mono reverb, so a centred patch sounds the same in mono and stereo.
     pub fn process(&mut self, out: &mut [f32]) {
-        let fade = (FADE_MS * 1e-3 * self.sr) as usize;
-        for s in out.iter_mut() {
-            *s = 0.0;
+        let mut right = [0.0f32; CHUNK];
+        for l in out.chunks_mut(CHUNK) {
+            let r = &mut right[..l.len()];
+            self.render(l, r, false);
         }
+    }
+
+    /// Render a stereo block (overwrites both; equal lengths).
+    pub fn process_stereo(&mut self, left: &mut [f32], right: &mut [f32]) {
+        assert_eq!(left.len(), right.len());
+        self.render(left, right, true);
+    }
+
+    fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
+        self.render_voices(l, r);
+        // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
+        // after the voices have ended
+        let sr = self.sr;
+        self.rv.configure(self.reverb, sr);
+        let reverb_on = self.reverb.kind != ReverbKind::Off;
+        let mix = self.reverb.mix;
+        let (datk, drel) = (exp(-1.0 / (2e-3 * sr)), exp(-1.0 / (150e-3 * sr)));
+        for (sl, sr_) in l.iter_mut().zip(r.iter_mut()) {
+            let (dl, dr) = (*sl as f64, *sr_ as f64);
+            let mid = 0.5 * (dl + dr);
+            let duck = if self.duck > 0.0 {
+                let a = mid.abs();
+                let c = if a > self.duck_env { datk } else { drel };
+                self.duck_env = c * self.duck_env + (1.0 - c) * a;
+                1.0 - self.duck.clamp(0.0, 1.0) * (2.0 * self.duck_env).min(1.0)
+            } else {
+                1.0
+            };
+            if stereo {
+                let (wl, wr) = if reverb_on {
+                    self.rv.tick_stereo(mid)
+                } else {
+                    (0.0, 0.0)
+                };
+                *sl = (dl + mix * wl * duck) as f32;
+                *sr_ = (dr + mix * wr * duck) as f32;
+            } else {
+                let w = if reverb_on { self.rv.tick(mid) } else { 0.0 };
+                *sl = (mid + mix * w * duck) as f32;
+            }
+        }
+        self.master_stage(l, if stereo { Some(r) } else { None });
+    }
+
+    fn render_voices(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let fade = (FADE_MS * 1e-3 * self.sr) as usize;
+        let rel_mul = exp(-6.907755 / (CHOKE_MS * 1e-3 * self.sr)); // -60 dB over CHOKE_MS
+        l.fill(0.0);
+        r.fill(0.0);
         for v in self.voices.iter_mut().filter(|v| v.active) {
             let mut any = false;
-            for (i, o) in out.iter_mut().enumerate() {
+            let mut level = 0.0f64;
+            for (i, (ol, or)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
                 let age = v.age + i;
                 let (force, layer) = v.contact.tick();
-                let mut acc = 0.0;
+                let (mut al, mut ar) = (0.0, 0.0);
                 for e in 0..MAX_ELEMENTS {
                     if let Some(h) = v.hits[e].as_mut() {
                         if age < v.delay[e] {
@@ -242,7 +376,7 @@ impl Engine {
                             continue;
                         }
                         any = true;
-                        let mut y = h.tick_with(force) * v.gain[e];
+                        let mut y = v.shape[e].tick(h.tick_with(force)) * v.gain[e];
                         if a < v.attack[e] {
                             // raised-cosine fade-in over the first attack_ms
                             y *= 0.5 * (1.0 - cos(PI * a as f64 / v.attack[e] as f64));
@@ -252,31 +386,35 @@ impl Engine {
                             // half-Hann fade-out over the last FADE_MS
                             y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
                         }
-                        acc += y;
+                        al += y * v.pl[e];
+                        ar += y * v.pr[e];
                     }
                 }
-                let acc = v.tone.tick(acc) + v.layer * layer;
-                *o += acc as f32;
+                let lay = v.layer * layer;
+                let (mut yl, mut yr) = (v.tone.tick(al) + lay, v.tone_r.tick(ar) + lay);
+                if v.releasing {
+                    v.rel *= rel_mul;
+                    yl *= v.rel;
+                    yr *= v.rel;
+                }
+                level = level.max(yl.abs()).max(yr.abs());
+                *ol += yl as f32;
+                *or += yr as f32;
             }
-            v.age += out.len();
-            if !any {
+            v.age += l.len();
+            v.level = level;
+            if !any || (v.releasing && v.rel < 1e-4) {
                 v.active = false;
+                v.releasing = false;
                 for h in v.hits.iter_mut() {
                     *h = None;
                 }
             }
         }
-        // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
-        // after the voices have ended
-        let sr = self.sr;
-        self.rv.configure(self.reverb, sr);
-        if self.reverb.kind != ReverbKind::Off {
-            let mix = self.reverb.mix;
-            for s in out.iter_mut() {
-                let dry = *s as f64;
-                *s = (dry + mix * self.rv.tick(dry)) as f32;
-            }
-        }
+    }
+
+    /// Master gain, the gentle limiting compressor (stereo-linked) and the tanh safety stage.
+    fn master_stage(&mut self, l: &mut [f32], mut r: Option<&mut [f32]>) {
         let m = self.master;
         let mut peak = self.peak;
         // very gentle feed-forward limiting compressor: untouched below ~-3 dBFS, then a soft
@@ -288,11 +426,12 @@ impl Engine {
         let mut g = self.cg;
         let lo = COMP_THRESH_DB - 0.5 * COMP_KNEE_DB;
         let lo_lin = exp(lo * core::f64::consts::LN_10 / 20.0);
-        for s in out.iter_mut() {
-            let mut v = m * *s as f64;
-            peak = peak.max(v.abs());
+        for i in 0..l.len() {
+            let vl = m * l[i] as f64;
+            let vr = r.as_deref().map_or(vl, |r| m * r[i] as f64);
+            let lvl = vl.abs().max(vr.abs());
+            peak = peak.max(lvl);
             if on {
-                let lvl = v.abs();
                 let target = if lvl <= lo_lin {
                     1.0
                 } else {
@@ -308,9 +447,12 @@ impl Engine {
                 };
                 let c = if target < g { atk } else { rel };
                 g = c * g + (1.0 - c) * target;
-                v *= g;
             }
-            *s = tanh(v) as f32; // master gain + soft safety clip
+            let gain = if on { g } else { 1.0 };
+            l[i] = tanh(vl * gain) as f32; // master gain + soft safety clip
+            if let Some(r) = r.as_deref_mut() {
+                r[i] = tanh(vr * gain) as f32;
+            }
         }
         self.cg = g;
         self.peak = peak;
@@ -336,6 +478,8 @@ mod tests {
                 p
             },
             norm: 0.0,
+            shape: Shape::OFF,
+            pan: 0.0,
         };
     }
 
@@ -416,6 +560,10 @@ mod tests {
                     0.1, 1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
                 ],
                 Method::Fm => &[60.0, 3.0, 10.0, 0.4, 1.41, 4.0, 40.0, 0.3, 0.0, 5.0, 2.0],
+                Method::Fm4 => &[
+                    60.0, 3.0, 10.0, 0.4, 2.0, 1.41, 2.0, 3.5, 4.0, 2.0, 3.0, 40.0, 80.0, 30.0,
+                    0.3, 0.0, 5.0, 2.0,
+                ],
             };
             p[..set.len()].copy_from_slice(set);
             e.patch[i] = Element {
@@ -427,6 +575,8 @@ mod tests {
                 attack_ms: 0.0,
                 params: p,
                 norm: 0.0,
+                shape: Shape::OFF,
+                pan: 0.0,
             };
         }
         e.trigger(1.0);
@@ -470,6 +620,8 @@ mod tests {
                     params: p,
                     attack_ms: 0.0,
                     norm: n,
+                    shape: Shape::OFF,
+                    pan: 0.0,
                 };
                 e.trigger(1.0);
                 out.push(render(&mut e, 4096));
@@ -522,6 +674,8 @@ mod tests {
             attack_ms: 0.0,
             params: p,
             norm: 0.0,
+            shape: Shape::OFF,
+            pan: 0.0,
         };
     }
 
@@ -686,5 +840,175 @@ mod tests {
         let (on, off) = (run(true, 0.7, 8), run(false, 0.7, 8));
         assert!(on.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
         assert!(peak(&on) < peak(&off), "{} vs {}", peak(&on), peak(&off));
+    }
+
+    fn stereo(e: &mut Engine, n: usize) -> (std::vec::Vec<f32>, std::vec::Vec<f32>) {
+        let (mut l, mut r) = (std::vec![0.0f32; n], std::vec![0.0f32; n]);
+        for (a, b) in l.chunks_mut(128).zip(r.chunks_mut(128)) {
+            e.process_stereo(a, b);
+        }
+        (l, r)
+    }
+
+    #[test]
+    fn centred_stereo_equals_mono_and_pan_moves_the_image() {
+        let mk = |pan: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].pan = pan;
+            e.trigger(1.0);
+            e
+        };
+        let mono = render(&mut mk(0.0), 4800);
+        let (l, r) = stereo(&mut mk(0.0), 4800);
+        assert_eq!(l, mono, "centre pan, no reverb: stereo = mono");
+        assert_eq!(r, mono);
+        let (l, r) = stereo(&mut mk(-1.0), 4800);
+        assert!(r.iter().all(|v| *v == 0.0), "hard left: right silent");
+        assert_eq!(l, mono, "hard left keeps full level on the left");
+        let (l, r) = stereo(&mut mk(0.5), 4800);
+        let e = |x: &[f32]| x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
+        assert!(e(&r) > e(&l) && e(&l) > 0.0);
+    }
+
+    #[test]
+    fn stereo_reverb_is_wide_and_its_mid_matches_mono() {
+        let mut e = Engine::new_const();
+        e.set_sample_rate(24000.0);
+        e.reverb = ReverbSettings {
+            kind: ReverbKind::Hall,
+            time: 2.0,
+            mix: 0.3,
+            damp: 0.4,
+        };
+        let mut rv = Reverb::new_const();
+        rv.configure(e.reverb, 24000.0);
+        let mut rv2 = Reverb::new_const();
+        rv2.configure(e.reverb, 24000.0);
+        let (mut diff, mut side) = (0.0f64, 0.0f64);
+        for i in 0..6000 {
+            let x = if i == 0 { 1.0 } else { 0.0 };
+            let m = rv.tick(x);
+            let (l, r) = rv2.tick_stereo(x);
+            diff = diff.max((0.5 * (l + r) - m).abs());
+            side += (l - r).abs();
+        }
+        assert!(diff < 1e-12, "{diff}");
+        assert!(side > 0.1, "stereo tail must differ between channels");
+    }
+
+    #[test]
+    fn choke_group_cuts_the_previous_voice_quickly() {
+        let run = |choke: u8| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].dur_ms = 2000.0;
+            e.patch[0].params[3] = 1.5; // long t60
+            e.choke = choke;
+            e.trigger(1.0);
+            render(&mut e, 2400);
+            e.patch[0].enabled = false; // second hit: silent patch, only its choke acts
+            e.patch[1] = e.patch[0];
+            e.trigger(1.0);
+            render(&mut e, 1200); // 50 ms
+            let tail = render(&mut e, 1200);
+            tail.iter().fold(0.0f32, |m, v| m.max(v.abs()))
+        };
+        assert!(run(0) > 0.05, "no choke: the first hit rings on");
+        assert!(run(3) < 1e-3, "same choke group: the first hit is cut");
+    }
+
+    #[test]
+    fn quietest_steal_keeps_the_loud_voices() {
+        let mut e = Engine::new_const();
+        e.set_sample_rate(24000.0);
+        kick(&mut e);
+        e.patch[0].dur_ms = 3000.0;
+        e.patch[0].params[3] = 1.8;
+        e.steal = Steal::Quietest;
+        // voice 0 is loud and oldest, the rest progressively quieter
+        for k in 0..VOICES {
+            e.trigger(if k == 0 { 1.0 } else { 0.05 });
+        }
+        render(&mut e, 256);
+        let loud_started = e.voices[0].started;
+        e.trigger(1.0);
+        assert!(
+            e.voices
+                .iter()
+                .any(|v| v.active && v.started == loud_started),
+            "loud voice kept"
+        );
+        let mut o = Engine::new_const();
+        o.set_sample_rate(24000.0);
+        kick(&mut o);
+        o.patch[0].dur_ms = 3000.0;
+        for k in 0..VOICES {
+            o.trigger(if k == 0 { 1.0 } else { 0.05 });
+        }
+        render(&mut o, 256);
+        let first = o.voices[0].started;
+        o.trigger(1.0);
+        assert!(
+            !o.voices.iter().any(|v| v.active && v.started == first),
+            "oldest stolen"
+        );
+    }
+
+    #[test]
+    fn ducking_pulls_the_reverb_down_under_the_hit() {
+        // wet = (reverb on) - (reverb off), at low master so tanh is close to linear
+        let run = |duck: f64, kind: ReverbKind| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.comp = false;
+            e.master = 0.05;
+            e.reverb = ReverbSettings {
+                kind,
+                time: 2.0,
+                mix: 0.5,
+                damp: 0.3,
+            };
+            e.duck = duck;
+            e.trigger(1.0);
+            render(&mut e, 4800)
+        };
+        let dry = run(0.0, ReverbKind::Off);
+        let wet = |duck: f64| {
+            let y = run(duck, ReverbKind::Plate);
+            y.iter()
+                .zip(&dry)
+                .map(|(a, b)| ((a - b) as f64).powi(2))
+                .sum::<f64>()
+        };
+        let (w0, w1) = (wet(0.0), wet(1.0));
+        assert!(w1 < 0.5 * w0, "ducked wet {w1} vs {w0}");
+    }
+
+    #[test]
+    fn shaper_changes_the_element_and_off_does_not() {
+        let run = |shape: Shape| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].params[4] = 0.0; // no click: the source stays within ±1
+            e.patch[0].shape = shape;
+            e.trigger(1.0);
+            render(&mut e, 2400)
+        };
+        let plain = run(Shape::OFF);
+        let fold = run(Shape {
+            kind: kd_dsp::ShapeKind::Fold,
+            amount: 0.0,
+        });
+        assert_eq!(plain, fold, "fold at amount 0 is transparent");
+        let crushed = run(Shape {
+            kind: kd_dsp::ShapeKind::Crush,
+            amount: 1.0,
+        });
+        assert_ne!(plain, crushed);
     }
 }

@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node test/wasm_golden.mjs && node test/presets.mjs",
-    "test:browser": "npm run build && node test/smoke.mjs && node test/features.mjs . && node test/seq.mjs ."
+    "test:browser": "npm run build && node test/smoke.mjs && node test/features.mjs . && node test/seq.mjs . && node test/lab.mjs ."
   },
   "devDependencies": {
     "typescript": "5.6.3",

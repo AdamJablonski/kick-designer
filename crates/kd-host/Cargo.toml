@@ -1,0 +1,12 @@
+[package]
+name = "kd-host"
+description = "Native host for the kick engine: lab patch files, offline render, CPU benchmark (Raspberry Pi target)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kd-dsp = { path = "../kd-dsp" }
+kd-engine = { path = "../kd-engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
