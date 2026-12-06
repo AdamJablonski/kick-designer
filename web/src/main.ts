@@ -198,11 +198,14 @@ addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.t
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Escape') && e.target instanceof HTMLInputElement && e.target.id !== 'chain') e.target.blur(); });
 attachDrag(oct, (v0, dy) => clamp(Math.round(v0 + dy / 25), -3, 3));
 
+/** MIDI sustain pedal held: MIDI notes are ghost notes, like Shift on the keyboard. */
+let sustain = false;
 $('midi').onclick = async () => {
   const tempo = new ClockTempo();
   const sync = () => $<HTMLInputElement>('midisync').checked;
   const conn = await connectMidi({
-    noteOn: (n, v) => { trackNote(n, `midi${n}`); playKey(n, Math.max(0.05, v)); },
+    sustain: d => { sustain = d; },
+    noteOn: (n, v) => { trackNote(n, `midi${n}`); playKey(n, Math.max(0.05, v), sustain); },
     noteOff: n => held.delete(`midi${n}`),
     clock: () => {
       if (!sync()) return;

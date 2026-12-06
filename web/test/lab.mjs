@@ -203,6 +203,15 @@ await p.click('#midi'); await p.waitForTimeout(200);
 if (await p.isHidden('#midiin')) fail.push('MIDI input list not shown');
 await p.evaluate(() => window.__midi([0x90, 64, 100])); await p.waitForTimeout(100);
 if ((await p.textContent('#lastnote')) !== 'E (+4 st)') fail.push('MIDI note 64: ' + await p.textContent('#lastnote'));
+// the sustain pedal acts as Shift: ghost notes while it is down
+await p.evaluate(() => { window.__midi([0xb0, 64, 127]); window.__midi([0x90, 65, 100]); });
+if (!/ghost/.test(await p.textContent('#status'))) fail.push('sustain down: not a ghost note: ' + await p.textContent('#status'));
+await p.evaluate(() => { window.__midi([0xb0, 64, 0]); window.__midi([0x90, 66, 100]); });
+if (/ghost/.test(await p.textContent('#status'))) fail.push('sustain up: still ghost: ' + await p.textContent('#status'));
+// Shift-click on a step: puts the last note there and shows the step's parameters (p-lock edit)
+await p.locator('#seqgrid .stepbtn').nth(6).click({ modifiers: ['Shift'] });
+if (!/p-locks of step 7/.test(await p.textContent('#edittxt'))) fail.push('shift-click step edit bar: ' + await p.textContent('#edittxt'));
+await p.click('#editdone');
 await p.check('#midisync');
 await p.evaluate(async () => {
   window.__midi([0xfa]);

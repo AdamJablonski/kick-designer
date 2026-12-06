@@ -27,7 +27,14 @@ export function renderSeq() {
     const b = document.createElement('button'); b.className = 'stepbtn' + (st.on ? ' on' : '') + (i % 4 === 0 ? ' beat' : '');
     b.textContent = String(i + 1);
     b.onclick = e => {
-      if (e.shiftKey) { st.note = lab.chord[0]; st.on = true; } else st.on = !st.on;
+      if (e.shiftKey) {
+        // Shift-click: the last played note goes on this step, and the panels show the step's sound (its locks)
+        st.note = lab.chord[0]; st.on = true;
+        setEdit({ kind: 'lockstep', pattern: lab.seq.edit, step: i });
+        renderSeq(); changed();
+        return;
+      }
+      st.on = !st.on;
       renderSeq(); changed();
     };
     cell(head.insertCell(), b);
