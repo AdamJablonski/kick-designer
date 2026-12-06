@@ -396,6 +396,11 @@ getter / setter, drag rule) gives packing, p-locks and the element-table column;
 field to `kd_engine::Element`, read its slot in `kd-wasm` (raise `STRIDE` in both places; the lab refuses to
 start if they disagree) and, if saved files should carry it, to `kd-host`'s `ElementJson`.
 
+P-locks are relative to the sound the step's note plays (its kit slot, else the patch): opening a step copies that sound
+(`ref`) with the locks on, and `syncLocks()` diffs the edited copy against `ref`, so changing the base while a step
+is open adds no locks. A lock plays exactly: in Aphex mode it overrides the note's variation, before pitch
+transpose.
+
 P-locks: the panels edit a copy of the base sound; `syncLocks()` (state.ts) stores its differences on the
 step. `changed()`, `setEdit()` and every reader of step locks (transport, exports, save, lock buttons) call
 it, so an edit is kept even on a path that forgets `changed()` (that path only misses the preview update).

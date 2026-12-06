@@ -51,6 +51,8 @@ export function renderSeq() {
         const v = clamp(num(inp.value, st[key] as number), lo, hi);
         (st as any)[key] = isInt ? Math.round(v) : +v.toFixed(3);
         inp.value = String(st[key]); if (key === 'note') inp.title = noteLabel([st.note]);
+        // the step's locks are relative to its note's sound (kit slot or patch): reopen them on the new one
+        if (key === 'note' && lab.edit.kind === 'lock' && lab.edit.pattern === lab.seq.edit && st === pat().steps[lab.edit.step]) { setEdit({ kind: 'lockstep', pattern: lab.edit.pattern, step: lab.edit.step }); return; }
         changed();
       };
       attachDrag(inp, (v0, dy, fine) => {
