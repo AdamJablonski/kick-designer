@@ -109,6 +109,7 @@ pub struct Engine {
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
+    peak: f64,
 }
 
 impl Engine {
@@ -124,6 +125,7 @@ impl Engine {
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
+            peak: 0.0,
         }
     }
 
@@ -133,6 +135,12 @@ impl Engine {
 
     pub fn sample_rate(&self) -> f64 {
         self.sr
+    }
+
+    /// Highest level reached before the limiter (master gain applied) since the last call, then
+    /// reset. Above 1.0 the limiter is saturating: audible clipping.
+    pub fn take_peak(&mut self) -> f64 {
+        core::mem::take(&mut self.peak)
     }
 
     /// Silence the reverb tail (e.g. before an offline render).
@@ -258,9 +266,13 @@ impl Engine {
             }
         }
         let m = self.master;
+        let mut peak = self.peak;
         for s in out.iter_mut() {
-            *s = tanh(m * *s as f64) as f32; // master gain + soft limiter
+            let v = m * *s as f64;
+            peak = peak.max(v.abs());
+            *s = tanh(v) as f32; // master gain + soft limiter
         }
+        self.peak = peak;
     }
 }
 
@@ -588,5 +600,25 @@ mod tests {
             "the hall must still ring after the kick has ended"
         );
         assert!(wet.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn peak_meter_reports_pre_limiter_level_and_resets() {
+        let mut e = Engine::new_const();
+        e.set_sample_rate(24000.0);
+        kick(&mut e);
+        e.master = 0.5;
+        e.trigger(1.0);
+        render(&mut e, 4800);
+        let quiet = e.take_peak();
+        assert!(quiet > 0.1 && quiet < 1.0, "{quiet}");
+        assert_eq!(e.take_peak(), 0.0, "reading the meter resets it");
+        e.master = 8.0;
+        e.trigger(1.0);
+        render(&mut e, 4800);
+        assert!(
+            e.take_peak() > 1.0,
+            "a hot patch must read above 1.0 (limiter saturating)"
+        );
     }
 }

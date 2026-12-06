@@ -77,6 +77,29 @@ await p.waitForTimeout(500);
 const bw1 = await p.evaluate(() => document.getElementById('wave').toDataURL());
 const bv = await p.textContent('#bkval');
 if (brows < 4 || bw0 === bw1 || bv !== '0.90') fail.push(`beater wheel failed rows=${brows} changed=${bw0 !== bw1} val=${bv}`);
+// chord: keys pressed together (held) are exported together
+await p.selectOption('#preset', { label: 'Sub only' }); await p.waitForTimeout(300);
+await p.fill('#oct', '0'); await p.keyboard.press('Enter');
+await p.keyboard.down('a'); await p.keyboard.down('d'); await p.keyboard.down('g');
+await p.keyboard.up('a'); await p.keyboard.up('d'); await p.keyboard.up('g');
+const chordLabel = await p.textContent('#lastnote');
+if (chordLabel !== 'C E G (+0 +4 +7 st)') fail.push('chord label: ' + chordLabel);
+const [cd] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
+if (!/_chord_C-E-G\.wav$/.test(cd.suggestedFilename())) fail.push('chord export name: ' + cd.suggestedFilename());
+await cd.saveAs(outDir + '/chord.wav');
+// a later single note starts a new group (after the chord window and with nothing held)
+await p.waitForTimeout(400); await p.keyboard.press('s');
+const single = await p.textContent('#lastnote');
+if (single !== 'D (+2 st)') fail.push('after chord, single note label: ' + single);
+
+// clipping indicator: hot patch lights it red, a quiet one does not
+await p.selectOption('#preset', { label: 'Gabber' }); await p.waitForTimeout(300);
+await p.fill('#master', '0.2'); await p.keyboard.press('Enter'); await p.waitForTimeout(2300);
+const quiet = await p.getAttribute('#led', 'class');
+await p.fill('#master', '2'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+const hot = await p.getAttribute('#led', 'class'); const hotTxt = await p.textContent('#peaktxt');
+if (!/ok/.test(quiet)) fail.push('quiet level should be green: ' + quiet);
+if (!/clip/.test(hot) || !/CLIP/.test(hotTxt)) fail.push(`clip indicator: ${hot} ${hotTxt}`);
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

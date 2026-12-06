@@ -107,6 +107,12 @@ pub extern "C" fn kd_trigger(velocity: f64) {
     unsafe { ENGINE.trigger(velocity) }
 }
 
+/// Highest pre-limiter level since the last call (> 1.0 = the limiter is saturating).
+#[no_mangle]
+pub extern "C" fn kd_take_peak() -> f64 {
+    unsafe { ENGINE.take_peak() }
+}
+
 /// Silence the reverb tail (call before an offline render).
 #[no_mangle]
 pub extern "C" fn kd_reset_reverb() {

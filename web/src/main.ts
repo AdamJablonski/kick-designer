@@ -94,6 +94,22 @@ let sel = 0;
 const offline = await Offline.create(wasmBytes, PREVIEW_SR);
 let normer: Offline | null = null; // runs at the AudioContext rate; probes happen here, not in the worklet
 
+// ---- level meter / clipping indicator ------------------------------------------
+let peakHold = 0, peakAt = 0;
+function showPeak(p: number) {
+  const now = performance.now();
+  if (p <= 0.0005 && now - peakAt < 1500) return;          // keep showing the recent peak
+  if (p >= peakHold || now - peakAt > 1500) { peakHold = p; peakAt = now; }
+  paintMeter();
+}
+function paintMeter() {
+  const p = peakHold, led = $('led'), txt = $('peaktxt');
+  led.className = 'led ' + (p > 1 ? 'clip' : p > 0.7 ? 'hot' : p > 0.0005 ? 'ok' : '');
+  txt.textContent = p > 0.0005 ? `${p > 1 ? 'CLIP ' : ''}${(20 * Math.log10(p)).toFixed(1)} dB` : '— dB';
+  txt.className = p > 1 ? 'clip' : '';
+}
+setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { peakHold = 0; paintMeter(); } }, 250);
+
 let ctx: AudioContext | null = null;
 let node: AudioWorkletNode | null = null;
 async function audio() {
@@ -102,6 +118,7 @@ async function audio() {
   await ctx.audioWorklet.addModule(base + 'worklet.js');
   node = new AudioWorkletNode(ctx, 'kd', { outputChannelCount: [1] });
   node.connect(ctx.destination);
+  node.port.onmessage = e => { if (e.data?.type === 'peak') showPeak(e.data.value); };
   normer = await Offline.create(wasmBytes, ctx.sampleRate);
   node.port.postMessage({ type: 'init', module: wasmBytes });
   sync();
@@ -122,6 +139,7 @@ function preview() {
   const t0 = performance.now();
   const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR, effectiveBeater(), reverb);
   drawWave($('wave'), out); drawSpec($('spec'), out, PREVIEW_SR);
+  showPeak(offline.lastPeak);
   status(`preview ${(performance.now() - t0).toFixed(1)} ms · 0.4 s @ ${PREVIEW_SR} Hz`);
 }
 
@@ -435,17 +453,31 @@ function sendPatch(semitones: number) {
   node.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-let lastSemi = 0;
+/** Notes of the last played note or chord (semitones above the patch pitch), sorted. */
+let chord: number[] = [0];
+let lastOnset = 0;
+const held = new Set<string>();
+const CHORD_MS = 150; // notes pressed within this window, or while others are held, form one chord
 const noteName = (st: number) => NOTE_NAMES[((st % 12) + 12) % 12];
-const noteLabel = (st: number) => `${noteName(st)} (${st >= 0 ? '+' : ''}${st} st)`;
-function showLastNote() { $('lastnote').textContent = noteLabel(lastSemi); }
+const fmt = (st: number) => `${st >= 0 ? '+' : ''}${st}`;
+const noteLabel = (c: number[]) => c.length === 1
+  ? `${noteName(c[0])} (${fmt(c[0])} st)`
+  : `${c.map(noteName).join(' ')} (${c.map(fmt).join(' ')} st)`;
+function showLastNote() { $('lastnote').textContent = noteLabel(chord); }
+/** Record a note-on for the "last played" export, grouping near-simultaneous notes into a chord. */
+function trackNote(semi: number, code: string) {
+  const now = performance.now();
+  if ((held.size > 0 || now - lastOnset < CHORD_MS) && chord.length > 0 && lastOnset > 0) {
+    if (!chord.includes(semi)) chord = [...chord, semi].sort((a, b) => a - b);
+  } else chord = [semi];
+  lastOnset = now; held.add(code); showLastNote();
+}
 async function hit(semitones = 0) {
-  lastSemi = semitones; showLastNote();
   const n = await audio(); await ctx!.resume();
   if (semitones) sendPatch(semitones); else sync();
   n.port.postMessage({ type: 'trigger', velocity: +$<HTMLInputElement>('vel').value });
 }
-$('hit').onclick = () => hit();
+$('hit').onclick = () => { chord = [0]; lastOnset = 0; held.clear(); showLastNote(); hit(); };
 // Ableton-style layout: a w s e d f t g y h u j k o l = C C# D D# E F F# G G# A A# B C C# D
 const KEYS = 'awsedftgyhujkol';
 const octInput = $<HTMLInputElement>('oct');
@@ -459,7 +491,7 @@ function setOctave(o: number) {
 addEventListener('keydown', e => {
   if (isTextEntry(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hit(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { chord = [0]; lastOnset = 0; held.clear(); showLastNote(); hit(); } return; }
   if (key === 'z' || key === 'x') {            // octave down / up (Ableton)
     e.preventDefault();
     setOctave((Math.round(+octInput.value) || 0) + (key === 'x' ? 1 : -1));
@@ -470,12 +502,14 @@ addEventListener('keydown', e => {
     e.preventDefault();
     if (e.repeat) return;
     const semi = k + 12 * (Math.round(+octInput.value) || 0);
+    trackNote(semi, e.code);
     status(`${NOTE_NAMES[k % 12]} · ${semi >= 0 ? '+' : ''}${semi} st`);
     hit(semi);
   }
 });
 // A focused button would otherwise also "click" on Space release (e.g. re-download a file).
-addEventListener('keyup', e => { if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault(); });
+addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault(); });
+addEventListener('blur', () => held.clear());
 // Leave fields after committing so the play keys always reach the keyboard handler.
 addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.target.blur(); });
 addEventListener('keydown', e => {
@@ -492,17 +526,24 @@ let currentName = 'kick';
 async function exportAudio(kind: 'wav' | 'aiff') {
   status('rendering…');
   exporter ??= await Offline.create(wasmBytes, EXPORT_SR);
-  let s = trimTail(exporter.render(spec, transposed(effective(), lastSemi), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, exportSeconds(), EXPORT_SR, effectiveBeater(), reverb), EXPORT_SR);
+  const notes = [...chord];
+  const patches = notes.map(st => transposed(effective(), st));
+  let s = trimTail(exporter.renderMany(spec, patches, +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, exportSeconds(), EXPORT_SR, effectiveBeater(), reverb), EXPORT_SR);
+  const peak = exporter.lastPeak;
+  showPeak(peak);
   if ($<HTMLInputElement>('norm').checked) {
     let pk = 0; for (const v of s) pk = Math.max(pk, Math.abs(v));
     if (pk > 0) { const g = 0.891 / pk; s = s.map(v => v * g); }
   }
   const blob = kind === 'wav' ? encodeWav(s, EXPORT_SR) : encodeAiff(s, EXPORT_SR);
+  const suffix = notes.length > 1
+    ? `_chord_${notes.map(noteName).join('-').replace(/#/g, 's')}`
+    : notes[0] ? `_${noteName(notes[0]).replace('#', 's')}${fmt(notes[0])}st` : '';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${currentName.replace(/[^\w.-]+/g, '_')}${lastSemi ? '_' + noteName(lastSemi).replace('#', 's') + (lastSemi > 0 ? '+' : '') + lastSemi + 'st' : ''}.${kind}`;
+  a.download = `${currentName.replace(/[^\\w.-]+/g, '_')}${suffix}.${kind}`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  status(`exported ${a.download} · ${(s.length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz mono · note ${noteLabel(lastSemi)}`);
+  status(`exported ${a.download} · ${(s.length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz mono · ${notes.length > 1 ? 'chord ' : 'note '}${noteLabel(notes)}${peak > 1 ? ' · CLIPPED: limiter saturating (lower master/velocity, or tick "norm")' : ''}`);
 }
 $('wav').onclick = () => exportAudio('wav');
 $('aiff').onclick = () => exportAudio('aiff');

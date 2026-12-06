@@ -73,19 +73,29 @@ export class Offline {
       return n;
     });
   }
+  /** Highest pre-limiter level of the last render (above 1.0 the limiter saturates = clipping). */
+  lastPeak = 0;
   render(spec: Spec, patch: Patch, master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
+    return this.renderMany(spec, [patch], master, velocity, seconds, sr, beater, reverb);
+  }
+  /** Trigger every patch together (a chord: one transposed patch per note) and render the mix. */
+  renderMany(spec: Spec, patches: Patch[], master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
     const x = this.x;
-    new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, patch, [], beater, reverb));
-    x.kd_reset_reverb();
-    x.kd_commit_patch(); x.kd_set_master(master);
+    x.kd_set_master(master);
     for (let k = 0; k < 64 && x.kd_active_voices(); k++) x.kd_process(4096); // flush earlier tails
-    x.kd_trigger(velocity);
+    x.kd_reset_reverb(); x.kd_take_peak();
+    for (const patch of patches) {
+      new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, patch, [], beater, reverb));
+      x.kd_commit_patch();
+      x.kd_trigger(velocity); // each voice keeps the patch it was triggered with
+    }
     const out = new Float32Array(Math.floor(seconds * sr));
     for (let i = 0; i < out.length; i += 4096) {
       const n = Math.min(4096, out.length - i);
       x.kd_process(n);
       out.set(new Float32Array(x.memory.buffer, x.kd_out_ptr(), n), i);
     }
+    this.lastPeak = x.kd_take_peak();
     return out;
   }
 }

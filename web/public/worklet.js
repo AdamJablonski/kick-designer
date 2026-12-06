@@ -3,6 +3,7 @@ class KD extends AudioWorkletProcessor {
   constructor() {
     super();
     this.x = null;
+    this.peak = 0; this.blocks = 0;
     this.port.onmessage = async (e) => {
       const m = e.data;
       if (m.type === 'init') {
@@ -23,6 +24,9 @@ class KD extends AudioWorkletProcessor {
       this.x.kd_process(out.length);
       out.set(new Float32Array(this.x.memory.buffer, this.x.kd_out_ptr(), out.length));
       for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
+      // pre-limiter peak for the lab's clipping indicator, reported about every 30 ms
+      this.peak = Math.max(this.peak, this.x.kd_take_peak());
+      if (++this.blocks >= 12) { this.port.postMessage({ type: 'peak', value: this.peak }); this.peak = 0; this.blocks = 0; }
     }
     return true;
   }
