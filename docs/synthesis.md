@@ -1710,6 +1710,33 @@ perceived pitch and weight.
   it stays phase-coherent with the attack.
 - **Might fail**: sounds thin and buzzy. **Test**: listen on phone, laptop and monitors.
 
+#### K. Loose-skin drums: rich bass body, low radiated level
+
+**Observation** (standard drum acoustics; to be confirmed against Fletcher & Rossing): a head
+tuned very low has a low fundamental, moves a lot for a given strike, and so its tension rises
+strongly with displacement (§8.6). The result is a large pitch glide, extra overtones from the
+nonlinearity and a "flabby", dense low-mid body. It is also quiet, for three separable reasons:
+
+1. **Radiation efficiency falls with frequency.** A source much smaller than the wavelength
+   radiates power roughly in proportion to f² (monopole) or f⁴ (dipole). Lowering the tuning
+   by an octave costs several dB of output for the same motion.
+2. **A single open head is a dipole.** Front and back radiation cancel at low frequencies
+   (acoustic short circuit). A shell, a second head or a port is what makes bass loud
+   (§10.7, §10.8); a loose head on a shallow shell gives a lot of motion and little sound.
+3. **Hearing.** At low levels the ear is far less sensitive to bass (equal-loudness
+   contours), so the same body sounds thinner when quiet.
+
+**Engine consequence**: separate *how richly the head moves* from *how much of it radiates*.
+Give each element or mode group a **radiation weight** (a frequency tilt, about f² to f⁴
+below a corner frequency set by head radius), and let a shell/port module (Helmholtz element)
+move that corner. Then "loose, rich, quiet" and "tight, loud, thin" are two settings of the
+same model, and a ported shell becomes the way to restore bass level.
+
+**Test**: the `loose` reference in `kdeval` (FDTD, f01 = 62 Hz, strong tension modulation)
+already covers the *motion*. A level-aware metric, which `prepare()` currently normalises
+away, is needed for the *radiated level*: compare radiated RMS in dB against a fixed strike
+force. Might fail: the radiation tilt may be better handled as a global EQ than per mode group.
+
 ### 13.3 Suggested order
 
 Ranked by (expected payoff × uniqueness) / effort:
@@ -1723,7 +1750,7 @@ Ranked by (expected payoff × uniqueness) / effort:
 5. **C. Bloom coupling**: small change, targets a known limitation.
 6. **B. Learned per-hit model with memory**: higher effort, potentially the biggest
    improvement for rolls and flams.
-7. **G, H, I, J**: after the core engine is stable.
+7. **G, H, I, J, K**: after the core engine is stable.
 
 ## 14. Niche synthesis methods
 
