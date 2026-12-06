@@ -25,8 +25,13 @@ pub enum Method {
     Modal = 4,
 }
 
-pub const METHODS: [Method; 5] =
-    [Method::Osc, Method::Duffing, Method::Dispersion, Method::Cycle, Method::Modal];
+pub const METHODS: [Method; 5] = [
+    Method::Osc,
+    Method::Duffing,
+    Method::Dispersion,
+    Method::Cycle,
+    Method::Modal,
+];
 
 impl Method {
     pub fn from_index(i: usize) -> Option<Method> {
@@ -177,9 +182,17 @@ struct Dispersion {
 impl Dispersion {
     fn new(p: &[f64], sr: f64) -> Self {
         let m = (rint(p[1]) as usize).clamp(1, MAX_SECTIONS);
-        let mut chain = Chain { m, a: [0.0; MAX_SECTIONS], z: [0.0; MAX_SECTIONS] };
+        let mut chain = Chain {
+            m,
+            a: [0.0; MAX_SECTIONS],
+            z: [0.0; MAX_SECTIONS],
+        };
         for k in 0..m {
-            let f = if m > 1 { k as f64 / (m - 1) as f64 } else { 0.0 };
+            let f = if m > 1 {
+                k as f64 / (m - 1) as f64
+            } else {
+                0.0
+            };
             chain.a[k] = p[2] + (p[3] - p[2]) * f;
         }
         let mut d = Dispersion {
@@ -341,6 +354,8 @@ impl Modal {
 
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
+// no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
+#[allow(clippy::large_enum_variant)]
 enum Src {
     Osc(Osc),
     Duffing(Duffing),
@@ -385,7 +400,12 @@ impl Hit {
                 1.0 + 1e-6,
             ),
         };
-        Hit { src, click, drive, age: 0 }
+        Hit {
+            src,
+            click,
+            drive,
+            age: 0,
+        }
     }
 
     #[inline]

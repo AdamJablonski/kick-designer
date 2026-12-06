@@ -47,7 +47,14 @@ pub extern "C" fn kd_commit_patch() {
                 Some(m) if r[0] != 0.0 => {
                     let mut params = [0.0; MAX_PARAMS];
                     params.copy_from_slice(&r[5..]);
-                    Element { enabled: true, method: m, gain: r[2], delay_ms: r[3], dur_ms: r[4], params }
+                    Element {
+                        enabled: true,
+                        method: m,
+                        gain: r[2],
+                        delay_ms: r[3],
+                        dur_ms: r[4],
+                        params,
+                    }
                 }
                 _ => Element::OFF,
             };

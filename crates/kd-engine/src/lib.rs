@@ -113,7 +113,10 @@ impl Engine {
         voice.age = 0;
         for (e, el) in patch.iter().enumerate() {
             if el.enabled {
-                self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                self.seed = self
+                    .seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 voice.hits[e] = Some(Hit::new(el.method, &el.params, sr, self.seed >> 11));
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
@@ -260,10 +263,20 @@ mod tests {
                 Method::Duffing => &[60.0, 0.05, 10.0, 0.0, 3000.0, 6.0, 2.0],
                 Method::Dispersion => &[0.5, 80.0, -0.9, -0.6, 0.4, 60.0, 0.4, 0.5, 2.0],
                 Method::Cycle => &[200.0, 50.0, 5.0, 0.5, 0.5, 8.0, 0.0, 5.0, 2.0],
-                Method::Modal => &[80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2, 0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1],
+                Method::Modal => &[
+                    80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2,
+                    0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
+                ],
             };
             p[..set.len()].copy_from_slice(set);
-            e.patch[i] = Element { enabled: true, method: *m, gain: 0.3, delay_ms: 2.0 * i as f64, dur_ms: 300.0, params: p };
+            e.patch[i] = Element {
+                enabled: true,
+                method: *m,
+                gain: 0.3,
+                delay_ms: 2.0 * i as f64,
+                dur_ms: 300.0,
+                params: p,
+            };
         }
         e.trigger(1.0);
         let out = render(&mut e, 24000);

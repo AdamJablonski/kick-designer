@@ -92,7 +92,13 @@ pub struct Click {
 
 impl Click {
     pub fn off() -> Self {
-        Click { level: 0.0, env: 0.0, mul: 0.0, rng: Rng::new(1), hp: HighPass::default() }
+        Click {
+            level: 0.0,
+            env: 0.0,
+            mul: 0.0,
+            rng: Rng::new(1),
+            hp: HighPass::default(),
+        }
     }
     pub fn new(level: f64, t60_ms: f64, hp_hz: f64, sr: f64, seed: u64) -> Self {
         if level <= 0.0 {

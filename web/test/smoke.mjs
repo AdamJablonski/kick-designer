@@ -1,0 +1,21 @@
+// Headless smoke test: load the built app, check no console errors, wave/spec drawn, hit works.
+import { createRequire } from 'node:module';
+const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
+const { chromium } = require('playwright');
+import { spawn } from 'node:child_process';
+const srv = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 2500));
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1300, height: 800 }, deviceScaleFactor: 1 });
+const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await p.goto('http://localhost:4173/');
+await p.waitForSelector('#elements tr:nth-child(2)');
+await p.selectOption('#elements tr:nth-child(3) select', 'modal');
+await p.check('#elements tr:nth-child(3) input[type=checkbox]');
+await p.waitForTimeout(600);
+const stat = await p.textContent('#status');
+await p.click('#hit'); await p.waitForTimeout(300);
+if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
+await b.close(); srv.kill();
+console.log('status:', stat, '\nerrors:', errs.length ? errs : 'none');
+process.exit(errs.length || !/preview/.test(stat) ? 1 : 0);
