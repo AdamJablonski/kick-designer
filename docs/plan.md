@@ -377,12 +377,12 @@ All twelve are in, with these limits:
 | 1 | P-locks on any value (gain, times, pan, shape amount, parameters, beater, choke); edit a step's locks with the normal panels | Method and shape kind cannot be locked (structure) |
 | 2 | "Store last note" freezes the note's Aphex variation (and pitch) into a kit slot, which can then be edited | |
 | 3 | Kit per key, saved with the patch or alone (`kit.json`); auto-kit from a preset group | |
-| 4 | Patterns A–D, chain string (e.g. `AABC`), probability, ratchet 1–4 | 16 steps per pattern (64 via chain) |
+| 4 | Patterns A–D, chain string (e.g. `AABC`), probability, ratchet 1–4 | 16 steps per pattern (64 via chain). Rhythm capture also keeps Shift (ghost) hits as a hidden `ghost` flag on the step: they play with the ghost variation again but show nothing in the grid; `kd-host` ignores the flag for now (it has no port of the variation) |
 | 5 | fold / crush / decimate / asym per element | |
 | 6 | `fm4` with 8 algorithms + feedback | No cross-element modulation (see synthesis §16.5) |
 | 7 | Choke groups, steal policy, nudge ±½ step | |
 | 8 | Web MIDI notes and clock / start / stop | No MIDI out, no CC mapping |
-| 9 | Per-element pan, stereo reverb | |
+| 9 | Per-element pan, stereo reverb; per-element **width** (Haas delay up to 15 ms on the side away from the pan, only above 200 Hz, so lows stay mono) | A widened element is not mono-compatible: the mono mixdown (`Engine::process`) gets a comb filter; width 0 (default) is bit-identical to before. Costs a one-pole filter and a 15 ms delay line per widened element |
 | 10 | Reverb ducking from the dry signal | Not multiband |
 | 11 | `kd-host`: `kd-render`, `kd-bench`, **`kd-play` live host** (ALSA audio out, MIDI in, OSC over UDP, console; plays the patch and its kit) | Pi numbers still to measure; the host plays the lab's sequencer (patterns, chain, swing, ratchets, nudge, probability, p-locks; sample-accurate) |
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
@@ -395,6 +395,11 @@ Adding a per-element value (e.g. a filter cutoff): one entry in `web/src/fields.
 getter / setter, drag rule) gives packing, p-locks and the element-table column; on the Rust side add the
 field to `kd_engine::Element`, read its slot in `kd-wasm` (raise `STRIDE` in both places; the lab refuses to
 start if they disagree) and, if saved files should carry it, to `kd-host`'s `ElementJson`.
+
+P-locks are relative to the sound the step's note plays (its kit slot, else the patch): opening a step copies that sound
+(`ref`) with the locks on, and `syncLocks()` diffs the edited copy against `ref`, so changing the base while a step
+is open adds no locks. A lock plays exactly: in Aphex mode it overrides the note's variation, before pitch
+transpose.
 
 P-locks: the panels edit a copy of the base sound; `syncLocks()` (state.ts) stores its differences on the
 step. `changed()`, `setEdit()` and every reader of step locks (transport, exports, save, lock buttons) call

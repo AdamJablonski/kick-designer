@@ -27,7 +27,14 @@ export function renderSeq() {
     const b = document.createElement('button'); b.className = 'stepbtn' + (st.on ? ' on' : '') + (i % 4 === 0 ? ' beat' : '');
     b.textContent = String(i + 1);
     b.onclick = e => {
-      if (e.shiftKey) { st.note = lab.chord[0]; st.on = true; } else st.on = !st.on;
+      if (e.shiftKey) {
+        // Shift-click: the last played note goes on this step, and the panels show the step's sound (its locks)
+        st.note = lab.chord[0]; st.on = true;
+        setEdit({ kind: 'lockstep', pattern: lab.seq.edit, step: i });
+        renderSeq(); changed();
+        return;
+      }
+      st.on = !st.on;
       renderSeq(); changed();
     };
     cell(head.insertCell(), b);
@@ -44,6 +51,8 @@ export function renderSeq() {
         const v = clamp(num(inp.value, st[key] as number), lo, hi);
         (st as any)[key] = isInt ? Math.round(v) : +v.toFixed(3);
         inp.value = String(st[key]); if (key === 'note') inp.title = noteLabel([st.note]);
+        // the step's locks are relative to its note's sound (kit slot or patch): reopen them on the new one
+        if (key === 'note' && lab.edit.kind === 'lock' && lab.edit.pattern === lab.seq.edit && st === pat().steps[lab.edit.step]) { setEdit({ kind: 'lockstep', pattern: lab.edit.pattern, step: lab.edit.step }); return; }
         changed();
       };
       attachDrag(inp, (v0, dy, fine) => {
@@ -124,7 +133,7 @@ export function bindSequencer() {
       st.prob = i % 4 === 0 || r() < 0.7 ? 1 : +(0.4 + 0.5 * r()).toFixed(2);
       st.ratchet = r() < 0.08 ? 2 + Math.floor(r() * 3) : 1;
       st.nudge = r() < 0.15 ? +((r() - 0.5) * 0.3).toFixed(2) : 0;
-      st.locks = undefined;
+      st.locks = undefined; st.ghost = undefined;
     });
     renderSeq(); changed();
   };

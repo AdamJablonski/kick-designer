@@ -1,10 +1,10 @@
 //! Raw C-ABI exports for the AudioWorklet / Node host (no wasm-bindgen, no allocation).
 //!
-//! Patch layout in `kd_patch_ptr()`: 10 elements × 42 f64, then 11 globals
+//! Patch layout in `kd_patch_ptr()`: 10 elements × 43 f64, then 11 globals
 //! `[beater_kind, hardness, layer, tone, reverb_kind, reverb_time_s, reverb_mix, reverb_damp,
 //! choke_group, steal, duck]` (beater kind: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush;
 //! steal: 0 oldest, 1 quietest). Per element:
-//! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms, shape_kind, shape_amount, pan]`
+//! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms, shape_kind, shape_amount, pan, width]`
 //! (shape kind: 0 off, 1 fold, 2 crush, 3 decimate, 4 asym). `norm` is the peak-normalisation
 //! gain from `kd_probe_norm` (0 = unknown: the engine then probes on trigger, which is ~ms of work
 //! and must not happen on the audio thread). Compute norms on the main thread and pass them in. Write it, then `kd_commit_patch()`.
@@ -21,7 +21,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-const STRIDE: usize = 10 + MAX_PARAMS;
+const STRIDE: usize = 11 + MAX_PARAMS;
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
@@ -75,6 +75,7 @@ pub extern "C" fn kd_commit_patch() {
                             amount: r[8 + MAX_PARAMS].clamp(0.0, 1.0),
                         },
                         pan: r[9 + MAX_PARAMS].clamp(-1.0, 1.0),
+                        width: r[10 + MAX_PARAMS].clamp(0.0, 1.0),
                     }
                 }
                 _ => Element::OFF,

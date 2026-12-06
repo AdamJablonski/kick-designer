@@ -35,7 +35,7 @@ await param.fill(String(+base0 * 2)); await param.press('Enter');
 if ((await pbtn(4).textContent()) !== '1') fail.push('lock count after one edit: ' + await pbtn(4).textContent());
 // element-table fields come from fields.ts: a pan edit is a lock too
 const head = await p.locator('#elements tr:first-child th').allTextContents();
-if (head.join('|') !== '#|on|method|gain|delay ms|dur ms|attack ms|shape|amt|pan') fail.push('element columns: ' + head.join('|'));
+if (head.join('|') !== '#|on|method|gain|delay ms|dur ms|attack ms|shape|amt|pan|width') fail.push('element columns: ' + head.join('|'));
 await p.locator('#elements tr:nth-child(2) td:nth-child(10) input').fill('-0.5');
 await p.locator('#elements tr:nth-child(2) td:nth-child(10) input').press('Enter');
 if ((await pbtn(4).textContent()) !== '2') fail.push('pan lock not recorded: ' + await pbtn(4).getAttribute('title'));
@@ -180,6 +180,14 @@ if (Math.abs(bpmNow - 120) > 1) fail.push('captured tempo ' + bpmNow);
 if (capSteps !== '0,2,4,6,8,10,12,14') fail.push('captured steps ' + capSteps);
 if (noteRow[0] !== '0' || noteRow[2] !== '4' || !(velRow[2] < 0.8 && velRow[0] > 0.8)) fail.push(`captured notes / velocities ${noteRow.slice(0, 4)} ${velRow.slice(0, 4)}`);
 if ((await p.inputValue('#chain')) !== 'AA') fail.push('captured chain ' + await p.inputValue('#chain'));
+// Shift nuances are captured but hidden: the saved sequence marks the hats as ghosts, the grid has no extra control
+{
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+  const j = JSON.parse(fs.readFileSync(await d.path(), 'utf8'));
+  const st = j.seq.patterns[0].steps;
+  if (!(st[2].ghost === true && st[0].ghost !== true && st[4].ghost !== true)) fail.push('ghost flags in saved sequence: ' + JSON.stringify(st.slice(0, 5).map(x => x.ghost)));
+  if ((await p.locator('#seqgrid input').count()) !== 80 || /ghost/i.test(await p.locator('#seqgrid').innerText())) fail.push('ghost flag is visible in the grid');
+}
 
 // 6. results sheet
 await p.click('#analyse');
@@ -195,6 +203,15 @@ await p.click('#midi'); await p.waitForTimeout(200);
 if (await p.isHidden('#midiin')) fail.push('MIDI input list not shown');
 await p.evaluate(() => window.__midi([0x90, 64, 100])); await p.waitForTimeout(100);
 if ((await p.textContent('#lastnote')) !== 'E (+4 st)') fail.push('MIDI note 64: ' + await p.textContent('#lastnote'));
+// the sustain pedal acts as Shift: ghost notes while it is down
+await p.evaluate(() => { window.__midi([0xb0, 64, 127]); window.__midi([0x90, 65, 100]); });
+if (!/ghost/.test(await p.textContent('#status'))) fail.push('sustain down: not a ghost note: ' + await p.textContent('#status'));
+await p.evaluate(() => { window.__midi([0xb0, 64, 0]); window.__midi([0x90, 66, 100]); });
+if (/ghost/.test(await p.textContent('#status'))) fail.push('sustain up: still ghost: ' + await p.textContent('#status'));
+// Shift-click on a step: puts the last note there and shows the step's parameters (p-lock edit)
+await p.locator('#seqgrid .stepbtn').nth(6).click({ modifiers: ['Shift'] });
+if (!/p-locks of step 7/.test(await p.textContent('#edittxt'))) fail.push('shift-click step edit bar: ' + await p.textContent('#edittxt'));
+await p.click('#editdone');
 await p.check('#midisync');
 await p.evaluate(async () => {
   window.__midi([0xfa]);

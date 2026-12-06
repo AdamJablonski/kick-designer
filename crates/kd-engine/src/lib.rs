@@ -49,6 +49,9 @@ pub struct Element {
     /// Stereo position -1 (left) .. 1 (right). Balance law: centre = full level on both sides,
     /// so the mono output is unchanged by the stereo engine.
     pub pan: f64,
+    /// Stereo width 0..1: Haas delay (up to `HAAS_MS`) on the side away from the pan, for content above
+    /// `WIDTH_SPLIT_HZ` only; below it the element stays mono. 0 = off.
+    pub width: f64,
 }
 
 impl Element {
@@ -63,6 +66,7 @@ impl Element {
         norm: 0.0,
         shape: Shape::OFF,
         pan: 0.0,
+        width: 0.0,
     };
 }
 
@@ -96,6 +100,12 @@ impl Beater {
 
 const NO_HIT: Option<Hit> = None;
 
+/// Longest Haas delay (at width 1) and the crossover below which an element stays mono.
+pub const HAAS_MS: f64 = 15.0;
+pub const WIDTH_SPLIT_HZ: f64 = 200.0;
+/// Delay line length per voice element: HAAS_MS at up to 96 kHz.
+const HAAS_BUF: usize = 1536;
+
 struct Voice {
     active: bool,
     started: u64,
@@ -108,6 +118,13 @@ struct Voice {
     shape: [Shaper; MAX_ELEMENTS],
     pl: [f64; MAX_ELEMENTS],
     pr: [f64; MAX_ELEMENTS],
+    /// Width: delay in samples (0 = off), low-pass state / coefficient, and the delay line of the high part.
+    wd: [usize; MAX_ELEMENTS],
+    wlp: [f64; MAX_ELEMENTS],
+    wa: [f64; MAX_ELEMENTS],
+    /// Which channel lags (the one away from the pan).
+    wright: [bool; MAX_ELEMENTS],
+    wbuf: [[f32; HAAS_BUF]; MAX_ELEMENTS],
     contact: Contact,
     tone: ToneFilter,
     tone_r: ToneFilter,
@@ -134,6 +151,11 @@ const IDLE: Voice = Voice {
     shape: [Shaper::OFF; MAX_ELEMENTS],
     pl: [1.0; MAX_ELEMENTS],
     pr: [1.0; MAX_ELEMENTS],
+    wd: [0; MAX_ELEMENTS],
+    wlp: [0.0; MAX_ELEMENTS],
+    wa: [0.0; MAX_ELEMENTS],
+    wright: [true; MAX_ELEMENTS],
+    wbuf: [[0.0; HAAS_BUF]; MAX_ELEMENTS],
     contact: Contact::IDLE,
     tone: ToneFilter::OFF,
     tone_r: ToneFilter::OFF,
@@ -315,6 +337,16 @@ impl Engine {
                 voice.gain[e] = el.gain * velocity;
                 voice.shape[e] = Shaper::new(el.shape);
                 (voice.pl[e], voice.pr[e]) = pan_gains(el.pan);
+                let w = el.width.clamp(0.0, 1.0);
+                voice.wd[e] = if w > 0.0 {
+                    ((w * HAAS_MS * 1e-3 * sr + 0.5) as usize).clamp(1, HAAS_BUF - 1)
+                } else {
+                    0
+                };
+                voice.wa[e] = 1.0 - exp(-TAU * WIDTH_SPLIT_HZ / sr);
+                voice.wlp[e] = 0.0;
+                voice.wright[e] = el.pan <= 0.0;
+                voice.wbuf[e] = [0.0; HAAS_BUF];
             } else {
                 voice.hits[e] = None;
             }
@@ -406,8 +438,24 @@ impl Engine {
                             // half-Hann fade-out over the last FADE_MS
                             y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
                         }
-                        al += y * v.pl[e];
-                        ar += y * v.pr[e];
+                        if v.wd[e] > 0 {
+                            // Haas widening above the crossover; the low part is shared by both sides
+                            v.wlp[e] += v.wa[e] * (y - v.wlp[e]);
+                            let (low, high) = (v.wlp[e], y - v.wlp[e]);
+                            let pos = age % HAAS_BUF;
+                            v.wbuf[e][pos] = high as f32;
+                            let late = v.wbuf[e][(pos + HAAS_BUF - v.wd[e]) % HAAS_BUF] as f64;
+                            let (yl, yr) = if v.wright[e] {
+                                (low + high, low + late)
+                            } else {
+                                (low + late, low + high)
+                            };
+                            al += yl * v.pl[e];
+                            ar += yr * v.pr[e];
+                        } else {
+                            al += y * v.pl[e];
+                            ar += y * v.pr[e];
+                        }
                     }
                 }
                 let lay = v.layer * layer;
@@ -500,6 +548,7 @@ mod tests {
             norm: 0.0,
             shape: Shape::OFF,
             pan: 0.0,
+            width: 0.0,
         };
     }
 
@@ -631,6 +680,7 @@ mod tests {
                 norm: 0.0,
                 shape: Shape::OFF,
                 pan: 0.0,
+                width: 0.0,
             };
         }
         e.trigger(1.0);
@@ -676,6 +726,7 @@ mod tests {
                     norm: n,
                     shape: Shape::OFF,
                     pan: 0.0,
+                    width: 0.0,
                 };
                 e.trigger(1.0);
                 out.push(render(&mut e, 4096));
@@ -730,6 +781,7 @@ mod tests {
             norm: 0.0,
             shape: Shape::OFF,
             pan: 0.0,
+            width: 0.0,
         };
     }
 
@@ -924,6 +976,55 @@ mod tests {
         let (l, r) = stereo(&mut mk(0.5), 4800);
         let e = |x: &[f32]| x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
         assert!(e(&r) > e(&l) && e(&l) > 0.0);
+    }
+
+    #[test]
+    fn width_widens_highs_and_keeps_lows_mono() {
+        // a steady tone: f_end = f, ratio 1 (no sweep), no click
+        let side_over_mid = |f: f64, width: f64, pan: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].params[..8].copy_from_slice(&[f, 1.0, 400.0, 2.0, 0.0, 3000.0, 6.0, 0.0]);
+            e.patch[0].dur_ms = 400.0;
+            e.patch[0].width = width;
+            e.patch[0].pan = pan;
+            e.comp = false;
+            e.trigger(1.0);
+            let (l, r) = stereo(&mut e, 6000);
+            let en = |x: &dyn Fn(usize) -> f64| (1000..6000).map(|i| x(i).powi(2)).sum::<f64>();
+            let side = en(&|i| (l[i] - r[i]) as f64);
+            let mid = en(&|i| (l[i] + r[i]) as f64);
+            side / mid
+        };
+        assert!(
+            side_over_mid(1500.0, 0.0, 0.0) < 1e-12,
+            "width 0: centred = mono"
+        );
+        assert!(
+            side_over_mid(1500.0, 1.0, 0.0) > 0.2,
+            "a 1.5 kHz tone is widened"
+        );
+        assert!(
+            side_over_mid(60.0, 1.0, 0.0) < 0.02,
+            "a 60 Hz tone stays (almost) mono"
+        );
+        // the earlier side is the one the pan points to
+        let lead = |pan: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].width = 1.0;
+            e.patch[0].pan = pan;
+            e.trigger(1.0);
+            let (l, r) = stereo(&mut e, 2400);
+            let first = |x: &[f32]| x.iter().position(|v| v.abs() > 1e-3).unwrap_or(usize::MAX);
+            (first(&l), first(&r))
+        };
+        let (l, r) = lead(0.0);
+        assert!(l <= r, "centre: the right side lags");
+        let (l, r) = lead(0.5);
+        assert!(r <= l, "panned right: the left side lags");
     }
 
     #[test]

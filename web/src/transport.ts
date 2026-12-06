@@ -48,7 +48,7 @@ export class Transport {
     const now = this.player.now();
     syncLocks();
     for (const h of stepHits(lab.seq, pattern, step, Math.random)) {
-      this.player.play(noteSound(h.note, h.locks), lab.bus, h.vel, Math.max(now, t0 + h.t));
+      this.player.play(noteSound(h.note, h.locks, h.ghost), lab.bus, h.vel, Math.max(now, t0 + h.t));
     }
     this.shown.push({ t: t0 + stepStart(step, lab.seq.bpm, lab.seq.swing), pattern, step });
   }

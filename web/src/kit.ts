@@ -24,8 +24,9 @@ export interface PlayContext {
 export function resolveNote(c: PlayContext, note: number, locks?: Locks): Sound {
   const slot = c.kitOn ? c.kit[note] : undefined;
   if (slot) return applyLocks(c.spec, slot.sound, locks);
-  let s = applyLocks(c.spec, c.base, locks);
-  if (c.aphex.on) s = aphexVary(c.spec, s, note, c.aphex);
+  // locks win over the Aphex variation (a locked value plays exactly), but come before pitch transposition
+  let s = c.aphex.on ? aphexVary(c.spec, c.base, note, c.aphex) : c.base;
+  s = applyLocks(c.spec, s, locks);
   return { ...s, patch: transpose(c.spec, s.patch, note, c.pitchScale) };
 }
 
