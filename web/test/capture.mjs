@@ -57,6 +57,13 @@ const check = (name, cond, info) => { if (!cond) fail.push(`${name}: ${JSON.stri
   check('feel keeps the lateness', f.patterns[0].steps[4].nudge > 0.1 && f.patterns[0].steps[0].nudge < 0.1, f.patterns[0].steps.slice(0, 5));
   check('quantised without feel', n.patterns[0].steps.every(s => s.nudge === 0), 'nudge');
 }
+// 6b. feel: in a roll the nudge comes from the loudest hit, not the first one
+{
+  const q = 15 / 120, ps = [0, 4, 8, 12].map(s => ({ t: 10 + s * q, note: 0, vel: 0.9 }));
+  ps.push({ t: 10 + 8 * q - 0.2 * q, note: 0, vel: 0.3 }); // soft, early; the 0.9 hit at 8 is on the grid
+  const c = capture(ps, { bpm: 120, feel: true });
+  check('feel nudge follows the loudest hit', c.patterns[0].steps[8].ratchet === 2 && Math.abs(c.patterns[0].steps[8].nudge) < 0.1, c.patterns[0].steps[8]); // the first-hit logic gave about -0.2
+}
 // 7. notes and velocities: the loudest note of a step wins; ghost velocities survive
 {
   const c = capture(play([0, 4, 8, 12], 120, 0.002, 10, s => (s === 8 ? 0.675 : 0.9), s => s / 4), { bpm: 120 });

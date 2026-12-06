@@ -123,9 +123,9 @@ function trackNote(note: number, id: string) {
   } else lab.chord = [note];
   lastOnset = now; held.add(id); showLastNote();
 }
-/** Play a note; `shift` = ghost note (75 % velocity, slightly varied sound). */
-/** Every hit played by hand (keys, MIDI, Space), for rhythm capture. */
+/** Every hit played by hand (keys, MIDI, Space / Hit), for rhythm capture. */
 const recorder = new Recorder();
+/** Play a note; `shift` = ghost note (75 % velocity, slightly varied sound). */
 function playKey(note: number, velocity = lab.vel, shift = false) {
   const slot = lab.kitOn ? lab.kit[note] : undefined;
   const vel = shift ? velocity * GHOST_VEL : velocity;
@@ -134,9 +134,13 @@ function playKey(note: number, velocity = lab.vel, shift = false) {
   audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
   if (lab.aphex.on || slot) schedulePreview(60, true);
 }
-/** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step). */
+/** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step).
+ *  Always recorded for rhythm capture, under the note that sound belongs to. */
 function hit() {
-  if (lab.edit.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); recorder.push({ t: performance.now() / 1000, note: 0, vel: lab.vel }); audition(noteSound(0)); }
+  const e = lab.edit;
+  const note = e.kind === 'slot' ? e.note : e.kind === 'lock' ? lab.seq.patterns[e.pattern].steps[e.step].note : 0;
+  recorder.push({ t: performance.now() / 1000, note, vel: lab.vel });
+  if (e.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); audition(noteSound(0)); }
   else audition(previewSound());
 }
 $('hit').onclick = hit;

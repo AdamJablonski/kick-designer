@@ -128,7 +128,7 @@ export function capture(played: Played[], o: CaptureOptions = {}): Captured | nu
     st.note = ev[loud].note;
     st.vel = +clamp(Math.max(...idx.map(i => ev[i].vel)), 0.05, 1).toFixed(2);
     st.ratchet = clamp(idx.length, 1, 4);
-    st.nudge = o.feel ? +clamp(e[idx[0]], -0.5, 0.5).toFixed(2) : 0;
+    st.nudge = o.feel ? +clamp(e[loud], -0.5, 0.5).toFixed(2) : 0; // timing of the loudest hit, like note and velocity
     raw[Math.floor(s / STEPS)].steps[s % STEPS] = st;
   }
 

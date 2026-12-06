@@ -155,9 +155,11 @@ if ((await p.textContent('#status')).includes('ghost')) fail.push('plain key pla
 await p.waitForTimeout(2600); // a pause ends the earlier playing: capture takes only the new phrase
 await p.evaluate(() => new Promise(done => {
   const q = 125, ev = []; // ms per 16th at 120 BPM
+  const jitter = [3, -4, 2, 5, -2, 4, -5, 1, -3, 4, 2, -4, 5, -1, -2, 3]; // fixed, so the run is repeatable (ms)
+  let n = 0;
   for (let bar = 0; bar < 2; bar++) for (let s = 0; s < 16; s += 2) {
     const kick = s % 4 === 0;
-    ev.push([(bar * 16 + s) * q + (Math.random() * 10 - 5), kick ? 'a' : 'd', !kick]);
+    ev.push([(bar * 16 + s) * q + jitter[n++ % jitter.length], kick ? 'a' : 'd', !kick]);
   }
   const t0 = performance.now();
   for (const [t, key, shift] of ev) setTimeout(() => {
