@@ -54,3 +54,5 @@ jobs:
         working-directory: web
       - run: npm run wasm && cp ../spec/methods.json public/methods.json && npm run build
         working-directory: web
+      - run: node test/capture.mjs
+        working-directory: web

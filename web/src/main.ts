@@ -9,7 +9,8 @@ import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindKit, presetSound, renderKit } from './panels/kit';
 import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
 import { bindResults } from './panels/results';
-import { bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
+import { bindCapture, bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
+import { Recorder } from './capture';
 import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
@@ -123,16 +124,19 @@ function trackNote(note: number, id: string) {
   lastOnset = now; held.add(id); showLastNote();
 }
 /** Play a note; `shift` = ghost note (75 % velocity, slightly varied sound). */
+/** Every hit played by hand (keys, MIDI, Space), for rhythm capture. */
+const recorder = new Recorder();
 function playKey(note: number, velocity = lab.vel, shift = false) {
   const slot = lab.kitOn ? lab.kit[note] : undefined;
   const vel = shift ? velocity * GHOST_VEL : velocity;
+  recorder.push({ t: performance.now() / 1000, note, vel });
   status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}${shift ? ` · ghost (Shift): vel ${vel.toFixed(2)}` : ''}`);
   audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
   if (lab.aphex.on || slot) schedulePreview(60, true);
 }
 /** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step). */
 function hit() {
-  if (lab.edit.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); audition(noteSound(0)); }
+  if (lab.edit.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); recorder.push({ t: performance.now() / 1000, note: 0, vel: lab.vel }); audition(noteSound(0)); }
   else audition(previewSound());
 }
 $('hit').onclick = hit;
@@ -291,7 +295,7 @@ attachDrag(master, linDrag(0.05, 2));
 attachDrag(vel, linDrag(0.05, 1));
 
 // ---- build ------------------------------------------------------------------------------------------
-bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindKit(); bindMods();
+bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();
 preview();

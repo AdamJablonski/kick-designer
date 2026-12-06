@@ -151,6 +151,34 @@ if (!/^D /.test(await p.textContent('#lastnote'))) fail.push('shift note not tra
 await p.keyboard.press('s'); await p.waitForTimeout(80);
 if ((await p.textContent('#status')).includes('ghost')) fail.push('plain key played a ghost');
 
+// rhythm capture: two bars at 120 BPM played on the keys (kick on C, ghost hats on E with Shift)
+await p.waitForTimeout(2600); // a pause ends the earlier playing: capture takes only the new phrase
+await p.evaluate(() => new Promise(done => {
+  const q = 125, ev = []; // ms per 16th at 120 BPM
+  for (let bar = 0; bar < 2; bar++) for (let s = 0; s < 16; s += 2) {
+    const kick = s % 4 === 0;
+    ev.push([(bar * 16 + s) * q + (Math.random() * 10 - 5), kick ? 'a' : 'd', !kick]);
+  }
+  const t0 = performance.now();
+  for (const [t, key, shift] of ev) setTimeout(() => {
+    const code = 'Key' + key.toUpperCase();
+    dispatchEvent(new KeyboardEvent('keydown', { key: shift ? key.toUpperCase() : key, code, shiftKey: shift }));
+    dispatchEvent(new KeyboardEvent('keyup', { key, code }));
+  }, t0 + t - performance.now());
+  setTimeout(done, 33 * q);
+}));
+await p.click('#seqcap'); await p.waitForTimeout(100);
+const capStatus = await p.textContent('#status');
+const bpmNow = +(await p.inputValue('#bpm'));
+const capSteps = await p.locator('#seqgrid .stepbtn').evaluateAll(bs => bs.flatMap((b, i) => (b.classList.contains('on') ? [i] : [])).join());
+const noteRow = await p.locator('#seqgrid tr:nth-child(2) input').evaluateAll(xs => xs.map(x => x.value));
+const velRow = await p.locator('#seqgrid tr:nth-child(3) input').evaluateAll(xs => xs.map(x => +x.value));
+if (!/captured 16 hits · 2 bars/.test(capStatus)) fail.push('capture status: ' + capStatus);
+if (Math.abs(bpmNow - 120) > 1) fail.push('captured tempo ' + bpmNow);
+if (capSteps !== '0,2,4,6,8,10,12,14') fail.push('captured steps ' + capSteps);
+if (noteRow[0] !== '0' || noteRow[2] !== '4' || !(velRow[2] < 0.8 && velRow[0] > 0.8)) fail.push(`captured notes / velocities ${noteRow.slice(0, 4)} ${velRow.slice(0, 4)}`);
+if ((await p.inputValue('#chain')) !== 'AA') fail.push('captured chain ' + await p.inputValue('#chain'));
+
 // 6. results sheet
 await p.click('#analyse');
 await p.waitForFunction(() => /presets ·/.test(document.getElementById('rstat').textContent), null, { timeout: 120000 });
