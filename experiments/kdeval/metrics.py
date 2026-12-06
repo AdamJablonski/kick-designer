@@ -164,6 +164,26 @@ def centroid_err(x, y):
     return float(np.mean(np.abs(np.log2(np.maximum(cx, 1) / np.maximum(cy, 1)))[act]))
 
 
+BAND_EDGES = [30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 11500]
+
+
+def band_db(x):
+    """Long-term octave-band energy in dB relative to the clip's total energy."""
+    P = (stft_mag(x, 4096, 1024) ** 2).mean(axis=0)
+    f = np.fft.rfftfreq(4096, 1 / SR)
+    e = np.array([P[(f >= lo) & (f < hi)].sum() for lo, hi in zip(BAND_EDGES[:-1], BAND_EDGES[1:])])
+    return 10 * np.log10(e / (e.sum() + EPS) + 1e-10)
+
+
+def ltas_err(x, y):
+    """Mean |dB| difference of octave-band spectra, over bands audible (> -50 dB) in either clip.
+
+    Coarse timbre check that is deliberately different from the fine STFT used for fitting."""
+    bx, by = band_db(x), band_db(y)
+    act = np.maximum(bx, by) > -50
+    return float(np.mean(np.abs(bx - by)[act])) if act.any() else 0.0
+
+
 def attack_ms(x):
     ev = envelope_db(x, frame_ms=1.0)
     return float(np.argmax(ev)) * 1.0
@@ -176,11 +196,12 @@ def attack_err(x, y):
 # ------------------------------------------------------------ aggregation
 # metric -> (scale at which the per-metric score drops to 1/e, weight)
 HELD_OUT = {
-    "env": (6.0, 0.25),        # dB
-    "f0": (150.0, 0.25),       # cents (dropped when reference is unpitched)
-    "t60": (0.6, 0.20),        # octaves
-    "centroid": (0.6, 0.20),   # octaves
+    "env": (6.0, 0.20),        # dB
+    "f0": (150.0, 0.20),       # cents (dropped when reference is unpitched)
+    "t60": (0.6, 0.15),        # octaves
+    "centroid": (0.6, 0.15),   # octaves
     "attack": (8.0, 0.10),     # ms
+    "ltas": (6.0, 0.20),       # dB, octave-band spectrum
 }
 FIT = {"mrstft": (1.2, 0.5), "logmel": (8.0, 0.5)}
 
@@ -194,23 +215,28 @@ def all_metrics(cand, ref):
         "t60": t60_err(cand, ref),
         "centroid": centroid_err(cand, ref),
         "attack": attack_err(cand, ref),
+        "ltas": ltas_err(cand, ref),
     }
     return m
 
 
 def _score(metrics, table):
+    """0-100 = 100 * exp(-sum_i w_i * m_i / s_i), weights renormalised over available metrics.
+
+    Geometric (not arithmetic) so a large miss on ANY metric sinks the score: a noise burst
+    that happens to match the envelope must not outrank a real kick."""
     num = den = 0.0
     for k, (scale, w) in table.items():
         v = metrics.get(k)
         if v is None:
             continue
-        num += w * np.exp(-v / scale)
+        num += w * v / scale
         den += w
-    return 100.0 * num / den if den else float("nan")
+    return 100.0 * float(np.exp(-num / den)) if den else float("nan")
 
 
 def heldout_score(metrics):
-    """0-100. Weighted exp(-error/scale) over the held-out metrics. The CI gate uses this."""
+    """0-100 composite over the held-out metrics (see _score). The CI gate uses this."""
     return _score(metrics, HELD_OUT)
 
 

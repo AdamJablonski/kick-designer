@@ -11,6 +11,10 @@ Contents: [A. Delegating to Copilot](#a-delegating-to-copilot-cost-first) ·
 
 ## A. Delegating to Copilot (cost first)
 
+> **Decision (latest): Copilot delegation is shelved.** All work is done directly by Claude
+> Code in this repository. This part is kept for reference in case it is revisited; ignore
+> its waves and budget for now.
+
 ### A.1 Budget: $19 per month, hard cap
 
 Stated constraint: Copilot plan at **$19 per month, never beyond**.
