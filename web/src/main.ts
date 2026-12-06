@@ -1,4 +1,4 @@
-import { BEATERS, Beater, Offline, Patch, Spec, defaultBeater, defaults, emptyPatch, pack } from './engine';
+import { BEATERS, Beater, DEFAULT_TIMES, Offline, Patch, REVERBS, Reverb, Spec, defaultBeater, defaultReverb, defaults, emptyPatch, pack } from './engine';
 import { drawSpec, drawWave } from './viz';
 import { encodeAiff, encodeWav, trimTail } from './audio_file';
 
@@ -13,6 +13,7 @@ const PREVIEW_SR = 24000;
 
 let patch: Patch = emptyPatch(spec);
 let beater: Beater = defaultBeater();
+let reverb: Reverb = defaultReverb();
 
 // ---- mod table + big knob ------------------------------------------------------
 type Curve = 'lin' | 'sq' | 'sin' | 'step';
@@ -107,7 +108,7 @@ async function audio() {
   return node;
 }
 function sync() {
-  node?.port.postMessage({ type: 'patch', data: pack(spec, effective(), normer && ctx ? normer.norms(spec, effective(), ctx.sampleRate) : [], effectiveBeater()) });
+  node?.port.postMessage({ type: 'patch', data: pack(spec, effective(), normer && ctx ? normer.norms(spec, effective(), ctx.sampleRate) : [], effectiveBeater(), reverb) });
   node?.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 
@@ -119,7 +120,7 @@ function changed() {
 }
 function preview() {
   const t0 = performance.now();
-  const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR, effectiveBeater());
+  const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR, effectiveBeater(), reverb);
   drawWave($('wave'), out); drawSpec($('spec'), out, PREVIEW_SR);
   status(`preview ${(performance.now() - t0).toFixed(1)} ms · 0.4 s @ ${PREVIEW_SR} Hz`);
 }
@@ -289,6 +290,22 @@ $('mload').onclick = () => {
 
 function renderAll() { renderElements(); renderParams(); renderMods(); }
 
+// ---- reverb controls -----------------------------------------------------------
+const rvSel = $<HTMLSelectElement>('rvkind'), rvTime = $<HTMLInputElement>('rvtime'), rvMix = $<HTMLInputElement>('rvmix'), rvDamp = $<HTMLInputElement>('rvdamp');
+REVERBS.forEach(n => rvSel.add(new Option(n, n)));
+function showReverb() { rvSel.value = reverb.kind; rvTime.value = String(reverb.time); rvMix.value = String(reverb.mix); rvDamp.value = String(reverb.damp); }
+function readReverb(typeChanged = false) {
+  const kind = rvSel.value;
+  const time = typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(rvTime.value, 4), 0.1, 12);
+  reverb = { kind, time, mix: clamp(num(rvMix.value, 0.12), 0, 1), damp: clamp(num(rvDamp.value, 0.4), 0, 0.98) };
+  showReverb(); changed();
+}
+rvSel.onchange = () => readReverb(true);
+for (const el of [rvTime, rvMix, rvDamp]) el.onchange = () => readReverb();
+attachDrag(rvTime, (v0, dy, fine) => +clamp(v0 * Math.pow(2, (dy * (fine ? 0.2 : 1)) / 100), 0.1, 12).toFixed(2));
+attachDrag(rvMix, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 2000 : 400), 0, 1).toFixed(3));
+attachDrag(rvDamp, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 0.98).toFixed(3));
+
 // ---- beater controls ------------------------------------------------------------
 const bSel = $<HTMLSelectElement>('beater'), bHard = $<HTMLInputElement>('bhard'), bLayer = $<HTMLInputElement>('blayer'), bTone = $<HTMLInputElement>('btone');
 BEATERS.forEach(n => bSel.add(new Option(n, n)));
@@ -365,7 +382,7 @@ $('copy').onclick = async () => { await navigator.clipboard.writeText(toTSV()); 
 $('paste').onclick = async () => { fromTSV(await navigator.clipboard.readText()); renderAll(); changed(); };
 $('save').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, master: +$<HTMLInputElement>('master').value, beater, patch }, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, master: +$<HTMLInputElement>('master').value, beater, reverb, patch }, null, 1)], { type: 'application/json' }));
   a.download = 'patch.json'; a.click();
 };
 $('load').onclick = () => {
@@ -373,6 +390,7 @@ $('load').onclick = () => {
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
     beater = { ...defaultBeater(), ...(j.beater ?? {}) }; showBeater();
+    reverb = { ...defaultReverb(), ...(j.reverb ?? {}) }; showReverb();
     patch = (j.patch as Patch).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
     if (typeof j.master === 'number' && Number.isFinite(j.master)) $<HTMLInputElement>('master').value = String(j.master);
     renderAll(); changed();
@@ -381,7 +399,7 @@ $('load').onclick = () => {
 };
 
 // ---- presets ---------------------------------------------------------------
-interface Preset { name: string; inspiration: string; master: number; beater?: Partial<Beater>; patch: Patch }
+interface Preset { name: string; inspiration: string; master: number; beater?: Partial<Beater>; reverb?: Partial<Reverb>; patch: Patch }
 const presets: Preset[] = (await (await fetch(base + 'presets.json')).json()).presets;
 const presetSel = $<HTMLSelectElement>('preset');
 presetSel.add(new Option('— presets —', ''));
@@ -390,6 +408,7 @@ presetSel.onchange = () => {
   const p = presets[+presetSel.value]; if (!p) return;
   patch = emptyPatch(spec).map((blank, i) => p.patch[i] ? { ...p.patch[i], attack_ms: p.patch[i].attack_ms ?? 0 } : { ...blank, enabled: false });
   beater = { ...defaultBeater(), ...(p.beater ?? {}) }; showBeater();
+  reverb = { ...defaultReverb(), ...(p.reverb ?? {}) }; showReverb();
   sel = 0; $<HTMLInputElement>('master').value = String(p.master);
   currentName = p.name; presetSel.title = p.inspiration; status(p.inspiration);
   renderAll(); changed();
@@ -412,7 +431,7 @@ function transposed(p: Patch, semitones: number): Patch {
 function sendPatch(semitones: number) {
   if (!node) return;
   const eff = transposed(effective(), semitones);
-  node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : [], effectiveBeater()) });
+  node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : [], effectiveBeater(), reverb) });
   node.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -466,12 +485,14 @@ attachDrag(octInput, (v0, dy) => clamp(Math.round(v0 + dy / 25), -3, 3));
 
 // ---- export ------------------------------------------------------------------------
 const EXPORT_SR = 48000;
+/** Long enough for the reverb tail to die away (trailing silence is trimmed afterwards). */
+const exportSeconds = () => 4 + (reverb.kind !== 'off' && reverb.mix > 0 ? Math.min(14, reverb.time * 1.5) : 0);
 let exporter: Offline | null = null;
 let currentName = 'kick';
 async function exportAudio(kind: 'wav' | 'aiff') {
   status('rendering…');
   exporter ??= await Offline.create(wasmBytes, EXPORT_SR);
-  let s = trimTail(exporter.render(spec, transposed(effective(), lastSemi), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR, effectiveBeater()), EXPORT_SR);
+  let s = trimTail(exporter.render(spec, transposed(effective(), lastSemi), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, exportSeconds(), EXPORT_SR, effectiveBeater(), reverb), EXPORT_SR);
   if ($<HTMLInputElement>('norm').checked) {
     let pk = 0; for (const v of s) pk = Math.max(pk, Math.abs(v));
     if (pk > 0) { const g = 0.891 / pk; s = s.map(v => v * g); }
@@ -492,4 +513,4 @@ attachDrag($<HTMLInputElement>('master'), (v0, dy, fine) => +clamp(v0 + dy / (fi
 attachDrag($<HTMLInputElement>('nmod'), (v0, dy) => clamp(Math.round(v0 + dy / 8), 1, 60));
 attachDrag($<HTMLInputElement>('dmod'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 1).toFixed(2));
 
-showBeater(); showLastNote(); renderAll(); renderBeaterMods(); preview();
+showReverb(); showBeater(); showLastNote(); renderAll(); renderBeaterMods(); preview();

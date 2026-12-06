@@ -4,7 +4,9 @@
 
 pub mod beater;
 pub mod methods;
+pub mod reverb;
 pub mod util;
 
 pub use beater::{BeaterKind, Contact, ToneFilter};
 pub use methods::{Hit, Method, MAX_PARAMS};
+pub use reverb::{Reverb, ReverbKind, ReverbSettings};

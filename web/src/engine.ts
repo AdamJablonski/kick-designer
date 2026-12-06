@@ -8,6 +8,11 @@ export type Patch = Element[];
 export const BEATERS = ['none', 'felt', 'metal ball', 'plastic', 'wood stick', 'brush'] as const;
 /** The strike applied to every element: kind, hardness 0..1 (0.5 nominal), contact-transient level, tone-filter wet. */
 export interface Beater { kind: string; hardness: number; layer: number; tone: number }
+export const REVERBS = ['off', 'room', 'hall', 'plate'] as const;
+/** Master-bus reverb: type, decay time (s), wet mix (0.12 = slight), damping 0 (bright) .. 1 (dark). */
+export interface Reverb { kind: string; time: number; mix: number; damp: number }
+export const defaultReverb = (): Reverb => ({ kind: 'hall', time: 4, mix: 0.12, damp: 0.4 });
+export const DEFAULT_TIMES: Record<string, number> = { room: 0.8, hall: 4, plate: 2 };
 export const defaultBeater = (): Beater => ({ kind: 'none', hardness: 0.5, layer: 0.25, tone: 1 });
 
 export function defaults(spec: Spec, method: string): number[] {
@@ -22,9 +27,9 @@ export function emptyPatch(spec: Spec): Patch {
 }
 
 /** `norms[i]` = peak-normalisation gain for element i (0/undefined = engine probes on trigger). */
-export function pack(spec: Spec, patch: Patch, norms: number[] = [], beater: Beater = defaultBeater()): Float64Array {
+export function pack(spec: Spec, patch: Patch, norms: number[] = [], beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float64Array {
   const names = Object.keys(spec.methods);
-  const a = new Float64Array(ELEMENTS * STRIDE + 4);
+  const a = new Float64Array(ELEMENTS * STRIDE + 8);
   patch.forEach((e, i) => {
     const o = i * STRIDE;
     a[o] = e.enabled ? 1 : 0; a[o + 1] = Math.max(0, names.indexOf(e.method));
@@ -36,6 +41,8 @@ export function pack(spec: Spec, patch: Patch, norms: number[] = [], beater: Bea
   const g = ELEMENTS * STRIDE;
   a[g] = Math.max(0, BEATERS.indexOf(beater.kind as (typeof BEATERS)[number]));
   a[g + 1] = beater.hardness; a[g + 2] = beater.layer; a[g + 3] = beater.tone;
+  a[g + 4] = Math.max(0, REVERBS.indexOf(reverb.kind as (typeof REVERBS)[number]));
+  a[g + 5] = reverb.time; a[g + 6] = reverb.mix; a[g + 7] = reverb.damp;
   return a;
 }
 
@@ -66,9 +73,10 @@ export class Offline {
       return n;
     });
   }
-  render(spec: Spec, patch: Patch, master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater()): Float32Array {
+  render(spec: Spec, patch: Patch, master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
     const x = this.x;
-    new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, patch, [], beater));
+    new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, patch, [], beater, reverb));
+    x.kd_reset_reverb();
     x.kd_commit_patch(); x.kd_set_master(master);
     for (let k = 0; k < 64 && x.kd_active_voices(); k++) x.kd_process(4096); // flush earlier tails
     x.kd_trigger(velocity);

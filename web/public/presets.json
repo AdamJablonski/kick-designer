@@ -1394,7 +1394,7 @@
   },
   {
    "name": "Sub only",
-   "inspiration": "Pure low sine for reference",
+   "inspiration": "Pure low sine for reference (dry)",
    "master": 0.7,
    "patch": [
     {
@@ -1415,11 +1415,14 @@
       0.5
      ]
     }
-   ]
+   ],
+   "reverb": {
+    "kind": "off"
+   }
   },
   {
    "name": "Click only",
-   "inspiration": "Pure transient for reference",
+   "inspiration": "Pure transient for reference (dry)",
    "master": 0.7,
    "patch": [
     {
@@ -1440,7 +1443,10 @@
       1.0
      ]
     }
-   ]
+   ],
+   "reverb": {
+    "kind": "off"
+   }
   },
   {
    "name": "Tom \u00b7 felt mallet",

@@ -1,14 +1,14 @@
 //! Raw C-ABI exports for the AudioWorklet / Node host (no wasm-bindgen, no allocation).
 //!
-//! Patch layout in `kd_patch_ptr()`: 10 elements × 39 f64, then 4 globals
-//! `[beater_kind, hardness, layer, tone]` (kind: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush). Per element:
+//! Patch layout in `kd_patch_ptr()`: 10 elements × 39 f64, then 8 globals
+//! `[beater_kind, hardness, layer, tone, reverb_kind, reverb_time_s, reverb_mix, reverb_damp]` (kind: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush). Per element:
 //! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms]`. `norm` is the peak-normalisation
 //! gain from `kd_probe_norm` (0 = unknown: the engine then probes on trigger, which is ~ms of work
 //! and must not happen on the audio thread). Compute norms on the main thread and pass them in. Write it, then `kd_commit_patch()`.
 #![cfg_attr(target_arch = "wasm32", no_std)]
 #![allow(static_mut_refs)]
 
-use kd_dsp::BeaterKind;
+use kd_dsp::{BeaterKind, ReverbKind, ReverbSettings};
 use kd_dsp::{Method, MAX_PARAMS};
 use kd_engine::{Element, Engine, MAX_ELEMENTS};
 
@@ -22,8 +22,9 @@ const STRIDE: usize = 7 + MAX_PARAMS;
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
-/// Four globals follow the elements: beater kind, hardness, layer, tone.
-const GLOBALS: usize = 4;
+/// Eight globals follow the elements: beater kind, hardness, layer, tone, then reverb kind
+/// (0 off, 1 room, 2 hall, 3 plate), time (s), mix, damp.
+const GLOBALS: usize = 8;
 const PATCH_LEN: usize = MAX_ELEMENTS * STRIDE + GLOBALS;
 static mut PATCH: [f64; PATCH_LEN] = [0.0; PATCH_LEN];
 static mut SCRATCH: [f64; MAX_PARAMS] = [0.0; MAX_PARAMS];
@@ -76,6 +77,12 @@ pub extern "C" fn kd_commit_patch() {
             layer: g[2].clamp(0.0, 4.0),
             tone: g[3].clamp(0.0, 1.0),
         };
+        ENGINE.reverb = ReverbSettings {
+            kind: ReverbKind::from_index(g[4] as usize),
+            time: g[5].clamp(0.1, 12.0),
+            mix: g[6].clamp(0.0, 1.0),
+            damp: g[7].clamp(0.0, 0.98),
+        };
     }
 }
 
@@ -98,6 +105,12 @@ pub extern "C" fn kd_probe_norm(method: usize) -> f64 {
 #[no_mangle]
 pub extern "C" fn kd_trigger(velocity: f64) {
     unsafe { ENGINE.trigger(velocity) }
+}
+
+/// Silence the reverb tail (call before an offline render).
+#[no_mangle]
+pub extern "C" fn kd_reset_reverb() {
+    unsafe { ENGINE.reset_reverb() }
 }
 
 #[no_mangle]

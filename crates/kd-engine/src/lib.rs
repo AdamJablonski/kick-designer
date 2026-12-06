@@ -8,7 +8,9 @@
 
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
-use kd_dsp::{BeaterKind, Contact, Hit, Method, ToneFilter, MAX_PARAMS};
+use kd_dsp::{
+    BeaterKind, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, ToneFilter, MAX_PARAMS,
+};
 use libm::{cos, tanh};
 
 pub const MAX_ELEMENTS: usize = 10;
@@ -101,6 +103,9 @@ pub struct Engine {
     pub master: f64,
     pub patch: [Element; MAX_ELEMENTS],
     pub beater: Beater,
+    /// Master-bus reverb (off by default in the engine; the lab defaults to a 4 s hall).
+    pub reverb: ReverbSettings,
+    rv: Reverb,
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
@@ -114,6 +119,8 @@ impl Engine {
             master: 0.7,
             patch: [Element::OFF; MAX_ELEMENTS],
             beater: Beater::NONE,
+            reverb: ReverbSettings::OFF,
+            rv: Reverb::new_const(),
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
@@ -126,6 +133,11 @@ impl Engine {
 
     pub fn sample_rate(&self) -> f64 {
         self.sr
+    }
+
+    /// Silence the reverb tail (e.g. before an offline render).
+    pub fn reset_reverb(&mut self) {
+        self.rv.reset();
     }
 
     pub fn active_voices(&self) -> usize {
@@ -232,6 +244,17 @@ impl Engine {
                 for h in v.hits.iter_mut() {
                     *h = None;
                 }
+            }
+        }
+        // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
+        // after the voices have ended
+        let sr = self.sr;
+        self.rv.configure(self.reverb, sr);
+        if self.reverb.kind != ReverbKind::Off {
+            let mix = self.reverb.mix;
+            for s in out.iter_mut() {
+                let dry = *s as f64;
+                *s = (dry + mix * self.rv.tick(dry)) as f32;
             }
         }
         let m = self.master;
@@ -530,5 +553,40 @@ mod tests {
             "brush layer should add audible noise: {swish}"
         );
         assert!(brush.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn reverb_tail_outlives_the_voices_and_mix_zero_is_dry() {
+        let run = |mix: f64, kind: ReverbKind| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            e.reverb = ReverbSettings {
+                kind,
+                time: 4.0,
+                mix,
+                damp: 0.4,
+            };
+            kick(&mut e);
+            e.trigger(1.0);
+            let out = render(&mut e, 24000 * 3);
+            (out, e.active_voices())
+        };
+        let (dry, _) = run(0.0, ReverbKind::Hall);
+        let (off, _) = run(0.5, ReverbKind::Off);
+        assert_eq!(dry, off, "mix 0 and reverb off must both be the dry signal");
+        let (wet, active) = run(0.5, ReverbKind::Hall);
+        assert_eq!(active, 0, "voices have ended");
+        let tail = |x: &[f32]| {
+            x[24000 * 2..]
+                .iter()
+                .map(|v| (*v as f64).powi(2))
+                .sum::<f64>()
+        };
+        assert!(tail(&dry) < 1e-12, "kick is over after 2 s");
+        assert!(
+            tail(&wet) > 1e-6,
+            "the hall must still ring after the kick has ended"
+        );
+        assert!(wet.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
     }
 }

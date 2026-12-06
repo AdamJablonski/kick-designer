@@ -27,8 +27,10 @@ def modal(f0, ratios, t60s, gains, **kw):
 KINDS = ["none", "felt", "metal ball", "plastic", "wood stick", "brush"]
 MEMB = [1.59, 2.14, 2.30, 2.65, 2.92]   # circular membrane (Bessel) mode ratios
 P = []
-def add(name, why, *els, master=0.7, beater=None):
+def add(name, why, *els, master=0.7, beater=None, reverb=None):
     d = dict(name=name, inspiration=why, master=master, patch=list(els))
+    if reverb:
+        d["reverb"] = reverb
     if beater:
         assert beater[0] in KINDS, beater[0]
         d["beater"] = dict(kind=beater[0], hardness=beater[1], layer=beater[2], tone=beater[3])
@@ -111,8 +113,8 @@ add("Cycle + modal fusion", "Harmonic-shaped dive layered with skin",
     el("modal", gain=0.4, dur=400, **modal(100, MEMB, [0.3, 0.2, 0.2, 0.15, 0.1, 0.1], [0.6, 0.4, 0.4, 0.3, 0.2, 0.1], click=0.0)))
 add("Ten-element stack", "Stress test: all 10 element slots used",
     *[el("osc", gain=0.25, delay=i * 2.0, dur=250 + 60 * i, f_end=40 + 9 * i, ratio=2.0 + 0.4 * i, tau_ms=8 + 2 * i, t60=0.3 + 0.1 * i, click=0.05, drive=1.5) for i in range(10)], master=0.5)
-add("Sub only", "Pure low sine for reference", el("osc", attack=1.0, f_end=45, ratio=1.0, tau_ms=10, t60=0.9, click=0.0, drive=0.5))
-add("Click only", "Pure transient for reference", el("osc", f_end=420, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=3000, click_ms=3, drive=1.0))
+add("Sub only", "Pure low sine for reference (dry)", el("osc", attack=1.0, f_end=45, ratio=1.0, tau_ms=10, t60=0.9, click=0.0, drive=0.5), reverb=dict(kind="off"))
+add("Click only", "Pure transient for reference (dry)", el("osc", f_end=420, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=3000, click_ms=3, drive=1.0), reverb=dict(kind="off"))
 
 # ---- beaters (applied to every element) ---------------------------------------------
 def tom_with(beater, name, why, gain_shell=0.5):

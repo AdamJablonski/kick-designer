@@ -1,0 +1,3 @@
+[env]
+# The engine (16 voices + reverb buffers) is a few hundred KB; test threads need more than the 2 MB default.
+RUST_MIN_STACK = "16777216"
