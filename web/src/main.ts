@@ -311,7 +311,10 @@ function renderAll() { renderElements(); renderParams(); renderMods(); }
 // ---- reverb controls -----------------------------------------------------------
 const rvSel = $<HTMLSelectElement>('rvkind'), rvTime = $<HTMLInputElement>('rvtime'), rvMix = $<HTMLInputElement>('rvmix'), rvDamp = $<HTMLInputElement>('rvdamp');
 REVERBS.forEach(n => rvSel.add(new Option(n, n)));
-function showReverb() { rvSel.value = reverb.kind; rvTime.value = String(reverb.time); rvMix.value = String(reverb.mix); rvDamp.value = String(reverb.damp); }
+function showReverb() {
+  rvSel.value = reverb.kind; rvTime.value = String(reverb.time); rvMix.value = String(reverb.mix); rvDamp.value = String(reverb.damp);
+  $('rvdb').textContent = reverb.mix > 0 ? `${(20 * Math.log10(reverb.mix)).toFixed(1)} dB` : '−∞ dB';
+}
 function readReverb(typeChanged = false) {
   const kind = rvSel.value;
   const time = typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(rvTime.value, 4), 0.1, 12);
@@ -321,7 +324,11 @@ function readReverb(typeChanged = false) {
 rvSel.onchange = () => readReverb(true);
 for (const el of [rvTime, rvMix, rvDamp]) el.onchange = () => readReverb();
 attachDrag(rvTime, (v0, dy, fine) => +clamp(v0 * Math.pow(2, (dy * (fine ? 0.2 : 1)) / 100), 0.1, 12).toFixed(2));
-attachDrag(rvMix, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 2000 : 400), 0, 1).toFixed(3));
+// logarithmic: 60 px = x2 (6 dB), 300 px for fine; from 0 it starts at -60 dB, and dragging down to -60 dB turns it off
+attachDrag(rvMix, (v0, dy, fine) => {
+  const v = (v0 > 0 ? v0 : 0.001) * Math.pow(2, dy / (fine ? 300 : 60));
+  return v < 0.001 ? 0 : +clamp(v, 0.001, 1).toPrecision(3);
+});
 attachDrag(rvDamp, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 0.98).toFixed(3));
 
 // ---- beater controls ------------------------------------------------------------

@@ -92,9 +92,19 @@ await p.waitForTimeout(400); await p.keyboard.press('s');
 const single = await p.textContent('#lastnote');
 if (single !== 'D (+2 st)') fail.push('after chord, single note label: ' + single);
 
+// reverb mix drags logarithmically: the same drag multiplies by the same factor
+const mixBox = await p.locator('#rvmix').boundingBox();
+const drag = async dy => { await p.mouse.move(mixBox.x + 10, mixBox.y + 8); await p.mouse.down(); await p.mouse.move(mixBox.x + 10, mixBox.y + 8 - dy, { steps: 6 }); await p.mouse.up(); };
+await p.fill('#rvmix', '0.02'); await p.keyboard.press('Enter');
+await drag(60); const m1 = parseFloat(await p.inputValue('#rvmix'));
+await drag(60); const m2 = parseFloat(await p.inputValue('#rvmix'));
+if (Math.abs(m1 / 0.02 - 2) > 0.1 || Math.abs(m2 / m1 - 2) > 0.1) fail.push(`reverb mix not logarithmic: 0.02 -> ${m1} -> ${m2}`);
+if (!/dB/.test(await p.textContent('#rvdb'))) fail.push('mix dB readout missing');
+
 // clipping indicator: hot patch lights it red, a quiet one does not
 await p.selectOption('#preset', { label: 'Gabber' }); await p.waitForTimeout(300);
-await p.fill('#master', '0.2'); await p.keyboard.press('Enter'); await p.waitForTimeout(2300);
+await p.waitForTimeout(1800); // let any earlier peak hold expire
+await p.fill('#master', '0.2'); await p.keyboard.press('Enter'); await p.waitForTimeout(450);
 const quiet = await p.getAttribute('#led', 'class');
 await p.fill('#master', '2'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
 const hot = await p.getAttribute('#led', 'class'); const hotTxt = await p.textContent('#peaktxt');
