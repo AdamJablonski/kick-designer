@@ -2107,3 +2107,75 @@ A gentle feed-forward limiting compressor sits after the master gain and before 
 threshold −3 dBFS, 6 dB soft knee, 8 : 1, attack 0.5 ms, release 150 ms. A single hit below the knee passes
 bit-for-bit unchanged. Stacked voices (chords, sequences, Aphex mode) are pulled down smoothly instead of being
 squashed by `tanh` alone.
+
+### 16.4 Element shaper
+
+Each element has an optional waveshaper on its source, before the element gain (`crates/kd-dsp/src/shaper.rs`),
+`amount` 0..1:
+
+| kind | what it does |
+|------|--------------|
+| `fold` | wavefolder; pre-gain 1..8, identity while \|y\| ≤ 1 |
+| `crush` | bit reduction, 16 → 2 bits |
+| `decimate` | sample-and-hold, 1..32 samples (sample-rate reduction) |
+| `asym` | biased `tanh`, normalised so the peak level is kept (even harmonics) |
+
+`off` (or amount 0 for `fold`) leaves the source bit-identical.
+
+### 16.5 4-operator FM (`fm4`)
+
+Four sine operators on one pitch sweep (`f_end`, `ratio`, `tau_ms` as in `fm`), operator 1 at the sweep, 2..4 at
+`r2..r4` times it, each with its own decay `d2..d4` and level `i2..i4` (modulation index when it modulates,
+level `i/12` when it is a carrier); feedback `fb` on operator 4. `algo` picks one of eight routings:
+
+| algo | routing |
+|------|---------|
+| 0 | 4 → 3 → 2 → 1 |
+| 1 | (3 + 4) → 2 → 1 |
+| 2 | 4 → 3 → 1, 2 → 1 |
+| 3 | 2, 3, 4 → 1 |
+| 4 | 2 → 1, 4 → 3 (two pairs) |
+| 5 | 4 → 1, 2, 3 |
+| 6 | 4 → 3, plus 1 and 2 |
+| 7 | additive (all carriers) |
+
+Python reference `experiments/kdeval/synth/fm.py` (`FM4`), parity in `spec/golden.json` for every algorithm.
+Cross-element modulation (one element's output into another's phase) is not done: it would tie elements
+together and break the "elements are independent and summed" rule the engine relies on.
+
+### 16.6 Voices: choke groups, stealing, ducking
+
+* **Choke group** (per sound, 0 = none, 1..8): a new hit fades every sounding voice of the same group by 60 dB
+  over 5 ms (open / closed hat).
+* **Voice stealing** when all 16 are busy: a fading (choked) voice first, then `oldest` or `quietest`
+  (lowest envelope follower).
+* **Ducking** (0..1): the reverb's wet signal is pulled down by an envelope follower on the dry mid signal
+  (fast attack, slower release), so long tails leave the next kick's attack clean.
+
+### 16.7 Stereo
+
+Per-element `pan` −1..1 with a balance law (centre = full level on both sides), so a centred patch renders
+exactly the mono signal on both channels. The FDN reverb returns mid (the old mono output) plus a side signal
+from an orthogonal combination of its lines, so a mono reverb's sound is unchanged in the mid channel. The
+compressor is stereo-linked (one gain from the louder side).
+
+### 16.8 Denormals and CPU on the Pi
+
+Decaying envelopes and filter states fall into denormal range long before they are inaudible, which cost
+~4× CPU on x86 (and is worse on ARM without flush-to-zero). The DSP flushes them itself (`util::decay`,
+`util::flush`, a 1e-20 floor; clicks stop at 1e-7; the dispersion all-pass chain is skipped once its
+envelope is zero) instead of relying on FTZ/DAZ flags, so it behaves the same in WASM and on the Pi.
+
+`kd-host` (std) reads the lab's saved patch files: `kd-render patch.json out.wav [semitones…]` renders a
+note or chord, `kd-bench` runs 16 voices × 10 elements, stereo, hall reverb, per method:
+
+| case (this x86 dev box, 48 kHz) | real-time factor |
+|------|------|
+| osc ×10 | 3.7 |
+| fm ×10 | 2.5 |
+| fm4 ×10 | 1.4 |
+| modal ×10 | 1.6 |
+| reson ×10 | 16.5 |
+
+The worst case (160 `fm4` or `modal` elements at once) is the limit to check on a Pi 4: run
+`cargo run --release -p kd-host --bin kd-bench` there. Real kits rarely use all 10 elements per voice.

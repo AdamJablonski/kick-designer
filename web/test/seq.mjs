@@ -18,8 +18,8 @@ await p.waitForSelector('#seqgrid .stepbtn');
 async function exportNote(name) {
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
   const f = `${outDir}/${name}.wav`; await d.saveAs(f);
-  const buf = fs.readFileSync(f), n = (buf.length - 44) / 3, s = new Float64Array(n);
-  for (let i = 0; i < n; i++) s[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607;
+  const buf = fs.readFileSync(f), n = (buf.length - 44) / 6, s = new Float64Array(n); // stereo: left channel
+  for (let i = 0; i < n; i++) s[i] = buf.readIntLE(44 + 6 * i, 3) / 8388607;
   return s;
 }
 const rel = (a, c) => { // relative RMS difference over the common length
@@ -86,9 +86,9 @@ if (await p.locator('#seqgrid .stepbtn.now').count() !== 0) fail.push('playhead 
 await p.fill('#bpm', '120'); await p.keyboard.press('Enter');
 const [ld] = await Promise.all([p.waitForEvent('download'), p.click('#seqwav')]);
 await ld.saveAs(outDir + '/loop.wav');
-const frames = (fs.statSync(outDir + '/loop.wav').size - 44) / 3;
+const frames = (fs.statSync(outDir + '/loop.wav').size - 44) / 6; // 24-bit stereo
 if (frames !== 96000) fail.push('loop length at 120 BPM should be 2 s (96000 frames): ' + frames);
-if (!/_loop_120bpm_aphex\.wav$/.test(ld.suggestedFilename())) fail.push('loop name ' + ld.suggestedFilename());
+if (!/_loop_A_120bpm_aphex\.wav$/.test(ld.suggestedFilename())) fail.push('loop name ' + ld.suggestedFilename());
 // random pattern + clear
 await p.click('#seqclear');
 if (await p.locator('#seqgrid .stepbtn.on').count() !== 0) fail.push('clear left steps on');

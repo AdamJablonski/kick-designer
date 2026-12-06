@@ -33,7 +33,10 @@ canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--lin
 section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.sep{width:1px;height:18px;background:var(--line)}
 .seqwrap{overflow-x:auto}#seqgrid{width:auto;min-width:100%}#seqgrid td{min-width:34px}#seqgrid th{position:static}
 .stepbtn{width:100%;border:0;padding:6px 0;background:var(--cell);color:var(--dim)}.stepbtn.beat{border-bottom:2px solid var(--line)}
-.stepbtn.on{background:var(--acc);color:#000}.stepbtn.now{outline:2px solid var(--fg);outline-offset:-2px}
+.stepbtn.on{background:var(--acc);color:#000}.hint{color:var(--dim);margin:4px 0 0}
+#editbar{background:var(--sel);padding:6px 10px;display:flex;gap:10px;align-items:center}#editbar[hidden]{display:none}
+.pbtn{width:100%;border:0;background:transparent;color:var(--dim);padding:2px 0}.pbtn.has{color:var(--acc);font-weight:bold}.pbtn.cur{background:var(--acc);color:#000}
+.patbtn.cur{background:var(--acc);color:#000}#results th{cursor:pointer}#results td.name{cursor:pointer}.stepbtn.now{outline:2px solid var(--fg);outline-offset:-2px}
 </style></head>
 <body>
 <header><h1>KICK LAB</h1>
@@ -45,6 +48,9 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <label title="Pitch scaling for keys and sequencer notes: 100 % = 12 notes per octave, 50 % = quarter tones, 0 % = all keys same pitch, negative = inverted">pitch <input id="pscale" type="number" min="-400" max="400" step="1" value="100" style="width:52px">%</label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
 <label>master <input id="master" type="number" min="0.05" max="2" step="0.05" value="0.7" style="width:56px"></label>
+<button id="midi" title="Play from a MIDI keyboard (note 60 = C +0); optional clock sync">MIDI</button>
+<select id="midiin" title="MIDI input" hidden></select>
+<label id="midisynclbl" title="Follow MIDI clock and start/stop (the sequencer steps on every 6th pulse)" hidden><input type="checkbox" id="midisync"> clock</label>
 <button id="copy">Copy TSV</button><button id="paste">Paste TSV</button>
 <button id="save">Save JSON</button><button id="load">Load JSON</button>
 <span id="meter" title="Level before the limiter. Green: fine. Amber: hot (above -3 dB). Red CLIP: above 0 dB, the limiter is saturating. Lower master or velocity."><i class="led" id="led"></i><span id="peaktxt">— dB</span></span>
@@ -54,8 +60,11 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <div class="seqbar"><button id="seqplay" class="go">Play</button>
 <label>BPM <input id="bpm" type="number" min="40" max="300" step="1" value="124" style="width:56px"></label>
 <label title="Delays every second 16th (0-50 %)">swing <input id="swing" type="number" min="0" max="50" step="1" value="0" style="width:46px">%</label>
-<button id="seqrnd" title="Random pattern with a few random notes">Random pattern</button><button id="seqclear">Clear</button>
-<button id="seqwav" title="Seamless one-bar loop, 24-bit 48 kHz">Loop WAV</button>
+<span id="patbtns" title="Pattern being edited"></span>
+<label title="Play order, e.g. AABC (one bar each)">chain <input id="chain" type="text" value="A" style="width:64px;cursor:text"></label>
+<select id="copyto" title="Copy the edited pattern to"></select><button id="copybtn">Copy</button>
+<button id="seqrnd" title="Random pattern with a few random notes">Random</button><button id="seqclear">Clear</button>
+<button id="seqwav" title="Seamless loop of the whole chain, 24-bit 48 kHz stereo">Loop WAV</button>
 <span class="sep"></span>
 <label title="Every note (key or step note) gets its own deterministic variation of the patch, so several different drums play at once"><input type="checkbox" id="aphex"> <b>Aphex mode</b></label>
 <label title="How far each note's variation strays from the patch">depth <input id="apdepth" type="number" min="0" max="1" step="0.05" value="0.35" style="width:64px"></label>
@@ -63,17 +72,22 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <button id="apreroll" title="New set of variations for every note">Reroll</button>
 <button id="apadopt" title="Make the last played note's variation the new patch">Adopt last note</button>
 <span id="apseed" style="color:var(--dim)"></span></div>
-<div class="seqwrap"><table id="seqgrid"></table></div></section>
+<div class="seqwrap"><table id="seqgrid"></table></div>
+<p class="hint">Click a step to toggle it; Shift-click = set it to the last played note. <b>P</b> = edit that step's parameter locks (every edit in the panels below is then recorded for that step only); Shift-click <b>P</b> clears them.</p></section>
+<section class="wide" id="editbar" hidden><span id="edittxt"></span> <button id="editdone" class="go">Done</button></section>
 <section><h2>Reverb</h2>
 <div id="reverbrow"><select id="rvkind" title="Reverb type"></select>
 <label title="Decay time, seconds (hall default 4 s)">time <input id="rvtime" type="number" min="0.1" max="12" step="0.1" value="4" style="width:60px"> s</label>
 <label title="Wet level. Dragging is logarithmic (about 6 dB per 60 px); 0.04 is a slight tail">mix <input id="rvmix" type="number" min="0" max="1" step="0.01" value="0.04" style="width:60px"> <span id="rvdb" style="color:var(--dim)"></span></label>
-<label title="0 = bright tail, 1 = dark tail">damp <input id="rvdamp" type="number" min="0" max="0.98" step="0.05" value="0.4" style="width:60px"></label></div>
+<label title="0 = bright tail, 1 = dark tail">damp <input id="rvdamp" type="number" min="0" max="0.98" step="0.05" value="0.4" style="width:60px"></label>
+<label title="Pull the reverb down while the dry hit is loud (0 = off)">duck <input id="duck" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
+<label title="Which voice to cut when all 16 are busy">steal <select id="steal"><option value="oldest">oldest</option><option value="quietest">quietest</option></select></label></div>
 <h2 style="margin-top:10px">Beater (applies to every element)</h2>
 <div id="beaterrow"><select id="beater" title="What strikes the instrument"></select>
 <label title="0 = softer, longer contact · 1 = harder, shorter">hardness <input id="bhard" type="number" min="0" max="1" step="0.05" value="0.5" style="width:56px"></label>
 <label title="Level of the audible contact transient (tick, thud, swish)">tick <input id="blayer" type="number" min="0" max="4" step="0.05" value="0.25" style="width:56px"></label>
-<label title="How much the beater's tone filter dulls the whole sound">tone <input id="btone" type="number" min="0" max="1" step="0.05" value="1" style="width:56px"></label></div>
+<label title="How much the beater's tone filter dulls the whole sound">tone <input id="btone" type="number" min="0" max="1" step="0.05" value="1" style="width:56px"></label>
+<label title="Choke group 1-8: a new hit in the same group cuts this one (e.g. closed hat chokes open hat); 0 = none">choke <input id="choke" type="number" min="0" max="8" step="1" value="0" style="width:44px"></label></div>
 <div id="bpanel" class="modpanel">
 <svg id="bknob" viewBox="-60 -60 120 120" width="120" height="120" tabindex="0" role="slider" aria-label="Beater wheel" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
 <circle r="50" class="kb"/><line id="bkneedle" x1="0" y1="-12" x2="0" y2="-46" class="kn"/><text id="bkval" y="30" text-anchor="middle" class="kt">0.00</text></svg>
@@ -96,7 +110,17 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <label>depth <input id="dmod" type="number" min="0.05" max="1" step="0.05" value="0.6" style="width:52px"></label>
 <button id="mzero">Knob → 0</button><button id="msave">Save table</button><button id="mload">Load table</button>
 <span id="mseed" style="color:var(--dim)"></span></div></div>
-<table id="modtable" style="margin-top:6px"></table></section>
+<table id="modtable" style="margin-top:6px"></table>
+<h2 style="margin-top:10px">Kit (one sound per key)</h2>
+<div class="seqbar"><label title="Keys with a slot play it (as stored); other keys play the patch"><input type="checkbox" id="kiton" checked> kit on</label>
+<button id="kitstore" title="Store what the last played note sounds like (patch, Aphex variation, pitch) on that key">Store last note</button>
+<select id="kitpreset" title="Preset to put on the last played key"></select><button id="kitpresetbtn">Preset → key</button>
+<select id="kitgroup" title="Fill keys C, C#, D... with the presets of a group"></select><button id="kitauto">Auto-kit</button>
+<button id="kitclear">Clear</button><button id="kitsave">Save kit</button><button id="kitload">Load kit</button></div>
+<table id="kittable" style="margin-top:6px"></table></section>
+<section class="wide"><h2>Results (objective metrics per preset)</h2>
+<div class="seqbar"><button id="analyse" class="go" title="Render every preset at 24 kHz and measure it">Analyse presets</button><button id="csv">CSV</button><span id="rstat" style="color:var(--dim)"></span></div>
+<div class="seqwrap"><table id="results"></table></div></section>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

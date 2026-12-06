@@ -1,0 +1,118 @@
+// New lab features in a real (headless) browser: p-locks, kit mode, patterns + chain, ratchets,
+// results sheet and Web MIDI (mocked input: notes and clock).
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
+const { chromium } = require('playwright');
+const outDir = process.argv[2] ?? '.';
+const srv = spawn('npx', ['vite', 'preview', '--port', '4176', '--strictPort'], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 2500));
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1300, height: 900 }, acceptDownloads: true });
+// a fake MIDI input the test can drive with window.__midi([status, d1, d2])
+await p.addInitScript(() => {
+  const input = { id: 'fake', name: 'Fake MIDI', onmidimessage: null };
+  window.__midi = data => input.onmidimessage?.({ data: new Uint8Array(data) });
+  navigator.requestMIDIAccess = async () => ({ inputs: new Map([['fake', input]]) });
+});
+const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+const fail = [];
+await p.goto('http://localhost:4176/');
+await p.waitForSelector('#seqgrid .pbtn');
+await p.selectOption('#preset', { label: 'Sub only' }); await p.waitForTimeout(300);
+const blur = async () => { await p.mouse.click(5, 890); await p.waitForTimeout(100); };
+const pbtn = i => p.locator('#seqgrid .pbtn').nth(i);
+const param = p.locator('#params tr:nth-child(2) input');
+
+// 1. p-locks: edit step 5's view, the base stays as it was, the step records the change
+const base0 = await param.inputValue();
+await pbtn(4).click();
+if (await p.isHidden('#editbar')) fail.push('edit bar hidden in lock mode');
+if (!/p-locks of step 5/.test(await p.textContent('#edittxt'))) fail.push('edit bar text: ' + await p.textContent('#edittxt'));
+if (!(await p.locator('#elements tr:nth-child(2) select').first().isDisabled())) fail.push('method select should be disabled in lock mode');
+await param.fill(String(+base0 * 2)); await param.press('Enter');
+if ((await pbtn(4).textContent()) !== '1') fail.push('lock count after one edit: ' + await pbtn(4).textContent());
+await p.click('#editdone');
+if (!(await p.isHidden('#editbar'))) fail.push('edit bar still shown after Done');
+if ((await param.inputValue()) !== base0) fail.push(`base changed by a lock edit: ${base0} -> ${await param.inputValue()}`);
+await pbtn(4).click({ modifiers: ['Shift'] });
+if ((await pbtn(4).textContent()) !== '·') fail.push('shift-click did not clear locks');
+
+// 2. kit: a preset on key C, the key plays it, its slot can be edited on its own
+await blur(); await p.keyboard.press('a'); // last note = C +0
+await p.selectOption('#kitpreset', { label: 'Gabber' }); await p.click('#kitpresetbtn');
+if ((await p.locator('#kittable tr').count()) !== 2) fail.push('kit row not added');
+await blur(); await p.keyboard.press('a'); await p.waitForTimeout(100);
+if (!/kit: Gabber/.test(await p.textContent('#status'))) fail.push('key C did not play the kit slot: ' + await p.textContent('#status'));
+await p.locator('#kittable button', { hasText: 'edit' }).click();
+if (!/kit slot/.test(await p.textContent('#edittxt'))) fail.push('slot edit bar: ' + await p.textContent('#edittxt'));
+await p.click('#editdone');
+await p.click('#kitclear');
+await p.selectOption('#kitgroup', { index: 1 }); await p.click('#kitauto');
+if ((await p.locator('#kittable tr').count()) < 4) fail.push('auto kit too small');
+await p.click('#kitclear');
+
+// 3. patterns + chain + ratchet: a loop of chain "AB" is two bars; a ratchet adds energy
+const loop = async name => {
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#seqwav')]);
+  const f = `${outDir}/${name}.wav`; await d.saveAs(f);
+  const buf = fs.readFileSync(f), n = (buf.length - 44) / 6;
+  let e = 0; for (let i = 0; i < n; i++) e += (buf.readIntLE(44 + 6 * i, 3) / 8388607) ** 2;
+  return { name: d.suggestedFilename(), frames: n, e };
+};
+await p.selectOption('#preset', { label: 'Minimal · clave' }); await p.waitForTimeout(200);
+await p.selectOption('#rvkind', 'off');
+await p.fill('#bpm', '120'); await p.press('#bpm', 'Enter');
+await p.click('#seqclear');
+await p.locator('#seqgrid .stepbtn').nth(0).click();
+const one = await loop('one');
+await p.locator('#seqgrid tr:nth-child(5) td:nth-child(2) input').fill('4');
+await p.locator('#seqgrid tr:nth-child(5) td:nth-child(2) input').press('Enter');
+const rat = await loop('ratchet');
+if (!(rat.e > 1.5 * one.e)) fail.push(`ratchet x4 should add energy: ${one.e.toFixed(1)} -> ${rat.e.toFixed(1)}`);
+await p.selectOption('#copyto', '1'); await p.click('#copybtn');
+await p.locator('#patbtns .patbtn', { hasText: 'B' }).click();
+if (!/· B/.test(await p.textContent('#seqgrid th'))) fail.push('pattern B not selected');
+if (!(await p.locator('#seqgrid .stepbtn').nth(0).getAttribute('class')).includes('on')) fail.push('copy A→B lost step 1');
+await p.fill('#chain', 'ab'); await p.press('#chain', 'Enter');
+if ((await p.inputValue('#chain')) !== 'AB') fail.push('chain not normalised: ' + await p.inputValue('#chain'));
+const ab = await loop('chain');
+if (ab.frames !== 2 * 96000) fail.push(`chain AB at 120 BPM should be 4 s: ${ab.frames}`);
+if (!/_loop_AB_120bpm\.wav$/.test(ab.name)) fail.push('chain loop name ' + ab.name);
+
+// 4. save / load round trip keeps patterns, chain and locks
+await pbtn(2).click(); await param.fill('99'); await param.press('Enter'); await p.click('#editdone');
+const [sv] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+const saved = JSON.parse(fs.readFileSync(await sv.path(), 'utf8'));
+if (saved.version !== 2 || saved.seq.chain !== 'AB' || !saved.seq.patterns[1].steps[2].locks) fail.push('saved file missing seq/locks');
+if (!saved.voice || !Array.isArray(saved.patch)) fail.push('saved file missing kd-host fields');
+
+// 5. results sheet
+await p.click('#analyse');
+await p.waitForFunction(() => /presets ·/.test(document.getElementById('rstat').textContent), null, { timeout: 120000 });
+const rows = await p.locator('#results tr').count();
+const nPresets = JSON.parse(fs.readFileSync(new URL('../public/presets.json', import.meta.url))).presets.length;
+if (rows !== nPresets + 1) fail.push(`results rows ${rows}, presets ${nPresets}`);
+const [csv] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]);
+if (fs.readFileSync(await csv.path(), 'utf8').trim().split('\n').length !== nPresets + 1) fail.push('csv row count');
+
+// 6. MIDI: note-on plays, clock sets the tempo
+await p.click('#midi'); await p.waitForTimeout(200);
+if (await p.isHidden('#midiin')) fail.push('MIDI input list not shown');
+await p.evaluate(() => window.__midi([0x90, 64, 100])); await p.waitForTimeout(100);
+if ((await p.textContent('#lastnote')) !== 'E (+4 st)') fail.push('MIDI note 64: ' + await p.textContent('#lastnote'));
+await p.check('#midisync');
+await p.evaluate(async () => {
+  window.__midi([0xfa]);
+  for (let i = 0; i < 60; i++) { window.__midi([0xf8]); await new Promise(r => setTimeout(r, 1000 / 48)); } // 24 ppq at 120 BPM
+});
+const bpm = +(await p.inputValue('#bpm'));
+if (Math.abs(bpm - 120) > 8) fail.push('clock tempo ' + bpm);
+if ((await p.textContent('#seqplay')) !== 'Stop') fail.push('MIDI start did not start the sequencer');
+await p.evaluate(() => window.__midi([0xfc]));
+if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not stop');
+
+await b.close(); srv.kill();
+console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
+process.exit(errs.length || fail.length ? 1 : 0);
