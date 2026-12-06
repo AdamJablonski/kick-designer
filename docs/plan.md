@@ -11,26 +11,34 @@ Contents: [A. Delegating to Copilot](#a-delegating-to-copilot-cost-first) ·
 
 ## A. Delegating to Copilot (cost first)
 
-### A.1 What it costs
+### A.1 Budget: $19 per month, hard cap
 
-Per GitHub's documentation, the Copilot coding agent consumes two metered resources:
+Stated constraint: Copilot plan at **$19 per month, never beyond**.
 
-| Resource | Rule | Consequence for us |
-|----------|------|--------------------|
-| Premium requests | **One per session**, multiplied by the model's rate, however large the task. Each real-time steering comment during a session also costs one. | Use few, large, fully specified sessions. Never steer interactively. |
-| GitHub Actions minutes | The agent runs inside Actions; minutes depend on task length. Free minutes come from the account's monthly allowance. | Pre-install dependencies in `copilot-setup-steps.yml` so sessions don't spend minutes on installs. |
+Since 1 June 2026 GitHub meters Copilot by **AI Credits consumed per token** (input, output
+and cached), not per session ([announcement](https://github.blog/news-insights/enterprise-news/github-copilot-is-moving-to-usage-based-billing/)).
+Sources I found describe a $19 plan with $19 in monthly credits (listed for Copilot
+Business; I could not confirm the individual Pro price). The older "one premium request per
+session" rule is therefore likely **obsolete**, and I could not find how the coding agent is
+metered under credits. Consequences:
 
-Caveat: GitHub announced a move to usage-based billing (AI Credits) in June 2026. I could not
-find how that changes per-session agent costs. Check the account's billing page before
-Wave 1 and set a **hard budget of $0 overage** so tasks stop instead of spending money.
-
-Also observed: Copilot's first attempt on issue #1 failed immediately with "unable to start".
-Run a **pilot** (A.4) before committing to the full plan.
+- The budget is **about $19 of tokens per month**. A session's cost grows with how much it
+  reads and writes, so *small, tightly scoped sessions are cheaper*, the opposite of the old
+  per-session rule.
+- Agent runs also use GitHub Actions minutes. This repo is public, and standard-runner
+  minutes are free for public repos, but confirm in billing that agent runs are not charged.
+- **Only you can set the cap.** In GitHub billing settings: set the spending budget for
+  Copilot / AI Credits to **$0 beyond the included amount** (stop usage when exhausted), and
+  enable usage alerts. I cannot change billing from here.
+- Copilot's first attempt on issue #1 failed to start. Run the pilot (A.4) and **measure the
+  real credit cost per session** before planning further. Every number of sessions below is
+  derived from that measurement, not guessed.
 
 ### A.2 Cost rules
 
 1. **Spec once, no steering.** Every issue contains the files to touch, the exact commands
-   that must pass, and links to the doc sections. A failed run is re-specified, not steered.
+   that must pass, and links to the doc sections. Steering comments re-run the model and
+   spend credits; a failed run is re-specified once, not chatted through.
 2. **The CI gate is the reviewer.** Acceptance = `cargo test`, `pytest`, and the objective
    `kdeval` gate (no listening). Human review only reads the diff after green CI.
 3. **Pure, local, testable work only** (criteria in A.3). Anything ambiguous costs more in
@@ -41,9 +49,10 @@ Run a **pilot** (A.4) before committing to the full plan.
 6. **One instruction file.** `.github/copilot-instructions.md` (falls back to `AGENTS.md`):
    crate layout, real-time rules (no allocation in the audio thread), how to run tests, the
    rule "never skip or weaken a test", and "do not edit workflows other than the named one".
-7. **Right-size each session.** Too big fails (wasted request); too small wastes requests.
-   Target 150–500 changed lines plus tests.
-
+7. **Right-size each session.** Tokens scale with context read and code written. Name the
+   exact files and sections to read, forbid exploring the whole repo, and keep each task to
+   one crate or one module (about 150–400 changed lines plus tests). Too big wastes credits
+   on a failed run; too small wastes the fixed overhead of reading the repo instructions.
 ### A.3 What suits Copilot and what does not
 
 A task suits Copilot when it is specified by a doc section, verifiable by automated tests or
@@ -72,21 +81,37 @@ it sounds. Everything else stays with Claude Code in this repo's session or with
 | Architecture, numerics, anything "does it sound right" | Claude Code / you | Judgement |
 | Repo settings, secrets, branch protection, billing | You | Not delegable |
 
-### A.4 Waves, with a pilot
+### A.4 Budget-driven waves
 
-Estimated sessions are upper bounds; each costs one premium request × model rate.
+Rules (all numbers in $ of the monthly $19):
 
-| Wave | Sessions | Content | Gate to continue |
-|------|---------:|---------|------------------|
-| 0 (me, no Copilot cost) | 0 | Instruction file, setup-steps workflow, issue template, CI skeleton, cost budget | — |
-| **Pilot** | **1** | `kd-dsp` part 1: envelopes, pitch envelope, oscillator, noise, SVF (#8a) | PR passes CI on the first run with no steering; diff review ≤ 30 min. If it fails, fix the issue text/instructions and retry once, then stop and reassess |
-| 1 Foundation | 5 | Workspace/CI (#6a), `kd-dsp` part 2 (#8b), `kdeval` finishing, preset schema (#11a), bench harness (#7a) | Each green in CI |
-| 2 Elements | 8 | #9, #2, #3, #4, #17, #18, #19, #13 | `kdeval` gate green |
-| 3 Experiments | 6 | #20–#25 | Gate result logged; keep/drop decided by metrics |
-| 4 Web app | 6 | See B.8 | Playwright and Vitest green |
+1. **Pilot**: one session on `kd-dsp` part 1 (envelopes, pitch envelope, oscillator, noise,
+   SVF; #8a). Record its credit cost `c` from the billing page.
+2. **Affordable sessions per month** `n = floor(0.75 × 19 / c)`. The remaining 25 % is the
+   safety buffer (retries, steering, estimation error).
+3. **Stop rules**: stop if any single session costs more than 15 % of the month (`> $2.85`);
+   stop if the pilot PR needs steering or fails CI twice; stop for the month at 80 % used.
+4. **Unused credits do not carry over** (assumed; verify), so plan to use most of each month
+   and stop early only on a stop rule.
 
-Roughly 25 sessions, zero steering comments. Compare `sessions × model rate` to the plan's
-allowance before Wave 1.
+Priority order for spending (highest value per credit first; stop when the monthly `n` runs out):
+
+| # | Session | Why this order |
+|---|---------|----------------|
+| 1 | Pilot: `kd-dsp` part 1 (#8a) | Measures cost; unblocks everything |
+| 2 | `kdeval` finishing: tests, gate CLI, baselines, workflow | Makes every later PR self-verifying |
+| 3 | `kd-dsp` part 2: resonator, modal bank, shapers, oversampling (#8b) | Core of all instruments |
+| 4 | Cargo workspace and CI (#6a) | Tiny, can ride with #1 or #3 if the pilot shows margin |
+| 5 | #2 subtractive and #3 FM elements | Electronic kicks first |
+| 6 | #9 element voice | Needs #3 and #5 done |
+| 7 | #4 modal element | Acoustic instruments |
+| 8 | #17 Duffing, #18 dispersion, #19 cycle (one each) | Cheapest experiments, highest novelty |
+| 9 | Preset schema (#11a), `kd-lab` (#13), bench harness (#7a) | Support work |
+| 10 | #20–#25 experiments; web app pieces (B.8) | Only as credits allow; later months |
+
+Spread across **several months** if `n` is small. Work that is cheaper than a Copilot session
+(small edits, reviews, anything needing back-and-forth) stays with Claude Code in this repo
+or with you, at no Copilot cost.
 
 ### A.5 Guardrails
 
@@ -285,9 +310,11 @@ Known open items:
 
 ## D. Decisions needed
 
-1. **Copilot plan and budget**: which plan, and may I set the premium-request budget to $0
-   overage? (A.1)
-2. **Pilot first?** One session on `kd-dsp` part 1 before anything else (recommended).
+1. **Confirm the plan and its included credits** on your billing page (the sources I found
+   attach $19 to Copilot Business, with $19 of monthly credits). Then set the spending budget
+   to **$0 beyond the included amount** and turn on usage alerts. Only you can do this.
+2. **Pilot first** (A.4): approve one session on `kd-dsp` part 1. I will write the issue and
+   the instruction file first (no Copilot cost) and read the measured cost back from you.
 3. **App name and scope**: keep "kick-designer lab" and the v1 scope in B.1?
 4. **JS-first engine** for the web app (recommended) versus waiting for the Rust/WASM core.
 5. **Merge to `main`**: this plan and the WIP `experiments/` are only on my branch.
