@@ -54,6 +54,7 @@ function effective(): Patch {
 }
 let sel = 0;
 const offline = await Offline.create(wasmBytes, PREVIEW_SR);
+let normer: Offline | null = null; // runs at the AudioContext rate; probes happen here, not in the worklet
 
 let ctx: AudioContext | null = null;
 let node: AudioWorkletNode | null = null;
@@ -63,12 +64,13 @@ async function audio() {
   await ctx.audioWorklet.addModule(base + 'worklet.js');
   node = new AudioWorkletNode(ctx, 'kd', { outputChannelCount: [1] });
   node.connect(ctx.destination);
+  normer = await Offline.create(wasmBytes, ctx.sampleRate);
   node.port.postMessage({ type: 'init', module: wasmBytes });
   sync();
   return node;
 }
 function sync() {
-  node?.port.postMessage({ type: 'patch', data: pack(spec, effective()) });
+  node?.port.postMessage({ type: 'patch', data: pack(spec, effective(), normer && ctx ? normer.norms(spec, effective(), ctx.sampleRate) : []) });
   node?.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 
@@ -230,7 +232,8 @@ $('load').onclick = () => {
   const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
-    patch = j.patch; if (j.master) $<HTMLInputElement>('master').value = j.master;
+    patch = j.patch;
+    if (typeof j.master === 'number' && Number.isFinite(j.master)) $<HTMLInputElement>('master').value = String(j.master);
     renderAll(); changed();
   };
   f.click();

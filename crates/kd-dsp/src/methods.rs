@@ -107,9 +107,9 @@ struct Duffing {
 
 impl Duffing {
     const OS: usize = 2;
-    fn new(p: &[f64], sr: f64) -> Self {
+    fn build(p: &[f64], sr: f64) -> Self {
         let w0 = TAU * p[0];
-        let mut d = Duffing {
+        Duffing {
             x: 0.0,
             v: w0,
             c1: 2.0 * p[1] * w0,
@@ -117,10 +117,15 @@ impl Duffing {
             nl: p[2],
             dt: 1.0 / (sr * Self::OS as f64),
             gain: 1.0,
-        };
-        let mut probe = d.clone();
-        let peak = probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize);
-        d.gain = 1.0 / (peak + 1e-12);
+        }
+    }
+    fn norm(p: &[f64], sr: f64) -> f64 {
+        let mut probe = Self::build(p, sr);
+        1.0 / (probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize) + 1e-12)
+    }
+    fn new(p: &[f64], sr: f64, norm: Option<f64>) -> Self {
+        let mut d = Self::build(p, sr);
+        d.gain = norm.unwrap_or_else(|| Self::norm(p, sr));
         d
     }
     #[inline]
@@ -180,7 +185,7 @@ struct Dispersion {
 }
 
 impl Dispersion {
-    fn new(p: &[f64], sr: f64) -> Self {
+    fn build(p: &[f64], sr: f64) -> Self {
         let m = (rint(p[1]) as usize).clamp(1, MAX_SECTIONS);
         let mut chain = Chain {
             m,
@@ -195,7 +200,7 @@ impl Dispersion {
             };
             chain.a[k] = p[2] + (p[3] - p[2]) * f;
         }
-        let mut d = Dispersion {
+        Dispersion {
             sr,
             chain,
             pulse_len: ((p[0] * 1e-3 * sr) as usize).max(2),
@@ -207,11 +212,15 @@ impl Dispersion {
             tail_env: 1.0,
             tail_mul: decay_mul(p[6], sr),
             tail_level: p[7],
-        };
-        let mut probe = d.clone();
-        let peak = probe_peak(|| probe.chirp(), (NORM_SECONDS * sr + 0.5) as usize);
-        d.gain = 1.0 / (peak + 1e-12);
-        d.n = 0;
+        }
+    }
+    fn norm(p: &[f64], sr: f64) -> f64 {
+        let mut probe = Self::build(p, sr);
+        1.0 / (probe_peak(|| probe.chirp(), (NORM_SECONDS * sr + 0.5) as usize) + 1e-12)
+    }
+    fn new(p: &[f64], sr: f64, norm: Option<f64>) -> Self {
+        let mut d = Self::build(p, sr);
+        d.gain = norm.unwrap_or_else(|| Self::norm(p, sr));
         d
     }
     #[inline]
@@ -308,7 +317,7 @@ struct Modal {
 }
 
 impl Modal {
-    fn new(p: &[f64], sr: f64) -> Self {
+    fn build(p: &[f64], sr: f64) -> Self {
         let mut m = Modal {
             sr,
             f0: p[0],
@@ -329,9 +338,15 @@ impl Modal {
             m.mul[i] = decay_mul(p[10 + i], sr);
             m.gain_i[i] = p[16 + i];
         }
-        let mut probe = m.clone();
-        let peak = probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize);
-        m.norm = 1.0 / (peak + 1e-12);
+        m
+    }
+    fn norm(p: &[f64], sr: f64) -> f64 {
+        let mut probe = Self::build(p, sr);
+        1.0 / (probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize) + 1e-12)
+    }
+    fn new(p: &[f64], sr: f64, norm: Option<f64>) -> Self {
+        let mut m = Self::build(p, sr);
+        m.norm = norm.unwrap_or_else(|| Self::norm(p, sr));
         m
     }
     #[inline]
@@ -376,6 +391,24 @@ pub struct Hit {
 impl Hit {
     /// `p` holds `method.n_params()` physical values. `seed` fixes the click noise.
     pub fn new(method: Method, p: &[f64], sr: f64, seed: u64) -> Hit {
+        Self::with_norm(method, p, sr, seed, None)
+    }
+
+    /// Peak-normalisation gain for a source (1.0 for methods that need none). It renders about
+    /// 0.4 s of audio, so it must not run on the audio thread: compute it once per patch edit on
+    /// a non-real-time thread and pass it to [`Hit::with_norm`].
+    pub fn norm(method: Method, p: &[f64], sr: f64) -> f64 {
+        assert!(p.len() >= method.n_params());
+        match method {
+            Method::Duffing => Duffing::norm(p, sr),
+            Method::Dispersion => Dispersion::norm(p, sr),
+            Method::Modal => Modal::norm(p, sr),
+            Method::Osc | Method::Cycle => 1.0,
+        }
+    }
+
+    /// Like [`Hit::new`] with a precomputed `norm` (from [`Hit::norm`]); `None` probes now.
+    pub fn with_norm(method: Method, p: &[f64], sr: f64, seed: u64, norm: Option<f64>) -> Hit {
         assert!(p.len() >= method.n_params());
         let (src, click, drive) = match method {
             Method::Osc => (
@@ -384,18 +417,22 @@ impl Hit {
                 p[7],
             ),
             Method::Duffing => (
-                Src::Duffing(Duffing::new(p, sr)),
+                Src::Duffing(Duffing::new(p, sr, norm)),
                 Click::new(p[3], p[5], p[4], sr, seed),
                 p[6],
             ),
-            Method::Dispersion => (Src::Dispersion(Dispersion::new(p, sr)), Click::off(), p[8]),
+            Method::Dispersion => (
+                Src::Dispersion(Dispersion::new(p, sr, norm)),
+                Click::off(),
+                p[8],
+            ),
             Method::Cycle => (
                 Src::Cycle(Cycle::new(p, sr)),
                 Click::new(p[6], p[7], 3000.0, sr, seed),
                 p[8],
             ),
             Method::Modal => (
-                Src::Modal(Modal::new(p, sr)),
+                Src::Modal(Modal::new(p, sr, norm)),
                 Click::new(p[3], p[4], 3000.0, sr, seed),
                 1.0 + 1e-6,
             ),

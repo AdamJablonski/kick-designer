@@ -25,7 +25,9 @@ function fft(re: Float64Array, im: Float64Array) {
 }
 
 export function drawSpec(c: HTMLCanvasElement, s: Float32Array, sr: number, maxHz = 4000) {
-  const N = 1024, hop = 256, cols = Math.max(1, Math.floor((s.length - N) / hop));
+  const N = 1024, hop = 256;
+  if (s.length < N) { c.width = c.width; return; } // too short for one frame: leave blank
+  const cols = Math.floor((s.length - N) / hop) + 1;
   const bins = Math.floor(maxHz / (sr / N));
   const w = (c.width = cols), h = (c.height = bins);
   const g = c.getContext('2d')!; const img = g.createImageData(w, h);

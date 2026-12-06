@@ -22,6 +22,9 @@ pub struct Element {
     pub delay_ms: f64,
     pub dur_ms: f64,
     pub params: [f64; MAX_PARAMS],
+    /// Precomputed peak-normalisation gain from `Hit::norm` (computed off the audio thread);
+    /// `0.0` = unknown, in which case `trigger` probes synchronously (fine offline, not in real time).
+    pub norm: f64,
 }
 
 impl Element {
@@ -32,6 +35,7 @@ impl Element {
         delay_ms: 0.0,
         dur_ms: 400.0,
         params: [0.0; MAX_PARAMS],
+        norm: 0.0,
     };
 }
 
@@ -117,7 +121,13 @@ impl Engine {
                     .seed
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
-                voice.hits[e] = Some(Hit::new(el.method, &el.params, sr, self.seed >> 11));
+                voice.hits[e] = Some(Hit::with_norm(
+                    el.method,
+                    &el.params,
+                    sr,
+                    self.seed >> 11,
+                    (el.norm > 0.0).then_some(el.norm),
+                ));
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
                 voice.gain[e] = el.gain * velocity;
@@ -192,6 +202,7 @@ mod tests {
                 p[..8].copy_from_slice(&[50.0, 4.0, 15.0, 0.4, 0.2, 3000.0, 6.0, 2.0]);
                 p
             },
+            norm: 0.0,
         };
     }
 
@@ -276,11 +287,54 @@ mod tests {
                 delay_ms: 2.0 * i as f64,
                 dur_ms: 300.0,
                 params: p,
+                norm: 0.0,
             };
         }
         e.trigger(1.0);
         let out = render(&mut e, 24000);
         assert!(out.iter().all(|x| x.is_finite()));
         assert!(out.iter().any(|&x| x.abs() > 0.1));
+    }
+
+    #[test]
+    fn precomputed_norm_matches_trigger_time_probe() {
+        for m in [Method::Duffing, Method::Dispersion, Method::Modal] {
+            let mut p = [0.0; MAX_PARAMS];
+            // mid-range-ish values valid for each method's first 9 params
+            for (i, v) in [60.0, 0.05, 20.0, 0.2, 0.3, 0.4, 0.3, 0.5, 1.5]
+                .iter()
+                .enumerate()
+            {
+                p[i] = *v;
+            }
+            if m == Method::Dispersion {
+                p[..9].copy_from_slice(&[0.5, 60.0, -0.8, -0.5, 0.3, 55.0, 0.5, 0.5, 1.5]);
+            }
+            if m == Method::Modal {
+                p[..22].copy_from_slice(&[
+                    100.0, 0.1, 40.0, 0.3, 4.0, 1.6, 2.1, 2.3, 2.6, 2.9, 0.5, 0.4, 0.3, 0.3, 0.2,
+                    0.2, 1.0, 0.6, 0.5, 0.4, 0.3, 0.2,
+                ]);
+            }
+            let norm = Hit::norm(m, &p, 24000.0);
+            assert!(norm.is_finite() && norm > 0.0);
+            let mut out = std::vec::Vec::new();
+            for n in [0.0, norm] {
+                let mut e = Engine::new_const();
+                e.set_sample_rate(24000.0);
+                e.patch[0] = Element {
+                    enabled: true,
+                    method: m,
+                    gain: 0.5,
+                    delay_ms: 0.0,
+                    dur_ms: 300.0,
+                    params: p,
+                    norm: n,
+                };
+                e.trigger(1.0);
+                out.push(render(&mut e, 4096));
+            }
+            assert_eq!(out[0], out[1], "{m:?}");
+        }
     }
 }

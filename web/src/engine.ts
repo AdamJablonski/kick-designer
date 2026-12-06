@@ -1,6 +1,6 @@
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin' }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 37, ELEMENTS = 10, MAX_PARAMS = 32;
+export const STRIDE = 6 + 32, ELEMENTS = 10, MAX_PARAMS = 32;
 
 export interface Element { enabled: boolean; method: string; gain: number; delay_ms: number; dur_ms: number; params: number[] }
 export type Patch = Element[];
@@ -16,7 +16,8 @@ export function emptyPatch(spec: Spec): Patch {
   }));
 }
 
-export function pack(spec: Spec, patch: Patch): Float64Array {
+/** `norms[i]` = peak-normalisation gain for element i (0/undefined = engine probes on trigger). */
+export function pack(spec: Spec, patch: Patch, norms: number[] = []): Float64Array {
   const names = Object.keys(spec.methods);
   const a = new Float64Array(ELEMENTS * STRIDE);
   patch.forEach((e, i) => {
@@ -24,6 +25,7 @@ export function pack(spec: Spec, patch: Patch): Float64Array {
     a[o] = e.enabled ? 1 : 0; a[o + 1] = Math.max(0, names.indexOf(e.method));
     a[o + 2] = e.gain; a[o + 3] = e.delay_ms; a[o + 4] = e.dur_ms;
     e.params.slice(0, MAX_PARAMS).forEach((v, k) => (a[o + 5 + k] = v));
+    a[o + 5 + MAX_PARAMS] = e.enabled ? norms[i] ?? 0 : 0;
   });
   return a;
 }
@@ -35,6 +37,25 @@ export class Offline {
     const o = new Offline();
     const { instance } = await WebAssembly.instantiate(bytes, {});
     o.x = instance.exports as any; o.x.kd_init(sr); return o;
+  }
+  /** Peak-normalisation gains (expensive; main thread only). Cached per method+params+sample rate. */
+  private cache = new Map<string, number>();
+  norms(spec: Spec, patch: Patch, sr: number): number[] {
+    const x = this.x, names = Object.keys(spec.methods);
+    return patch.map(e => {
+      if (!e.enabled) return 0;
+      const key = `${sr}|${e.method}|${e.params.join(',')}`;
+      let n = this.cache.get(key);
+      if (n === undefined) {
+        const scratch = new Float64Array(x.memory.buffer, x.kd_scratch_ptr(), MAX_PARAMS);
+        scratch.fill(0); scratch.set(e.params.slice(0, MAX_PARAMS));
+        const v: number = x.kd_probe_norm(names.indexOf(e.method));
+        if (this.cache.size > 500) this.cache.clear();
+        this.cache.set(key, v);
+        n = v;
+      }
+      return n;
+    });
   }
   render(spec: Spec, patch: Patch, master: number, velocity: number, seconds: number, sr: number): Float32Array {
     const x = this.x;

@@ -1,7 +1,9 @@
 //! Raw C-ABI exports for the AudioWorklet / Node host (no wasm-bindgen, no allocation).
 //!
-//! Patch layout in `kd_patch_ptr()`: 10 elements × 37 f64:
-//! `[enabled, method, gain, delay_ms, dur_ms, params[32]]`. Write it, then `kd_commit_patch()`.
+//! Patch layout in `kd_patch_ptr()`: 10 elements × 38 f64:
+//! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm]`. `norm` is the peak-normalisation
+//! gain from `kd_probe_norm` (0 = unknown: the engine then probes on trigger, which is ~ms of work
+//! and must not happen on the audio thread). Compute norms on the main thread and pass them in. Write it, then `kd_commit_patch()`.
 #![cfg_attr(target_arch = "wasm32", no_std)]
 #![allow(static_mut_refs)]
 
@@ -14,11 +16,12 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-const STRIDE: usize = 5 + MAX_PARAMS;
+const STRIDE: usize = 6 + MAX_PARAMS;
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
 static mut PATCH: [f64; MAX_ELEMENTS * STRIDE] = [0.0; MAX_ELEMENTS * STRIDE];
+static mut SCRATCH: [f64; MAX_PARAMS] = [0.0; MAX_PARAMS];
 static mut OUT: [f32; BLOCK] = [0.0; BLOCK];
 static SPEC: &str = include_str!("../../../spec/methods.json");
 
@@ -46,7 +49,7 @@ pub extern "C" fn kd_commit_patch() {
             ENGINE.patch[e] = match method {
                 Some(m) if r[0] != 0.0 => {
                     let mut params = [0.0; MAX_PARAMS];
-                    params.copy_from_slice(&r[5..]);
+                    params.copy_from_slice(&r[5..5 + MAX_PARAMS]);
                     Element {
                         enabled: true,
                         method: m,
@@ -54,11 +57,28 @@ pub extern "C" fn kd_commit_patch() {
                         delay_ms: r[3],
                         dur_ms: r[4],
                         params,
+                        norm: r[5 + MAX_PARAMS],
                     }
                 }
                 _ => Element::OFF,
             };
         }
+    }
+}
+
+/// Params for `kd_probe_norm` go here (`MAX_PARAMS` f64).
+#[no_mangle]
+pub extern "C" fn kd_scratch_ptr() -> *mut f64 {
+    unsafe { SCRATCH.as_mut_ptr() }
+}
+
+/// Peak-normalisation gain for `method` with the params in the scratch buffer, at the engine's
+/// sample rate. Expensive (renders ~0.4 s): call from the main thread, never from the worklet.
+#[no_mangle]
+pub extern "C" fn kd_probe_norm(method: usize) -> f64 {
+    match Method::from_index(method) {
+        Some(m) => unsafe { kd_dsp::Hit::norm(m, &SCRATCH, ENGINE.sample_rate()) },
+        None => 1.0,
     }
 }
 
