@@ -302,7 +302,7 @@ Known open items:
   peak so `kappa` is meaningful, then confirm a measurable glide.
 - Still to write: fitter (SNES), adversarial audit, reference manifest and fetch/verify,
   runner and gate CLI, tests, `docs/experiments.md`, the Actions workflow. Several of these
-  are Wave 1 Copilot tasks.
+  are early Copilot tasks (A.4, rows 2 and 9).
 - Real CC0 references are **not** wired in. The sandbox could not reach Wikimedia Commons or
   Freesound, so no URLs or hashes could be verified. Candidate sources found by search (to be
   re-verified by a maintainer): FreePats "World and Rare Percussion" (stated CC0) and some
