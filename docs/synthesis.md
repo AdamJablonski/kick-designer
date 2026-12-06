@@ -1430,8 +1430,7 @@ high-mode cutoff; mute → decay scale on modal elements.
 - Everything runs on the Pi: synthesis, rendering, analysis and optional fitting.
 - Sample rate 48 kHz. Banks are rendered at 48 kHz; other rates need resampled banks or
   playback-rate compensation, and coefficients are recomputed at `prepare()`.
-- Implementation language not yet chosen. C++ or Rust both suit the real-time and NEON
-  requirements. The renderer lives in the same codebase.
+- Implementation language: **Rust** (§12.9). The renderer lives in the same codebase.
 
 ### 12.8 Roadmap
 
@@ -1457,6 +1456,53 @@ high-mode cutoff; mute → decay scale on modal elements.
    `SimHandoff` (§12.5) only if elements fall short.
 10. **Exploratory track** (§13), in parallel from step 5 on: one experiment at a time, in
     the order of §13.3.
+
+### 12.9 Implementation in Rust
+
+Rust is the chosen language: memory safety without a garbage collector, predictable
+performance, good AArch64/NEON support, and one codebase for the real-time engine,
+background renderer and tooling.
+
+Workspace layout (proposal):
+
+| Crate | Contents | Notes |
+|-------|----------|-------|
+| `kd-dsp` | building blocks (§2): envelopes, oscillators, noise, SVF, resonator, modal bank, shapers, oversampling | `#![no_std]` + `libm`, no allocation; unit tests and benchmarks |
+| `kd-engine` | elements, `ElementVoice`, parameter maps, voice allocator, kit bus, preset model | allocation only in `prepare()` / load |
+| `kd-render` | FDTD/mesh simulation, mode analysis (Method E), fitting, render cache, job queue | runs on worker threads |
+| `kd-app` | Pi host: audio and MIDI I/O, thread setup, control/UI interface | binary |
+| `kd-lab` | CLI for offline experiments (§13): render patches to WAV, A/B sets, plots | desktop or Pi |
+
+Crates to evaluate:
+
+| Need | Candidates |
+|------|-----------|
+| Audio I/O | `cpal` (ALSA, JACK backends), or `alsa` directly for tighter control |
+| MIDI | `midir` |
+| Lock-free queues (control → audio) | `rtrb` |
+| Freeing buffers outside the audio thread | `basedrop` (deferred reclamation), `arc-swap` for buffer publish |
+| Enforcing no allocation in audio thread | `assert_no_alloc` (debug builds) |
+| SIMD | `std::arch::aarch64` NEON intrinsics; `wide` or `pulp` for portable SIMD; check auto-vectorisation first |
+| Linear algebra (eigen for graph drums, fitting) | `nalgebra` (or `faer` for larger problems) |
+| Optimisation (fitting) | `argmin` |
+| Worker threads | `rayon` or plain `std::thread` + channels |
+| Presets / manifests | `serde` + `serde_json` (or `ron`) |
+| Thread priority | `thread-priority` (SCHED_FIFO), `core_affinity` |
+| Benchmarks | `criterion`; plus on-device load measurement in the audio callback |
+
+Real-time rules in Rust:
+
+- The audio callback takes `&mut` engine state. No `Mutex`, no `Vec::push` (pre-sized
+  storage only), no `Box::new`, no logging that allocates. Enforce with `assert_no_alloc` in
+  debug builds.
+- Flush-to-zero: set the FZ bit in AArch64 `FPCR` at audio-thread start (a short
+  `core::arch::asm!` block), and verify it with a denormal-speed test.
+- Modal banks as structure-of-arrays (`[f32; N]` per field, `N` a multiple of 4); check
+  that the compiler emits NEON before writing intrinsics.
+- Build natively on the Pi or cross-compile for `aarch64-unknown-linux-gnu` (`cross`).
+  Release profile: `lto = "fat"`, `codegen-units = 1`, `-C target-cpu=cortex-a72`.
+- CI: build and test on x86-64 and aarch64; run DSP golden-render tests with tolerances
+  (§11, determinism).
 
 ## 13. Exploratory approaches
 
