@@ -2,7 +2,7 @@
 // p-locks) and pattern tools. Playback lives in transport.ts; this only edits `lab.seq`.
 import { noteLabel } from '../notes';
 import { PATTERN_NAMES, Step, newPattern } from '../seq';
-import { changed, lab, setEdit } from '../state';
+import { changed, lab, setEdit, syncLocks } from '../state';
 import { $, attachDrag, cell, clamp, num, rng } from '../ui';
 
 const pat = () => lab.seq.patterns[lab.seq.edit];
@@ -17,6 +17,7 @@ const ROWS: [string, keyof Step, number, number, number, string][] = [
 ];
 
 export function renderSeq() {
+  syncLocks();
   const t = $<HTMLTableElement>('seqgrid');
   t.innerHTML = '';
   const head = t.insertRow();
@@ -75,6 +76,7 @@ export function renderSeq() {
 
 /** Refresh the p-lock buttons' counts and tooltips without rebuilding the grid (safe during a drag). */
 export function refreshLocks() {
+  syncLocks();
   document.querySelectorAll<HTMLButtonElement>('#seqgrid .pbtn').forEach((b, i) => {
     const st = pat().steps[i], n = st?.locks ? Object.keys(st.locks).length : 0;
     b.classList.toggle('has', n > 0); b.textContent = n ? String(n) : '·';

@@ -1,6 +1,7 @@
 // Pure note-level transforms of a Sound: pitch, Aphex variation, parameter locks. No DOM, no lab state:
 // everything a note needs is passed in, so the live player, the sequencer and the exporters share it.
 import { BEATERS, Beater, Patch, Sound, Spec, cloneSound } from './engine';
+import { FIELDS, fieldByKey } from './fields';
 import { clamp, rng } from './util';
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -63,10 +64,8 @@ function varyBeater(b: Beater, r: () => number, d: number): Beater {
 }
 
 // ---- parameter locks ----------------------------------------------------------------------
-/** Per-step overrides, keyed `"<element>:<field>"` (field = gain, delay_ms, dur_ms, attack_ms, pan,
- *  enabled, a parameter name, or shape.amount) or `"beater:<field>"` / `"choke"`. Values are absolute. */
+/** Per-step overrides, keyed `"<element>:<field>"` (field = a key of fields.ts FIELDS or a parameter name) or `"beater:<field>"` / `"choke"`. Values are absolute. */
 export type Locks = Record<string, number>;
-const EL_FIELDS = ['enabled', 'gain', 'delay_ms', 'dur_ms', 'attack_ms', 'pan', 'shape.amount'] as const;
 const BEATER_FIELDS = ['hardness', 'layer', 'tone'] as const;
 
 function getField(spec: Spec, s: Sound, key: string): number | undefined {
@@ -74,10 +73,7 @@ function getField(spec: Spec, s: Sound, key: string): number | undefined {
   const [a, f] = key.split(':');
   if (a === 'beater') return (s.beater as any)[f];
   const e = s.patch[+a]; if (!e) return undefined;
-  if (f === 'enabled') return e.enabled ? 1 : 0;
-  if (f === 'pan') return e.pan ?? 0;
-  if (f === 'shape.amount') return e.shape?.amount ?? 0;
-  if (f in e && typeof (e as any)[f] === 'number') return (e as any)[f];
+  const fd = fieldByKey(f); if (fd) return fd.get(e);
   const k = spec.methods[e.method]?.findIndex(p => p.name === f) ?? -1;
   return k >= 0 ? e.params[k] : undefined;
 }
@@ -86,10 +82,8 @@ function setField(spec: Spec, s: Sound, key: string, v: number) {
   const [a, f] = key.split(':');
   if (a === 'beater') { (s.beater as any)[f] = v; return; }
   const e = s.patch[+a]; if (!e) return;
-  if (f === 'enabled') e.enabled = v !== 0;
-  else if (f === 'pan') e.pan = v;
-  else if (f === 'shape.amount') e.shape = { kind: e.shape?.kind ?? 'off', amount: v };
-  else if (f in e && typeof (e as any)[f] === 'number') (e as any)[f] = v;
+  const fd = fieldByKey(f);
+  if (fd) fd.set(e, v);
   else {
     const k = spec.methods[e.method]?.findIndex(p => p.name === f) ?? -1;
     if (k >= 0) e.params[k] = v; // a lock on a parameter the element's method lacks is ignored
@@ -106,7 +100,7 @@ export function applyLocks(spec: Spec, s: Sound, locks: Locks | undefined): Soun
 export function diffLocks(spec: Spec, base: Sound, view: Sound): Locks {
   const keys: string[] = ['choke', ...BEATER_FIELDS.map(f => `beater:${f}`)];
   view.patch.forEach((e, i) => {
-    EL_FIELDS.forEach(f => keys.push(`${i}:${f}`));
+    FIELDS.forEach(f => keys.push(`${i}:${f.key}`));
     if (base.patch[i]?.method === e.method) spec.methods[e.method]?.forEach(p => keys.push(`${i}:${p.name}`));
   });
   const out: Locks = {};

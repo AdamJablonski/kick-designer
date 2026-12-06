@@ -1,5 +1,8 @@
 // Engine bindings: patch types, packing into the WASM layout, and the main-thread offline renderer.
 // The WASM layout is documented in crates/kd-wasm/src/lib.rs; STRIDE / GLOBALS must match it.
+import { FIELDS } from './fields';
+import { clamp } from './util';
+
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin'; pitch?: boolean }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
 export const STRIDE = 10 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 11;
@@ -53,14 +56,12 @@ export function pack(spec: Spec, sound: Sound, bus: Bus, norms: number[] = []): 
   const a = new Float64Array(ELEMENTS * STRIDE + GLOBALS);
   sound.patch.slice(0, ELEMENTS).forEach((e, i) => {
     const o = i * STRIDE;
-    a[o] = e.enabled ? 1 : 0; a[o + 1] = Math.max(0, names.indexOf(e.method));
-    a[o + 2] = e.gain; a[o + 3] = e.delay_ms; a[o + 4] = e.dur_ms;
+    for (const f of FIELDS) a[o + f.slot] = clamp(f.get(e), f.lo, f.hi);
+    // structural slots
+    a[o + 1] = Math.max(0, names.indexOf(e.method));
     e.params.slice(0, MAX_PARAMS).forEach((v, k) => (a[o + 5 + k] = v));
     a[o + 5 + MAX_PARAMS] = e.enabled ? norms[i] ?? 0 : 0;
-    a[o + 6 + MAX_PARAMS] = Math.min(5, Math.max(0, e.attack_ms ?? 0));
     a[o + 7 + MAX_PARAMS] = Math.max(0, SHAPES.indexOf((e.shape?.kind ?? 'off') as (typeof SHAPES)[number]));
-    a[o + 8 + MAX_PARAMS] = e.shape?.amount ?? 0;
-    a[o + 9 + MAX_PARAMS] = e.pan ?? 0;
   });
   const g = ELEMENTS * STRIDE, b = sound.beater, r = bus.reverb;
   a[g] = Math.max(0, BEATERS.indexOf(b.kind as (typeof BEATERS)[number]));

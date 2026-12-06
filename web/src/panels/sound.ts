@@ -1,6 +1,7 @@
 // Sound panels: element table, parameter table, beater row and choke. They edit `editing()`, which is the
 // base patch, a kit slot or a step's lock view; in lock mode structural fields (method, shape kind) are locked.
 import { BEATERS, ELEMENTS, SHAPES, defaults } from '../engine';
+import { FIELDS } from '../fields';
 import { fromUnit, toUnit } from '../notes';
 import { changed, editing, lab, lockEditing } from '../state';
 import { $, attachDrag, cell, clamp, linDrag, num } from '../ui';
@@ -8,45 +9,36 @@ import { $, attachDrag, cell, clamp, linDrag, num } from '../ui';
 export function renderElements() {
   const s = editing(), methodNames = Object.keys(lab.spec.methods), locked = lockEditing();
   const t = $<HTMLTableElement>('elements');
-  t.innerHTML = '<tr><th>#</th><th>on</th><th>method</th><th>gain</th><th>delay ms</th><th>dur ms</th><th>attack ms</th><th>shape</th><th>amt</th><th>pan</th></tr>';
+  const cols = ['#', ...FIELDS.flatMap(f => f.key === 'enabled' ? [f.label, 'method'] : f.key === 'shape.amount' ? ['shape', f.label] : [f.label])];
+  t.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   s.patch.slice(0, ELEMENTS).forEach((e, i) => {
     const tr = t.insertRow(); tr.className = i === lab.sel ? 'sel' : '';
     tr.insertCell().textContent = String(i);
     tr.cells[0].className = 'name'; tr.cells[0].onclick = () => { lab.sel = i; renderSoundPanels(); };
-    const on = document.createElement('input'); on.type = 'checkbox'; on.checked = e.enabled;
-    on.onchange = () => { e.enabled = on.checked; changed(); };
-    cell(tr.insertCell(), on);
-    const m = document.createElement('select'); m.disabled = locked;
-    methodNames.forEach(n => m.add(new Option(n, n, false, n === e.method)));
-    m.onchange = () => { e.method = m.value; e.params = defaults(lab.spec, m.value); lab.sel = i; renderSoundPanels(); changed(); };
-    cell(tr.insertCell(), m);
-    for (const k of ['gain', 'delay_ms', 'dur_ms', 'attack_ms'] as const) {
-      const inp = document.createElement('input'); inp.value = String(e[k] ?? 0);
-      inp.onfocus = () => { lab.sel = i; renderParams(); };
-      inp.onchange = () => { e[k] = clamp(num(inp.value, e[k] ?? 0), 0, k === 'attack_ms' ? 5 : Infinity); inp.value = String(e[k]); changed(); };
-      attachDrag(inp, (v0, dy, fine) => {
-        const f = fine ? 0.2 : 1;
-        if (k === 'attack_ms') return +clamp(v0 + dy * 0.02 * f, 0, 5).toFixed(2);
-        if (k === 'delay_ms') return +Math.max(0, v0 + dy * 0.5 * f).toFixed(2);
-        return +Math.max(k === 'gain' ? 0 : 1, v0 * Math.pow(2, (dy * f) / 120)).toPrecision(4);
-      });
-      cell(tr.insertCell(), inp);
-    }
-    const sk = document.createElement('select'); sk.disabled = locked;
-    SHAPES.forEach(n => sk.add(new Option(n, n, false, n === (e.shape?.kind ?? 'off'))));
-    sk.onchange = () => { e.shape = { kind: sk.value, amount: e.shape?.amount ?? 0.3 }; renderElements(); changed(); };
-    cell(tr.insertCell(), sk);
-    for (const [key, lo, hi] of [['amt', 0, 1], ['pan', -1, 1]] as const) {
+    for (const f of FIELDS) {
+      if (f.key === 'shape.amount') { // structural select first
+        const sk = document.createElement('select'); sk.disabled = locked;
+        SHAPES.forEach(n => sk.add(new Option(n, n, false, n === (e.shape?.kind ?? 'off'))));
+        sk.onchange = () => { e.shape = { kind: sk.value, amount: e.shape?.amount ?? 0.3 }; renderElements(); changed(); };
+        cell(tr.insertCell(), sk);
+      }
       const inp = document.createElement('input');
-      const get = () => key === 'amt' ? e.shape?.amount ?? 0 : e.pan ?? 0;
-      inp.value = String(get());
-      inp.onchange = () => {
-        const v = clamp(num(inp.value, get()), lo, hi);
-        if (key === 'amt') e.shape = { kind: e.shape?.kind ?? 'off', amount: v }; else e.pan = v;
-        inp.value = String(get()); changed();
-      };
-      attachDrag(inp, linDrag(lo, hi, 2));
+      if (f.ui === 'check') {
+        inp.type = 'checkbox'; inp.checked = f.get(e) !== 0;
+        inp.onchange = () => { f.set(e, inp.checked ? 1 : 0); changed(); };
+      } else {
+        inp.value = String(f.get(e));
+        inp.onfocus = () => { lab.sel = i; renderParams(); };
+        inp.onchange = () => { f.set(e, clamp(num(inp.value, f.get(e)), f.lo, f.hi)); inp.value = String(f.get(e)); changed(); };
+        if (f.drag) attachDrag(inp, f.drag);
+      }
       cell(tr.insertCell(), inp);
+      if (f.key === 'enabled') { // method select after the on/off box
+        const m = document.createElement('select'); m.disabled = locked;
+        methodNames.forEach(n => m.add(new Option(n, n, false, n === e.method)));
+        m.onchange = () => { e.method = m.value; e.params = defaults(lab.spec, m.value); lab.sel = i; renderSoundPanels(); changed(); };
+        cell(tr.insertCell(), m);
+      }
     }
   });
 }

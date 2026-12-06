@@ -5,10 +5,11 @@ import { Sound, defaultBeater, defaultReverb } from './engine';
 import { kitFromJson, kitToJson } from './kit';
 import { validMods, validWheel } from './mods';
 import { normaliseSeq } from './seq';
-import { Lab } from './state';
+import { Lab, syncLocks } from './state';
 import { clamp } from './util';
 
 export function toPatchFile(lab: Lab) {
+  syncLocks();
   return {
     version: 2, name: lab.name, master: lab.master,
     beater: lab.base.beater, reverb: lab.bus.reverb,

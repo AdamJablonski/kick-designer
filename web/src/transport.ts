@@ -1,7 +1,7 @@
 // Sequencer runtime: schedules the chain step by step ~120 ms ahead (or steps on MIDI clock), turning
 // each step into hits (seq.ts) and each hit into a resolved Sound (state.noteSound).
 import { Player } from './player';
-import { lab, noteSound } from './state';
+import { lab, noteSound, syncLocks } from './state';
 import { STEPS, barDur, chainOf, stepHits, stepStart } from './seq';
 
 const LOOKAHEAD = 0.12;
@@ -46,6 +46,7 @@ export class Transport {
   /** Send one step's hits; `t0` = audio time of the bar start the step belongs to. */
   private fire(pattern: number, step: number, t0: number) {
     const now = this.player.now();
+    syncLocks();
     for (const h of stepHits(lab.seq, pattern, step, Math.random)) {
       this.player.play(noteSound(h.note, h.locks), lab.bus, h.vel, Math.max(now, t0 + h.t));
     }

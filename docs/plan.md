@@ -386,5 +386,14 @@ All twelve are in, with these limits:
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
 
 Lab code layout (web/src): `state.ts` (all lab state, edit context, change hub) · `engine.ts` (types, WASM
-packing, offline renderer) · pure models `notes.ts`, `seq.ts`, `kit.ts`, `mods.ts`, `metrics.ts`, `patchfile.ts` (saved file schema), `util.ts` · audio
+packing, offline renderer) · pure models `notes.ts`, `seq.ts`, `kit.ts`, `mods.ts`, `metrics.ts`, `patchfile.ts` (saved file schema), `fields.ts` (per-element value fields), `util.ts` · audio
 `player.ts`, `transport.ts`, `midi.ts` · `panels/*` (DOM per panel) · `main.ts` (wiring only).
+
+Adding a per-element value (e.g. a filter cutoff): one entry in `web/src/fields.ts` (key, WASM slot, range,
+getter / setter, drag rule) gives packing, p-locks and the element-table column; on the Rust side add the
+field to `kd_engine::Element`, read its slot in `kd-wasm` (raise `STRIDE` in both places; the lab refuses to
+start if they disagree) and, if saved files should carry it, to `kd-host`'s `ElementJson`.
+
+P-locks: the panels edit a copy of the base sound; `syncLocks()` (state.ts) stores its differences on the
+step. `changed()`, `setEdit()` and every reader of step locks (transport, exports, save, lock buttons) call
+it, so an edit is kept even on a path that forgets `changed()` (that path only misses the preview update).

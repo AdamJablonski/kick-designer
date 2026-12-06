@@ -80,6 +80,7 @@ export function editing(): Sound {
 export const lockEditing = () => lab.edit.kind === 'lock';
 
 export function setEdit(e: Edit | { kind: 'lockstep'; pattern: number; step: number }) {
+  syncLocks(); // keep what was edited in the context being left
   if (e.kind === 'lockstep') {
     const st = lab.seq.patterns[e.pattern].steps[e.step];
     lab.edit = { kind: 'lock', pattern: e.pattern, step: e.step, view: applyLocks(lab.spec, cloneSound(lab.base), st.locks) };
@@ -93,6 +94,7 @@ export function previewSound(): Sound {
   const e = lab.edit;
   if (e.kind === 'slot') return editing();
   if (e.kind === 'lock') {
+    syncLocks();
     const st = lab.seq.patterns[e.pattern].steps[e.step];
     return noteSound(st.note, st.locks);
   }
@@ -102,13 +104,18 @@ export function previewSound(): Sound {
 // ---- change hub ----------------------------------------------------------------------------------
 const listeners: (() => void)[] = [];
 export const onChange = (f: () => void) => { listeners.push(f); };
-/** Call after any change to `lab`: records p-locks from the lock view, then notifies listeners. */
-export function changed() {
+/** Record the lock view's differences from the base on its step (no-op outside lock mode). Called by
+ *  `changed()` and `setEdit()`, and by every reader of step locks (transport, exports, save, the lock
+ *  buttons), so a lock edit is never lost even if a code path forgets to call `changed()`. */
+export function syncLocks() {
   const e = lab.edit;
-  if (e.kind === 'lock') {
-    const st = lab.seq.patterns[e.pattern].steps[e.step];
-    const locks = diffLocks(lab.spec, lab.base, e.view);
-    st.locks = Object.keys(locks).length ? locks : undefined;
-  }
+  if (e.kind !== 'lock') return;
+  const st = lab.seq.patterns[e.pattern].steps[e.step];
+  const locks = diffLocks(lab.spec, lab.base, e.view);
+  st.locks = Object.keys(locks).length ? locks : undefined;
+}
+/** Call after any change to `lab`: records p-locks, then notifies listeners (audio, preview, panels). */
+export function changed() {
+  syncLocks();
   for (const f of listeners) f();
 }

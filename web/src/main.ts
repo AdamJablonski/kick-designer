@@ -14,7 +14,7 @@ import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
 import { applyPatchFile, toPatchFile } from './patchfile';
-import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit } from './state';
+import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
 import { Transport } from './transport';
 import { $, attachDrag, clamp, download, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
 import { drawSpec, drawWave } from './viz';
@@ -217,6 +217,7 @@ $('aiff').onclick = () => exportNote('aiff');
 /** Seamless loop of the whole chain: render it twice and keep the second pass, so tails and reverb wrap. */
 $('seqwav').onclick = async () => {
   status('rendering loop…');
+  syncLocks();
   const off = await getExporter(), chain = chainOf(lab.seq), bar = barDur(lab.seq.bpm), len = chain.length * bar;
   const events: SeqEvent[] = [];
   for (let pass = 0; pass < 2; pass++) chain.forEach((p, k) => {
