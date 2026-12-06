@@ -25,7 +25,9 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
 Sections 1–11 survey all methods, including some that these constraints rule out.
 [Section 12](#12-target-platform--engine-design) applies the constraints.
 [Section 13](#13-exploratory-approaches) collects untested, unconventional ideas to
-prototype.
+prototype. [Section 14](#14-niche-synthesis-methods) covers niche synthesis methods
+(wavelets, atoms, microsound, nonlinear oscillators, delay networks) as candidate element
+sources.
 
 ---
 
@@ -44,7 +46,8 @@ prototype.
 11. [Architecture viability matrix](#11-architecture-viability-matrix)
 12. [Target platform & engine design](#12-target-platform--engine-design)
 13. [Exploratory approaches](#13-exploratory-approaches)
-14. [References](#14-references)
+14. [Niche synthesis methods](#14-niche-synthesis-methods)
+15. [References](#15-references)
 
 Pseudo code uses Python-like syntax. `fs` = sample rate, `n` = sample index,
 `t = n / fs`, `TAU = 2π`.
@@ -1454,8 +1457,8 @@ high-mode cutoff; mute → decay scale on modal elements.
    instrument (taiko or timpani, where simulation helps most).
 9. **Optional on-device fitting** of mapping tables against a small reference grid.
    `SimHandoff` (§12.5) only if elements fall short.
-10. **Exploratory track** (§13), in parallel from step 5 on: one experiment at a time, in
-    the order of §13.3.
+10. **Exploratory track** (§13, §14), in parallel from step 5 on: one experiment at a
+    time, in the order of §13.3 and §14.10.
 
 ### 12.9 Implementation in Rust
 
@@ -1722,7 +1725,252 @@ Ranked by (expected payoff × uniqueness) / effort:
    improvement for rolls and flams.
 7. **G, H, I, J**: after the core engine is stable.
 
-## 14. References
+## 14. Niche synthesis methods
+
+Methods rarely used for drums. Each is assessed as a possible **element source** (§12.6):
+attack, body or both, cost on the Pi, and whether it runs live or rendered in place. Like
+§13, all of this is untested here; §14.10 suggests which to try first.
+
+### 14.1 Wavelet synthesis
+
+**Idea**: build the sound directly in the wavelet domain. Wavelets have fine time
+resolution at high frequencies and fine frequency resolution at low frequencies, which
+matches a drum hit: a sharp high click and a long low boom. A drum hit is naturally
+"sparse" in a wavelet basis.
+
+**Scale-envelope noise** (dyadic DWT): fill each scale (octave band) with noise
+coefficients under its own envelope, then run the inverse transform.
+
+```python
+# J levels (octaves), scale j covers ≈ fs/2^(j+1) .. fs/2^j
+for j in 1..J:
+    for k in range(len_j):                     # len_j = N / 2^j coefficients
+        t = k * 2**j / fs
+        c[j][k] = noise() * onset_env(t, delay_j) * exp(-t / tau_j)
+y = inverse_dwt(c, wavelet='db4')              # O(N); streaming via cascaded synthesis filter banks
+```
+
+- Per-octave onset delay and decay give direct control of the "shape" of the noise: high
+  bands start first and die fast, low bands start slightly later and ring. This is a
+  natural drum envelope in one transform.
+- Velocity → tilt of coefficient energy across scales (brightness), plus small per-scale
+  delays (a "smear" control).
+- **Limitations**: dyadic scales give octave frequency resolution only, so tonal bodies are
+  poor. Use it for attack and noise elements, with a modal or oscillator body. The plain DWT
+  is shift-variant: editing coefficients causes aliasing and "ringing" artifacts. Use the
+  undecimated (stationary) DWT or the **dual-tree complex wavelet transform**, or wavelet
+  packets for finer frequency splits.
+- **Cost**: streaming inverse DWT ≈ 2 × filter length ops/sample (≈ 20–40 with db4–db8).
+  Live or rendered.
+
+**Wavelet-domain resynthesis** of in-place simulation renders: transform a render, keep
+the largest coefficients (often < 5% for a drum), and perturb them per hit (jitter, scale
+tilt). Rendered, not live.
+
+### 14.2 Atomic decomposition (matching pursuit with damped-sinusoid atoms)
+
+**Idea**: represent a hit as a list of time-frequency atoms. With a dictionary of
+**damped sinusoids that start at time τ**, every atom is exactly a resonator triggered at
+τ. The modal engine can play them as-is: "modes that start at different times".
+
+```python
+# analysis (worker thread, on simulation renders)
+r = x; atoms = []
+for i in range(max_atoms):                     # 50–300 atoms for a drum hit
+    g, coef = best_atom(r, dictionary)          # maximise |<r, g>| over (τ, f, α, φ)
+    atoms.append((g.tau, g.freq, g.damping, coef))
+    r -= coef * g
+# runtime: schedule atom i as a resonator started at tau_i with its amplitude/phase
+```
+
+- Captures what plain modal tables miss: late-blooming partials, the attack built from
+  short atoms, glides as chains of atoms.
+- Per-hit variation by jittering τ, scaling short vs long atoms by velocity.
+- **Limitations**: analysis is expensive (do it in place on worker threads, limit the
+  dictionary). The runtime needs a scheduler and a cap on simultaneously active atoms;
+  short atoms finish quickly, so 64 active at once is usually enough.
+- **Fit**: a new element source type, "atom list". Strong candidate.
+
+### 14.3 Cycle-by-cycle synthesis
+
+**Observation**: a kick is short in cycles. A 50 Hz kick of 0.5 s has only ~25 cycles.
+Instead of an oscillator with envelopes, describe the body as a **list of individual
+cycles**, each with its own period, amplitude and waveform.
+
+```python
+cycles = [(period_samples, shape_id, amp, morph), ...]   # ≈ 10–40 entries
+for (P, shape, amp, morph) in cycles:
+    for n in range(P):
+        ph = n / P
+        y = amp * lerp(table[shape](ph), table[shape + 1](ph), morph)   # shapes start/end at 0
+        out(y)
+```
+
+- **Decomposing a render**: segment a simulated kick at upward zero crossings and you get
+  its cycle list exactly. Then:
+  - time-stretch by repeating or dropping cycles (no pitch change, no artifacts);
+  - re-pitch by scaling the periods;
+  - per-cycle editing ("draw" the 3rd cycle harder);
+  - morph between two kicks cycle by cycle.
+- Shapes can be anything per cycle: one hard, clipped first cycle, then pure sines.
+- **Limitations**: only makes sense for the tonal, periodic-ish body. Inharmonic or noisy
+  parts need other elements. Strictly speaking it is close to wavetable synthesis with
+  per-cycle stepping, but the editing model is new for drums.
+- **Cost**: ~10 ops/sample. Live.
+
+### 14.4 Microsound: pulsar and FOF grains
+
+**Pulsar synthesis** (Roads): a train of short "pulsarets" (one or a few cycles of a
+waveform, windowed), repeated at a rate f(t). The pulse rate sets the pitch; the pulsaret
+sets a **fixed formant**.
+
+```python
+rate_env = PitchEnv(f_start=180, f_end=45, tau=0.03)   # pulse rate = kick pitch
+pulsaret = lambda n: sin(TAU * F_formant * n / fs) * window(n, D)   # duration D
+next_pulse = 0
+for n in samples:
+    if n >= next_pulse:
+        start_grain(pulsaret, amp=amp_env(n)); next_pulse += fs / rate_env.tick()
+    out(sum_active_grains())
+```
+
+- Gives kicks whose pitch glides while a body resonance (formant) stays fixed, like a real
+  shell or a talking-drum effect. The duty cycle (D vs period) is a "hollow ↔ full" control.
+- **FOF grains** (Rodet's CHANT): each grain is a damped sinusoid with a smooth attack.
+  These are resonators with shaped onsets, so a drum attack can be built from a few FOF
+  grains with different attack times. FOFs triggered by a pulse train give formant-shaped
+  buzzes and rolls.
+- **Cost**: a few active grains, ~20–50 ops/sample. Live.
+
+### 14.5 Nonlinear oscillators: the Duffing kick
+
+**Idea**: a single nonlinear oscillator whose pitch depends on amplitude. A hardening
+Duffing oscillator
+
+`x'' + 2ζω₀ x' + ω₀² x + β x³ = F(t)`
+
+oscillates faster at large amplitude (approximately `ω ≈ ω₀ · sqrt(1 + ¾ β A² / ω₀²)`).
+Hit it, the amplitude decays, and **the pitch falls by itself**. This is the same mechanism
+as tension modulation in a real membrane, so the kick pitch envelope comes out of the
+physics, with no envelope at all.
+
+```python
+# semi-implicit (symplectic) Euler at fs (or 2x oversampled); ω0·dt ≪ 1 for kicks
+def tick(F):
+    a = F - 2*zeta*w0*v - w0*w0*x - beta*x*x*x
+    v += a * dt
+    x += v * dt
+    return x
+# trigger: v += velocity * k   → harder hit = higher start pitch, automatically
+```
+
+- Velocity naturally changes both start pitch and brightness (the cubic term adds odd
+  harmonics at high amplitude).
+- Variants: softening spring (β < 0: pitch *rises* as it decays, cf. §13.2 F),
+  amplitude-dependent damping, two coupled Duffing oscillators (two heads, energy
+  exchange, beating).
+- Chaotic oscillators (Chua, forced Duffing in its chaotic regime) as noisy/metallic attack
+  sources.
+- **Limitations**: the glide shape is set by physics (β, ζ), less freely designable than an
+  envelope; numerical stability at very large amplitude (clamp, oversample). Tuning: the
+  final pitch is ω₀, the start pitch depends on velocity × β.
+- **Cost**: ~10 ops/sample. Live. Very cheap, and one of the most promising here.
+
+### 14.6 Chebyshev waveshaping: self-darkening bodies
+
+`T_n(cos θ) = cos(nθ)`, so a waveshaper `y = Σ h_n T_n(x)` driven by a full-scale sine
+produces exactly harmonics with amplitudes `h_n`. At lower input amplitude `a`, the
+higher-order terms shrink faster (roughly like `a^n`).
+
+- A decaying sine through such a shaper **darkens as it decays**: bright at the hit, pure
+  at the tail, with no filter envelope. The harmonic recipe at full scale is designed
+  directly with `h_n`.
+- **Cost**: polynomial evaluation (Horner), ~2 ops per order. Aliasing when the order
+  times the pitch exceeds Nyquist; kick bodies are low, so this is rarely a problem.
+
+### 14.7 Scanned synthesis
+
+**Idea** (Verplank, Mathews, Shaw): a mass-spring object (ring or string of 64–256 masses)
+evolves slowly, at control rate. Its shape is **scanned** as a wavetable at audio rate, at
+any pitch.
+
+```python
+# dynamics at ~1–2 kHz control rate
+for i in masses:
+    f = k_c*(x[i-1] - 2*x[i] + x[i+1]) - k_0*x[i] - d*v[i]
+    v[i] += f * dt_ctrl; x[i] += v[i] * dt_ctrl
+# audio: wavetable = x[], read with phase accumulator at pitch f(t), interpolate between updates
+# hit: add a hammer-shaped displacement/velocity at a position
+```
+
+- Pitch (scan rate) is independent of the timbre dynamics: a kick glide via the scan rate,
+  while the hit visibly "wobbles" the waveform and settles.
+- Any graph can be scanned, so this connects to graph drums (§13.2 A). The scan path is a
+  creative parameter.
+- **Cost**: tiny (dynamics at control rate). Live.
+
+### 14.8 Noise and very short delays
+
+Noise or clicks fed through many short delays (0.05–20 ms):
+
+| Technique | Sketch | Use |
+|-----------|--------|-----|
+| **Comb resonators** | `y = x + g·LP(y[n−D])`, one per pitch, band-limited loop | grainy pitched bodies; parallel combs at membrane ratios as a modal alternative |
+| **Short FDN** | 8–16 delays of 0.3–5 ms (coprime lengths), Hadamard mixing, per-line damping `g_i = 10^(−3 D_i/(T60·fs))` | dense inharmonic shells: wood, ceramic (darbuka), taiko body; a random "graph drum" made of delays |
+| **Dispersion (allpass chain)** | M first-order allpasses `H(z) = (a + z⁻¹)/(1 + a·z⁻¹)`; group delay at DC is `(1−a)/(1+a)` samples per section, so `a < 0` delays lows more | a click becomes a **downward chirp**: a kick pitch drop without an oscillator ("dispersion kick"); noise becomes zaps and whooshes |
+| **Velvet noise** | one ±1 impulse at a random position per segment of `Td` samples | very cheap noise; density = "grain" (hiss ↔ crackle); decaying velvet noise as a synthetic body IR for commuted synthesis |
+| **Multi-tap body** | random taps 0.1–10 ms with decaying gains | small-box coloration and size control |
+| **Modulated comb on noise** | feed-forward comb whose delay follows the body's pitch | noise that tracks the kick glide; snare-wire buzz gated by low-mode motion |
+
+```python
+# FDN body, N = 8 or 16
+s = [d.read() for d in delays]
+m = fast_hadamard(s) / sqrt(N)
+for i in range(N):
+    delays[i].write(lp[i].tick(m[i] * g[i]) + b[i] * x)
+out = sum(c[i] * s[i] for i in range(N))
+
+# dispersion kick: M ≈ 50–150 sections, a ≈ -0.8 .. -0.95
+y = click
+for sec in allpasses: y = sec.tick(y)
+```
+
+- **Cost**: comb ~4 ops, FDN(16) ~150 ops, dispersion chain ~3 ops per section
+  (150–450 for 50–150 sections; render in place if needed). All fit the Pi.
+- **Limitations**: FDN tuning is indirect (delay lengths set mode density, not exact
+  pitches); dispersion chirps follow the allpass group-delay curve, which constrains the
+  glide shape (vary `a` along the chain to design it).
+
+### 14.9 Other niche options (brief)
+
+- **LPC / all-pole resynthesis**: time-varying all-pole filter (order 12–24) excited by
+  noise or pulses, with coefficients from simulation renders. Interpolating reflection
+  coefficients gives stable morphs between drums.
+- **Spectral (IFFT) painting**: draw a spectrogram and synthesise by inverse FFT with
+  overlap-add. Useful for inverse design (§13.2 I) and rendered attack elements.
+- **Walsh/sequency synthesis**: square-wave (Walsh function) basis instead of sines; a
+  gritty, digital character; trivially cheap.
+- **Closed-form chirp partials**: additive synthesis where each partial is an analytic
+  exponential chirp. Exact glides at low cost; per-partial control of glide depth.
+
+### 14.10 Assessment and order to try
+
+| Method | Role | Live/rendered | Pi cost | Novelty for drums | Try |
+|--------|------|---------------|---------|-------------------|-----|
+| Duffing kick (14.5) | body | live | very low | high | 1 |
+| Dispersion kick (14.8) | attack + body | live or rendered | low–medium | high | 2 |
+| Cycle-by-cycle (14.3) | body | live | very low | high | 3 |
+| Atomic / matching pursuit (14.2) | both | analysis rendered, playback live | medium | medium–high | 4 |
+| Wavelet scale-envelope noise (14.1) | attack, noise | live or rendered | low | medium | 5 |
+| Short FDN shell (14.8) | body add-on | live | medium | medium | 6 |
+| Scanned synthesis (14.7) | body | live | very low | medium | 7 |
+| Pulsar / FOF (14.4) | body, rolls | live | low | medium | 8 |
+| Chebyshev self-darkening (14.6) | body shaping | live | very low | low | anytime |
+
+Each becomes a new element source type in `kd-engine` (#9) once an experiment passes the
+§13.1 protocol.
+
+## 15. References
 
 - N. H. Fletcher, T. D. Rossing — *The Physics of Musical Instruments*, 2nd ed., Springer,
   1998 (membranes, timpani, drums: ch. 18).
@@ -1760,3 +2008,20 @@ Ranked by (expected payoff × uniqueness) / effort:
 - J. Engel, L. Hantrakul, C. Gu, A. Roberts — "DDSP: Differentiable Digital Signal
   Processing", ICLR 2020.
 - F. R. K. Chung — *Spectral Graph Theory*, AMS, 1997.
+- S. Mallat, Z. Zhang — "Matching Pursuits with Time-Frequency Dictionaries", *IEEE Trans.
+  Signal Processing* 41(12), 1993.
+- M. Goodwin, M. Vetterli — "Matching Pursuit and Atomic Signal Models Based on Recursive
+  Filter Banks", *IEEE Trans. Signal Processing* 47(7), 1999.
+- I. W. Selesnick, R. G. Baraniuk, N. G. Kingsbury — "The Dual-Tree Complex Wavelet
+  Transform", *IEEE Signal Processing Magazine* 22(6), 2005.
+- C. Roads — *Microsound*, MIT Press, 2001 (pulsar synthesis, granular methods).
+- X. Rodet — "Time-Domain Formant-Wave-Function Synthesis", *Computer Music Journal* 8(3),
+  1984.
+- I. Kovacic, M. J. Brennan (eds.) — *The Duffing Equation*, Wiley, 2011.
+- M. Le Brun — "Digital Waveshaping Synthesis", *JAES* 27(4), 1979.
+- B. Verplank, M. Mathews, R. Shaw — "Scanned Synthesis", ICMC 2000.
+- J.-M. Jot, A. Chaigne — "Digital Delay Networks for Designing Artificial Reverberators",
+  AES 90th Convention, 1991.
+- V. Välimäki, J. S. Abel, J. O. Smith — "Spectral Delay Filters", *JAES* 57(7/8), 2009.
+- M. Karjalainen, H. Järveläinen — "Reverberation Modeling Using Velvet Noise", AES 30th
+  International Conference, 2007.
