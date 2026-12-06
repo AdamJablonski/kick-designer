@@ -135,6 +135,20 @@ $('load').onclick = () => {
   f.click();
 };
 
+// ---- presets ---------------------------------------------------------------
+interface Preset { name: string; inspiration: string; master: number; patch: Patch }
+const presets: Preset[] = (await (await fetch(base + 'presets.json')).json()).presets;
+const presetSel = $<HTMLSelectElement>('preset');
+presetSel.add(new Option('— presets —', ''));
+presets.forEach((p, i) => presetSel.add(new Option(p.name, String(i))));
+presetSel.onchange = () => {
+  const p = presets[+presetSel.value]; if (!p) return;
+  patch = emptyPatch(spec).map((blank, i) => p.patch[i] ?? { ...blank, enabled: false });
+  sel = 0; $<HTMLInputElement>('master').value = String(p.master);
+  presetSel.title = p.inspiration; status(p.inspiration);
+  renderAll(); changed();
+};
+
 // ---- triggering -----------------------------------------------------------
 async function hit() { const n = await audio(); await ctx!.resume(); n.port.postMessage({ type: 'trigger', velocity: +$<HTMLInputElement>('vel').value }); }
 $('hit').onclick = hit;

@@ -1,0 +1,1391 @@
+{
+ "version": 1,
+ "presets": [
+  {
+   "name": "808 classic",
+   "inspiration": "Long sine sweep, slow decay",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      48,
+      3.2,
+      18,
+      1.1,
+      0.1,
+      2828.42712474619,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "808 short",
+   "inspiration": "Tight 808 for fast patterns",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      55,
+      2.5,
+      10,
+      0.35,
+      0.15,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "808 sub boom",
+   "inspiration": "Very low, long tail",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      32,
+      2.0,
+      30,
+      1.7,
+      0.02,
+      2828.42712474619,
+      4.47213595499958,
+      0.8
+     ]
+    }
+   ]
+  },
+  {
+   "name": "909 punch",
+   "inspiration": "Fast sweep, heavy click, saturation",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      52,
+      5.0,
+      7,
+      0.45,
+      0.45,
+      3500,
+      3,
+      3.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "909 long",
+   "inspiration": "909 with extended body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      48,
+      4.5,
+      9,
+      0.9,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      2.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hard techno",
+   "inspiration": "Distorted, short, high drive",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      60,
+      6.0,
+      5,
+      0.3,
+      0.35,
+      2828.42712474619,
+      4.47213595499958,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Gabber",
+   "inspiration": "Extreme drive, long body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      45,
+      4.0,
+      14,
+      0.8,
+      0.2,
+      2828.42712474619,
+      4.47213595499958,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Soft house",
+   "inspiration": "Round, low click",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      50,
+      2.2,
+      15,
+      0.5,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Clicky tiny",
+   "inspiration": "Click-dominated micro kick",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      90,
+      3.0,
+      4,
+      0.12,
+      0.6,
+      6000,
+      2,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pitch dive",
+   "inspiration": "Big ratio, laser-like dive",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      40,
+      8.0,
+      45,
+      0.7,
+      0.1,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layer: dispersion attack + osc body",
+   "inspiration": "Chirpy allpass-chain beater over sine body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "params": [
+      0.4,
+      70,
+      -0.64,
+      -0.64,
+      0.15,
+      108.44353369380767,
+      0.2738612787525831,
+      0.2,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 2,
+     "dur_ms": 400.0,
+     "params": [
+      50,
+      2.5,
+      14,
+      0.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layer: noisy click + duffing body",
+   "inspiration": "Transient plus nonlinear spring body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 30,
+     "params": [
+      420,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      5000,
+      2,
+      1.7320508075688772
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      60,
+      0.03,
+      25,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layer: modal skin + sub sine",
+   "inspiration": "Drum skin over 808 sub",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 250,
+     "params": [
+      110,
+      0.1,
+      40.0,
+      0.3,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.25,
+      0.2,
+      0.18,
+      0.15,
+      0.12,
+      0.1,
+      0.6,
+      0.4,
+      0.4,
+      0.3,
+      0.2,
+      0.15
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.9,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      45,
+      2.2,
+      16,
+      0.9,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layer: three-stage",
+   "inspiration": "Click, thump, sub on staggered onsets",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 40,
+     "params": [
+      300,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      4000,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.9,
+     "delay_ms": 1,
+     "dur_ms": 300,
+     "params": [
+      70,
+      0.05,
+      15,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.8,
+     "delay_ms": 8,
+     "dur_ms": 400.0,
+     "params": [
+      38,
+      1.8,
+      25,
+      1.3,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Layer: delayed sub",
+   "inspiration": "Sub arrives 15 ms late: tight punch first",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.9,
+     "delay_ms": 0.0,
+     "dur_ms": 150,
+     "params": [
+      70,
+      4.0,
+      6,
+      0.2,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 15,
+     "dur_ms": 400.0,
+     "params": [
+      36,
+      1.5,
+      20,
+      1.2,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Duffing soft",
+   "inspiration": "Weak nonlinearity, subtle glide",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      55,
+      0.03,
+      8,
+      0.1,
+      2828.42712474619,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Duffing stiff",
+   "inspiration": "Strong hardening: big pitch glide down",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      48,
+      0.04,
+      60,
+      0.15,
+      2828.42712474619,
+      4.47213595499958,
+      1.8
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Duffing ringing",
+   "inspiration": "Low damping, long glide",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "params": [
+      65,
+      0.008,
+      35,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Duffing damped thud",
+   "inspiration": "Heavy damping, dead-skin feel",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      80,
+      0.2,
+      20,
+      0.2,
+      2828.42712474619,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Dispersion zap",
+   "inspiration": "Short pulse through steep chirp",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      0.3,
+      120,
+      -0.9,
+      -0.5,
+      0.25,
+      50,
+      0.2738612787525831,
+      0.6,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Dispersion boing",
+   "inspiration": "Slow chirp, long sections",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      1.5,
+      140,
+      -0.95,
+      -0.8,
+      0.6,
+      60,
+      0.2738612787525831,
+      0.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Dispersion thump",
+   "inspiration": "Short chain, mostly tail sine",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      0.8,
+      40,
+      -0.6,
+      -0.4,
+      0.2,
+      52,
+      0.7,
+      1.2,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cycle sweep",
+   "inspiration": "Cycle-wise frequency glide",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      250,
+      50,
+      6,
+      0.7,
+      0.5,
+      5.0,
+      0.2,
+      4.47213595499958,
+      1.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cycle slow dive",
+   "inspiration": "Long dive, harmonic mix drifting",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      500,
+      42,
+      12,
+      1.0,
+      0.3,
+      5.0,
+      0.1,
+      4.47213595499958,
+      1.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cycle bent harmonics",
+   "inspiration": "Phase offsets on harmonics for odd timbre",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      200,
+      55,
+      5,
+      0.6,
+      0.5,
+      12,
+      0.3,
+      4.47213595499958,
+      2.5,
+      0.0,
+      0.1,
+      -0.1,
+      0.12,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      3.0,
+      -3.0,
+      4.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Floor tom",
+   "inspiration": "Circular membrane modes, medium decay",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "params": [
+      90,
+      0.1,
+      60,
+      0.3,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Conga open",
+   "inspiration": "Higher pitch, short glide, bright modes",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "params": [
+      250,
+      0.04,
+      30,
+      0.4,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      1.0,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Taiko",
+   "inspiration": "Large drum: very low, long modes",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "params": [
+      60,
+      0.12,
+      90,
+      0.35,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      1.2,
+      0.8,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      1.0,
+      0.7,
+      0.6,
+      0.4,
+      0.3,
+      0.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Loose skin boom",
+   "inspiration": "Slack head: big glide, rich low modes, low level",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1000,
+     "params": [
+      75,
+      0.24,
+      140,
+      0.1,
+      4.47213595499958,
+      1.4,
+      1.9,
+      2.2,
+      2.6,
+      3.1,
+      0.9,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      1.0,
+      0.9,
+      0.7,
+      0.5,
+      0.4,
+      0.3
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Wood block box",
+   "inspiration": "Inharmonic stiff box, short",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "params": [
+      180,
+      0.0,
+      40.0,
+      0.3,
+      4.47213595499958,
+      1.9,
+      3.1,
+      4.2,
+      4.8,
+      5.0,
+      0.12,
+      0.09,
+      0.07,
+      0.05,
+      0.04,
+      0.03,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.3,
+      0.2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Metal plate kick",
+   "inspiration": "Dense inharmonic ratios",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "params": [
+      70,
+      0.05,
+      40.0,
+      0.3,
+      4.47213595499958,
+      1.5,
+      2.3,
+      3.7,
+      4.4,
+      5.0,
+      0.9,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      1.0,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Kick + tom",
+   "inspiration": "Electronic body with drum-skin ring",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      50,
+      3.0,
+      12,
+      0.6,
+      0.25,
+      2828.42712474619,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.35,
+     "delay_ms": 3,
+     "dur_ms": 500,
+     "params": [
+      120,
+      0.1,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rubber band",
+   "inspiration": "Duffing wobble plus dispersion zap",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "params": [
+      45,
+      0.015,
+      70,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 0.4,
+     "delay_ms": 0,
+     "dur_ms": 200,
+     "params": [
+      0.5,
+      90,
+      -0.64,
+      -0.64,
+      0.2,
+      108.44353369380767,
+      0.2738612787525831,
+      0.0,
+      1.7320508075688772
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cycle + modal fusion",
+   "inspiration": "Harmonic-shaped dive layered with skin",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 0.9,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      300,
+      48,
+      8,
+      0.7,
+      0.5,
+      5.0,
+      0.2,
+      4.47213595499958,
+      2.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "params": [
+      100,
+      0.125,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.3,
+      0.2,
+      0.2,
+      0.15,
+      0.1,
+      0.1,
+      0.6,
+      0.4,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ten-element stack",
+   "inspiration": "Stress test: all 10 element slots used",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 250,
+     "params": [
+      40,
+      2.0,
+      8,
+      0.3,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 2.0,
+     "dur_ms": 310,
+     "params": [
+      49,
+      2.4,
+      10,
+      0.4,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 4.0,
+     "dur_ms": 370,
+     "params": [
+      58,
+      2.8,
+      12,
+      0.5,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 6.0,
+     "dur_ms": 430,
+     "params": [
+      67,
+      3.2,
+      14,
+      0.6000000000000001,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 8.0,
+     "dur_ms": 490,
+     "params": [
+      76,
+      3.6,
+      16,
+      0.7,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 10.0,
+     "dur_ms": 550,
+     "params": [
+      85,
+      4.0,
+      18,
+      0.8,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 12.0,
+     "dur_ms": 610,
+     "params": [
+      94,
+      4.4,
+      20,
+      0.9000000000000001,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 14.0,
+     "dur_ms": 670,
+     "params": [
+      103,
+      4.800000000000001,
+      22,
+      1.0,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 16.0,
+     "dur_ms": 730,
+     "params": [
+      112,
+      5.2,
+      24,
+      1.1,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 18.0,
+     "dur_ms": 790,
+     "params": [
+      121,
+      5.6,
+      26,
+      1.2,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sub only",
+   "inspiration": "Pure low sine for reference",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      45,
+      1.0,
+      10,
+      0.9,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Click only",
+   "inspiration": "Pure transient for reference",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "params": [
+      420,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      3000,
+      3,
+      1.0
+     ]
+    }
+   ]
+  }
+ ]
+}
