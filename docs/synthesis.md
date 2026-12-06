@@ -13,7 +13,8 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
 
 - **Target**: Raspberry Pi 4 or better (ARM Cortex-A72 or newer, 64-bit Linux, NEON SIMD).
 - **Polyphony**: 16 simultaneous voices.
-- **Fully synthesized**: no sample playback at runtime.
+- **Fully synthesized**: no recorded audio. Sound comes from real-time synthesis, or from
+  **offline physical simulation rendered to samples** (§12.5) and played back at runtime.
 - **Attack and body may use different methods**: the engine is **modular**, with exciter /
   attack, body and output-shaping modules combined freely per voice.
 
@@ -603,10 +604,10 @@ noise envelope. It is more general (handles pitch glides in the data) but needs 
 parameter streams. That is heavier on memory and less "playable" than a modal table. For
 drums, modal tables are preferred. SMS is useful as an analysis step.
 
-> **Fully-synth note:** recordings are used only offline to derive parameter tables
-> (frequencies, decays, gains). No audio is played back, so this fits the "fully
-> synthesized" constraint. The residual transient below is *not* stored as audio. Model it
-> with a synthesized attack module instead (§12.3).
+> **Fully-synth note:** the same analysis runs on **offline simulation renders** (§12.5)
+> instead of recordings, so mode tables need no recorded audio. The residual transient
+> can be kept as an offline-rendered sample, or modelled with a real-time attack module
+> (§12.3).
 
 ### 7.4 Limitations
 
@@ -740,11 +741,11 @@ f_i = f_i0 * glide
 
 Combine methods so each layer does what it is best at.
 
-> Under the project constraints (§12), the sample-based variants in 9.1–9.3 are replaced
-> by **synthesized attack modules**. The layering *structure* is kept: a separate attack
-> method in front of, or feeding, a separate body method.
+> Under the project constraints (§12), the samples in 9.1–9.3 must come from **offline
+> simulation** (§12.5), not recordings. Real-time synthesized attack modules remain the
+> alternative.
 
-### 9.1 Transient sample + synthesized body *(excluded: uses samples)*
+### 9.1 Transient sample + synthesized body *(transient from offline simulation, §12.5)*
 
 The most common commercial approach for electronic kicks.
 
@@ -756,13 +757,13 @@ out = sample_player(click_sample, velocity)        # 5-30 ms beater/click/noise
 
 Small memory (a few KB per transient), fully tunable body, realistic attack.
 
-### 9.2 Exciter → resonator (sample-excited modal / waveguide) *(use a synthesized exciter instead)*
+### 9.2 Exciter → resonator (sample-excited modal / waveguide) *(simulated or real-time exciter)*
 
 Use a short recorded or synthesized excitation (hand slap, stick, felt mallet, even a
 kick's click) as the input to a modal bank (Method D/E). The exciter supplies
 realistic contact texture; the resonator supplies tunable, re-strikable body.
 
-### 9.3 Commuted synthesis *(only with a synthesized body IR, rendered offline; low priority)*
+### 9.3 Commuted synthesis *(body IR from offline simulation, §12.5)*
 
 For linear systems the body/shell response commutes with the membrane: convolve the
 excitation with the body impulse response **offline** and store the result as the
@@ -960,8 +961,9 @@ Consequences for method choice:
 | D Modal, up to ~64 modes/voice | ✔ |
 | E Analysis tooling | ✔ offline (runs on the Pi or desktop); runtime = D |
 | F Karplus–Strong drum, Hertz mallet, glide approximation | ✔ |
-| F Waveguide mesh / FDTD membrane | ✘ for 16 voices. A 24×24 FDTD grid is already ~0.4 GFLOP/s per voice. At most 1–2 experimental voices; out of scope for v1 |
-| G Hybrids with samples | ✘ (fully synth). Replaced by synthesized attack modules |
+| F Waveguide mesh / FDTD membrane, real time | ✘ for 16 voices. A 24×24 FDTD grid is already ~0.4 GFLOP/s per voice |
+| F Waveguide mesh / FDTD membrane, **offline-rendered** | ✔ any model size; playback is ~10–20 ops/sample (§12.5) |
+| G Hybrids with samples | ✔ when the samples are offline simulation renders; ✘ recordings |
 
 ### 12.2 Real-time setup on the Pi
 
@@ -1010,10 +1012,13 @@ Module catalogue:
 | ATTACK | FM burst (high index, fast decay) | §5 | metallic/stick clicks |
 | ATTACK | Hertz mallet / hand | §8.4 | needs body displacement feedback (modal only) |
 | ATTACK | Mini modal (3–6 high modes) | §6 | wood/rim/shell clicks (taiko *kara*, darbuka tek) |
+| ATTACK | Simulated transient (sample) | §12.5 | offline FDTD render of the first 30–100 ms |
 | BODY | Analog oscillator + pitch env | §3 | 909, modern kicks, 808 bass |
 | BODY | Pinged resonator | §4 | 808 kick/toms |
 | BODY | FM 2-op (+feedback) | §5 | toms, electronic congas |
 | BODY | Modal bank (≤ 64 modes) | §6, §7 | acoustic kick, conga, timpani, taiko, darbuka |
+| BODY | Simulated hit + modal tail (`SimHandoff`) | §12.5 | sample for the onset, state-matched modal bank afterwards |
+| BODY | Simulated full hit (sample) | §12.5 | simplest; loses re-strike/choke/glide control |
 | BODY | Karplus–Strong drum | §8.1 | noisy/lo-fi drums |
 | BODY add-on | Helmholtz resonator | §10.8 | darbuka, bass strokes |
 | SHAPER | Drive (tanh/asym, 2–4× OS), SVF tone, EQ | §2.5, §2.7 | per voice |
@@ -1063,15 +1068,148 @@ Notes:
 | Taiko | hard pulse + mini-modal wood (kara) | modal 15–30, detuned head pairs | strong glide, slow recovery |
 | Darbuka | pulse; tek: pulse + mini-modal shell + noise snap | modal 10–20 + Helmholtz | doum/tek/ka presets |
 
-### 12.5 Assumptions
+For acoustic instruments (conga, timpani, taiko, darbuka, acoustic kick), any modal
+ATTACK + BODY pair above can be swapped for `SimHandoff` once the offline renderer exists
+(§12.5). Electronic kicks gain little from it.
 
-- Mode tables derived offline from recordings (Method E) count as synthesis parameters,
-  not samples. If that is not acceptable, use analytical and hand-tuned tables only.
-- Sample rate 48 kHz. 44.1/96 kHz supported by recomputing coefficients at `prepare()`.
+### 12.5 Offline simulation rendered to samples
+
+Run the expensive physical models (§8.2–8.4: FDTD membrane with nonlinear tension,
+air/kettle/shell coupling, second head, Hertz mallet) **offline** on a desktop or GPU,
+render the results to audio, and play them back on the Pi. This gets the realism of
+physical modeling, which is impossible in real time for 16 voices, while playback costs
+almost nothing.
+
+#### What to render
+
+The trade-off is how much of each hit is baked:
+
+| Option | What is rendered | Memory | Runtime expressivity |
+|--------|------------------|--------|----------------------|
+| **1. Full hit** | whole sound, 0.3–5 s | high | low: no re-strike interaction, choke only as fade, glide only by resampling |
+| **2. Attack only + real-time body** | first 5–30 ms (contact transient) | tiny | high: body is a real-time module (§9.1 / §9.2) |
+| **3. Onset render + modal tail handoff** (recommended) | first 50–150 ms, plus the modal state at the handoff point | small | high: tail is a real-time modal bank matched to the simulation |
+
+**Option 3** puts the simulation where it matters most perceptually: the nonlinear
+attack, pitch glide, mode coupling and beating, which all happen early. After ~100 ms a
+drum is close to linear, which is exactly what a modal bank models well.
+
+#### Option 3: state-matched handoff
+
+Offline, after rendering a hit, run Method E analysis (§7) on the render around the
+handoff time `t_h`. For each mode `k` estimate frequency `f_k`, T60 `T_k`, amplitude `A_k`
+and phase `φ_k` at `t_h`. Store them with the onset sample.
+
+At runtime the complex one-pole resonator (§2.6) holds exactly amplitude and phase in its
+state, so the tail can start mid-flight with no excitation and no glitch:
+
+```python
+class SimHandoff(Module):
+    def trigger(self, hit):
+        entry = bank.lookup(hit.velocity, hit.position, hit.pitch, rr=hit.seed)
+        self.sample = entry.onset             # 50-150 ms render
+        self.pos = 0
+        self.rate = hit.pitch_ratio           # small transposition by resampling
+        self.t_h = len(entry.onset) - XFADE
+        self.pending_modes = entry.modes      # (f, T60, A, phi) at t_h
+        self.tail_started = False
+
+    def tick(self):
+        y = 0.0
+        if self.pos < len(self.sample):
+            y += interp(self.sample, self.pos) * fade_out(self.pos, self.t_h, XFADE)
+        if not self.tail_started and self.pos >= self.t_h:
+            for k, (f, t60, A, phi) in enumerate(self.pending_modes):
+                self.modes[k].set(f * self.rate, t60, fs)
+                self.modes[k].re = self.modes[k].re + A * cos(phi)   # add: keeps ringing tail
+                self.modes[k].im = self.modes[k].im + A * sin(phi)   # of earlier hits
+            self.tail_started = True
+        tail = sum(m.tick(0.0) for m in self.modes)                   # output = imag part
+        y += tail * fade_in(self.pos, self.t_h, XFADE)
+        self.pos += self.rate
+        return y
+```
+
+- A 5–10 ms crossfade (`XFADE`) hides the residual that the modes don't explain (noise,
+  unfinished glide). Phases are computed at the crossfade start so sample and modes are
+  coherent through the fade.
+- **Re-strike**: the new hit's onset plays, and its mode states are *added* to the
+  already-ringing bank. Linear superposition, so the nonlinear interaction between hits is
+  lost, but the tail behaves correctly (no voice reset, no doubled tails).
+- **Choke / mute**: damp the modal tail as in §6.4; fade the onset sample if it is still
+  playing.
+- **Pitch**: transpose by resampling the onset (keep within about ±2 semitones to avoid
+  audible timbre/time changes) and scale the mode frequencies by the same ratio. Timpani
+  pedal glides then work on the tail.
+
+#### Render grid and memory
+
+Dimensions: velocity × strike position × (pitch) × round-robin variants. Round robins are
+**genuine** variations: render with jittered strike point, mallet mass/stiffness and tiny
+grid perturbations, not copies.
+
+Example: 8 velocities × 5 positions × 4 variants = 160 renders per pitch. Timpani over two
+octaves rendered every 2 semitones = 13 pitches. 16-bit mono at 48 kHz = 96 KB/s.
+
+| Option | Length | Timpani bank (2,080 renders) |
+|--------|--------|------------------------------|
+| 2. Attack only | 30 ms | ≈ 6 MB |
+| 3. Onset + handoff | 120 ms | ≈ 24 MB (+ mode tables, < 1 MB) |
+| 1. Full hit | 4 s | ≈ 800 MB |
+
+Options 2 and 3 fit in RAM on any Pi 4 for a whole drum kit. Option 1 is feasible on 4–8 GB
+models but limits how many instruments can be loaded, so avoid it except for one-shot
+special sounds.
+
+Continuous parameters (velocity, position) fall between grid points. Crossfade the two
+nearest renders. Renders of the same pitch from the same deterministic start are
+phase-coherent, so crossfades don't comb-filter badly. Interpolate mode amplitudes/phases
+for the tail.
+
+#### Runtime cost
+
+Sample playback with cubic interpolation is ~10–20 ops/sample, plus the modal tail
+(≤ 64 modes). This is cheaper than a full real-time modal voice, since the onset needs no
+attack module.
+
+#### Offline renderer (desktop tool)
+
+```
+preset (physical params, JSON) ─► renderer (FDTD / mesh, multi-thread or GPU)
+                               ─► mode analysis at t_h (Method E)
+                               ─► bank: FLAC/WAV onsets + mode tables + manifest
+```
+
+- The manifest stores renderer version, physical parameters and random seeds. A bank is
+  then **reproducible** from presets, and the repository can store presets rather than
+  audio.
+- Render time is not critical: thousands of short renders parallelise across cores and run
+  in hours. A 3D timpani model with an air box (Bilbao & Webb) needs a GPU; 2D membranes with
+  lumped air coupling run fine on a CPU.
+- The renderer also produces mode tables for the plain modal body (no recordings needed) and
+  body IRs for commuted synthesis (§9.3). It doubles as a ground-truth reference for tuning
+  the cheaper real-time models.
+
+#### Limitations
+
+- Physical parameters can't be tweaked live; changing tension or mallet means re-rendering
+  (iterate on the desktop).
+- Discrete grid: very fine control of position/velocity relies on crossfades.
+- Nonlinear interaction between overlapping hits during the onset window is lost.
+- Large transpositions alter timbre and timing. Render more pitches rather than stretch.
+- Adds a second codebase (the renderer) and an asset build step.
+
+### 12.6 Assumptions
+
+- No recorded audio. Mode tables come from analytical values, hand tuning, or offline
+  simulation renders (§12.5). Recordings may still be useful as a listening reference.
+- Sample rate 48 kHz. Banks are rendered at 48 kHz; other rates need resampled banks or
+  playback-rate compensation, and coefficients are recomputed at `prepare()`.
 - Implementation language not yet chosen. C++ or Rust both suit the real-time and NEON
-  requirements.
+  requirements. The offline renderer can use the same language or Python/NumPy plus a
+  compiled kernel.
 
-### 12.6 Roadmap
+### 12.7 Roadmap
 
 1. **Engine skeleton + benchmark**: ALSA/JACK host, voice allocator, module interface, a
    modal bank of 48 modes × 16 voices with OS drive on a Pi 4. Confirms the §12.1 budget
@@ -1083,9 +1221,11 @@ Notes:
 4. **#3 FM**: FM body and FM-burst attack.
 5. **#4 Modal**: modal bank body (NEON), strike position, damping/choke, glide,
    detuned head pairs, Helmholtz add-on, mini-modal attack. Conga/timpani/taiko/darbuka
-   presets. Then the offline analysis tool (E) for mode tables.
-6. **#5 Physical modeling**: Hertz `MalletModal` body, Karplus–Strong drum body.
-   FDTD/mesh only as a later single-voice experiment.
+   presets. Mode analysis tool (E).
+6. **#5 Physical modeling, real time**: Hertz `MalletModal` body, Karplus–Strong drum body.
+7. **#5 Physical modeling, offline**: desktop FDTD renderer (nonlinear membrane, mallet,
+   lumped air coupling) → bank builder → `SimHandoff` and simulated-transient modules on
+   the Pi. Start with one instrument (taiko or timpani, where simulation helps most).
 
 ## 13. References
 
