@@ -154,7 +154,7 @@ impl Rand {
     pub fn new(seed: u64) -> Rand {
         Rand(seed.max(1))
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn uniform(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -267,7 +267,7 @@ pub fn render_loop(
         for (k, &p) in chain.iter().enumerate() {
             let start = pass as f64 * len + k as f64 * bar;
             events.extend(bar_events(&mut rig, seq, p, start, sr, &mut || {
-                rand.next()
+                rand.uniform()
             })?);
         }
     }

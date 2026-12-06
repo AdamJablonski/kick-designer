@@ -1,0 +1,49 @@
+// The host sequencer must play what the lab plays: export "Loop WAV" from the lab and render the saved
+// patch file with `kd-render --loop`; the two should match closely (same events, same engine).
+// Needs target/release/kd-render (cargo build --release -p kd-host).
+import { createRequire } from 'node:module';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
+const { chromium } = require('playwright');
+const out = process.argv[2] ?? '.';
+const bin = new URL('../../target/release/kd-render', import.meta.url).pathname;
+const srv = spawn('npx', ['vite', 'preview', '--port', '4176', '--strictPort'], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 2500));
+const b = await chromium.launch();
+const p = await b.newPage({ acceptDownloads: true });
+const fail = [];
+await p.goto('http://localhost:4176/');
+await p.waitForSelector('#params tr:nth-child(2) input');
+await p.selectOption('#preset', { label: 'Minimal · clave' }); await p.waitForTimeout(200);
+await p.selectOption('#rvkind', 'hall');
+await p.fill('#bpm', '120'); await p.press('#bpm', 'Enter');
+await p.fill('#swing', '20'); await p.press('#swing', 'Enter');
+await p.click('#seqclear');
+for (const s of [0, 3, 6, 8, 10, 14]) await p.locator('#seqgrid .stepbtn').nth(s).click();
+const cell = (row, col, v) => p.locator(`#seqgrid tr:nth-child(${row}) td:nth-child(${col + 1}) input`).fill(String(v)).then(() => p.keyboard.press('Enter'));
+await cell(3, 4, 0.5);  // vel of step 4 (1-based) ... shapes the accents
+await cell(5, 7, 3);    // ratchet 3 on step 7
+await cell(6, 9, 0.2);  // nudge on step 9
+await cell(2, 11, 5);   // note 5 on step 11
+const dl = async id => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(id)]); const f = `${out}/${id.slice(1)}.dl`; await d.saveAs(f); return f; };
+const wavF = await dl('#seqwav'), patchF = await dl('#save');
+const host = `${out}/host.wav`;
+const r = spawnSync(bin, [patchF, host, '--loop'], { encoding: 'utf8' });
+if (r.status !== 0) fail.push('kd-render --loop failed: ' + r.stderr);
+else {
+  const rd = f => { const buf = fs.readFileSync(f); const n = Math.floor((buf.length - 44) / 6); const a = new Float64Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607; return a; };
+  const A = rd(wavF), B = rd(host);
+  if (A.length !== B.length) fail.push(`length differs: lab ${A.length / 2} host ${B.length / 2}`);
+  else {
+    let ea = 0, eb = 0, ed = 0;
+    for (let i = 0; i < A.length; i++) { ea += A[i] ** 2; eb += B[i] ** 2; ed += (A[i] - B[i]) ** 2; }
+    const rel = Math.sqrt(ed / ea);
+    console.log(`frames ${A.length / 2} · energy lab ${ea.toFixed(2)} host ${eb.toFixed(2)} · difference ${(rel * 100).toFixed(2)} %`);
+    if (!(ea > 0.01)) fail.push('lab loop is silent');
+    if (!(rel < 0.02)) fail.push(`host loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
+  }
+}
+console.log(fail.length ? fail : 'parity ok');
+srv.kill(); await b.close();
+process.exit(fail.length ? 1 : 0);

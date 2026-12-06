@@ -384,7 +384,7 @@ All twelve are in, with these limits:
 | 8 | Web MIDI notes and clock / start / stop | No MIDI out, no CC mapping |
 | 9 | Per-element pan, stereo reverb | |
 | 10 | Reverb ducking from the dry signal | Not multiband |
-| 11 | `kd-host`: `kd-render`, `kd-bench`, **`kd-play` live host** (ALSA audio out, MIDI in, OSC over UDP, console; plays the patch and its kit) | Pi numbers still to measure; no sequencer on the host yet (drive it from a DAW / MIDI clock source) |
+| 11 | `kd-host`: `kd-render`, `kd-bench`, **`kd-play` live host** (ALSA audio out, MIDI in, OSC over UDP, console; plays the patch and its kit) | Pi numbers still to measure; the host plays the lab's sequencer (patterns, chain, swing, ratchets, nudge, probability, p-locks; sample-accurate) |
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
 
 Lab code layout (web/src): `state.ts` (all lab state, edit context, change hub) · `engine.ts` (types, WASM
@@ -412,7 +412,14 @@ target/release/kd-play kit.json --buffer 256 --osc 9000
 `kit.json` is a file saved from the lab (Save JSON): the patch, its bus settings and the kit. Each note plays
 what it plays in the lab with Aphex mode off: its kit slot if there is one, otherwise the patch transposed by
 pitch scaling. Input: MIDI (note 60 = the patch, CC 7 = master), OSC (`/kd/note <note> [vel]`, `/kd/master <v>`,
-`/kd/reload` after saving the file again) and console lines (`n 0 0.9`, `m 0.5`, `r`, `q`). The audio callback
+`/kd/reload` after saving the file again) and console lines (`n 0 0.9`, `m 0.5`, `r`, `q`).
+
+**Sequencer:** the saved file also holds the lab's sequencer. `p` (console), `/kd/play` · `/kd/stop` · `/kd/bpm <v>` (OSC)
+or MIDI Start / Stop play the chain from the first bar, looping (tempo changes apply from the next bar). A control
+thread schedules each bar one bar ahead as absolute output frames; the audio callback splits its blocks at the
+event frames, so timing does not depend on thread wake-ups or the buffer size. `kd-render file.json out.wav --loop`
+renders the same loop offline, and `npm run test:parity` (in `web/`) checks it against the lab's Loop WAV: they
+are identical for a deterministic pattern (probability 1). The audio callback
 owns the engine and only pops prepared sounds from a lock-free ring; normalisation gains are computed on the
 control side (cached per note, kit keys and -12..24 at start).
 
