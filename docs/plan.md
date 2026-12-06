@@ -377,7 +377,7 @@ All twelve are in, with these limits:
 | 1 | P-locks on any value (gain, times, pan, shape amount, parameters, beater, choke); edit a step's locks with the normal panels | Method and shape kind cannot be locked (structure) |
 | 2 | "Store last note" freezes the note's Aphex variation (and pitch) into a kit slot, which can then be edited | |
 | 3 | Kit per key, saved with the patch or alone (`kit.json`); auto-kit from a preset group | |
-| 4 | Patterns A–D, chain string (e.g. `AABC`), probability, ratchet 1–4 | 16 steps per pattern (64 via chain). Rhythm capture also keeps Shift (ghost) hits as a hidden `ghost` flag on the step: they play with the ghost variation again but show nothing in the grid; `kd-host` ignores the flag for now (it has no port of the variation) |
+| 4 | Patterns A–D, chain string (e.g. `AABC`), probability, ratchet 1–4 | 16 steps per pattern (64 via chain). Caps Lock resets the capture: the next hit is step 1 of pattern A (no bar-line search) and pauses no longer split the phrase. Rhythm capture also keeps Shift (ghost) hits as a hidden `ghost` flag on the step: they play with the ghost variation again but show nothing in the grid; `kd-host` ignores the flag for now (it has no port of the variation) |
 | 5 | fold / crush / decimate / asym per element | |
 | 6 | `fm4` with 8 algorithms + feedback | No cross-element modulation (see synthesis §16.5) |
 | 7 | Choke groups, steal policy, nudge ±½ step | |
