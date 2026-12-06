@@ -46,6 +46,22 @@ export function applyMods(spec: Spec, patch: Patch, mods: ModEntry[], knob: numb
 export const validMods = (j: any, nEl: number): ModEntry[] => (Array.isArray(j) ? j : []).filter((m: ModEntry) =>
   CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < nEl && typeof m.target === 'string');
 
+/** Does entry `m` move something in `patch`? (An element whose method lacks the parameter ignores it.) */
+export const modApplies = (spec: Spec, patch: Patch, m: ModEntry) => {
+  const e = patch[m.el];
+  return !!e && (m.target === 'gain' || m.target === 'attack_ms' || spec.methods[e.method]?.some(p => p.name === m.target));
+};
+
+/** The mod table file (`modtable.json`: `{seed, knob, mods: [...]}`) and the `mods` part of a saved
+ *  patch (`{seed, knob, entries: [...]}`) both load here. `knob` is absent in older files. */
+export function modTableFromJson(j: any, nEl: number): { mods: ModEntry[]; seed: number; knob?: number; dropped: number } | null {
+  const t = Array.isArray(j?.mods) ? j : j?.mods && Array.isArray(j.mods.entries) ? { ...j.mods, mods: j.mods.entries } : Array.isArray(j?.entries) ? { ...j, mods: j.entries } : null;
+  if (!t) return null;
+  const mods = validMods(t.mods, nEl);
+  return { mods, seed: Number.isFinite(t.seed) ? t.seed : 0, knob: Number.isFinite(t.knob) ? clamp(t.knob, -1, 1) : undefined, dropped: t.mods.length - mods.length };
+}
+export const modTableToJson = (mods: ModEntry[], seed: number, knob: number) => ({ version: 2, type: 'modtable', seed, knob, mods });
+
 // ---- beater wheel ------------------------------------------------------------------------------
 export type BTarget = 'hardness' | 'layer' | 'tone';
 export interface BEntry { target: BTarget; depth: number; curve: Curve }
@@ -78,6 +94,12 @@ export function applyWheel(beater: Beater, w: BeaterWheel, knob: number): Beater
     else b.tone = clamp(b.tone + d, 0, 1);
   }
   return b;
+}
+
+/** Beater wheel file or the `wheel` part of a saved patch; `knob` is absent in older files. */
+export function wheelFromJson(j: any): { wheel: BeaterWheel; knob?: number } {
+  const w = j?.wheel && typeof j.wheel === 'object' ? j.wheel : j;
+  return { wheel: validWheel(w), knob: Number.isFinite(w?.knob) ? clamp(w.knob, -1, 1) : undefined };
 }
 
 export const validWheel = (j: any): BeaterWheel => ({

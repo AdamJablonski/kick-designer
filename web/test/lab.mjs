@@ -94,7 +94,55 @@ const saved = JSON.parse(fs.readFileSync(await sv.path(), 'utf8'));
 if (saved.version !== 2 || saved.seq.chain !== 'AB' || !saved.seq.patterns[1].steps[2].locks) fail.push('saved file missing seq/locks');
 if (!saved.voice || !Array.isArray(saved.patch)) fail.push('saved file missing kd-host fields');
 
-// 5. results sheet
+// 5. mod table + beater wheel: save / load restores entries, knob positions and the sound
+await p.selectOption('#preset', { label: 'Stack · industrial' }); await p.waitForTimeout(300);
+const modRows = () => p.locator('#modtable tr').evaluateAll(rs => rs.map(r => [...r.cells].map(c => c.querySelector('input,select')?.value ?? c.textContent).join(' ')).join('\n'));
+const wave = () => p.evaluate(() => document.getElementById('wave').toDataURL());
+await p.click('#rnd'); await p.click('#brnd');
+await p.focus('#knob'); for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowUp');
+await p.focus('#bknob'); for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowDown');
+await p.waitForTimeout(400);
+const t0 = await modRows(), w0 = await wave();
+// re-entering the same master value re-renders the same input: the output must be identical
+if (w0 !== await (async () => { await p.fill('#master', await p.inputValue('#master')); await p.press('#master', 'Enter'); await p.waitForTimeout(400); return wave(); })())
+  fail.push('preview not repeatable');
+const save = async id => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(id)]); return d.path(); };
+const load = async (id, f) => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click(id)]); await fc.setFiles(f); await p.waitForTimeout(500); };
+const modFile = await save('#msave'), wheelFile = await save('#bsave'), patchFile = await save('#save');
+await p.click('#rnd'); await p.click('#mzero'); await p.click('#brnd'); await p.click('#bzero'); await p.waitForTimeout(300);
+await load('#mload', modFile); await load('#bload', wheelFile); await p.waitForTimeout(300);
+if (await modRows() !== t0) fail.push('mod table not restored');
+if (await p.textContent('#kval') !== '0.50' || await p.textContent('#bkval') !== '-0.30') fail.push(`knobs not restored: ${await p.textContent('#kval')} ${await p.textContent('#bkval')}`);
+if (await wave() !== w0) fail.push('sound after loading the mod table + wheel differs');
+// a saved patch file also loads into the mod table (its "mods" part), and as a whole patch
+await p.click('#rnd'); await p.click('#mzero');
+await load('#mload', patchFile);
+if (await modRows() !== t0) fail.push('mod table from a patch file not restored');
+await p.click('#rnd'); await p.click('#mzero'); await p.click('#bzero');
+await load('#load', patchFile); await p.waitForTimeout(300);
+if (await modRows() !== t0 || await p.textContent('#kval') !== '0.50' || await p.textContent('#bkval') !== '-0.30') fail.push('patch file did not restore mods / knobs');
+if (await wave() !== w0) fail.push('sound after loading the patch file differs');
+// entries whose target the patch lacks are marked
+await p.selectOption('#elements tr:nth-child(2) td:nth-child(3) select', 'reson'); await p.waitForTimeout(200);
+const resonParams = JSON.parse(fs.readFileSync(new URL('../public/methods.json', import.meta.url))).methods.reson.map(q => q.name);
+const expected = await p.locator('#modtable tr').evaluateAll((rs, ok) => rs.slice(1).filter(r => {
+  const [el, target] = [r.cells[0].textContent, r.cells[1].textContent.split('.').slice(1).join('.')];
+  return el === '0' && !ok.includes(target);
+}).length, [...resonParams, 'gain', 'attack_ms']);
+const stale = await p.locator('#modtable tr.stale').count();
+if (stale !== expected) fail.push(`stale entries: ${stale} marked, ${expected} expected`);
+
+// mod knob keys: c v b n m , . / = -1 .. 1; two keys together = halfway; no notes played
+await blur();
+const note0 = await p.textContent('#lastnote');
+const modKeys = async (...ks) => { for (const k of ks) await p.keyboard.down(k); for (const k of ks) await p.keyboard.up(k); await p.waitForTimeout(80); return p.textContent('#kval'); };
+for (const [ks, want] of [[['c'], '-1.00'], [['/'], '1.00'], [['m'], '0.14'], [['c', 'v'], '-0.86'], [['m', ','], '0.29'], [['c', '/'], '0.00']]) {
+  const got = await modKeys(...ks);
+  if (got !== want) fail.push(`mod keys ${ks.join('+')}: knob ${got}, want ${want}`);
+}
+if (await p.textContent('#lastnote') !== note0) fail.push('mod keys played a note');
+
+// 6. results sheet
 await p.click('#analyse');
 await p.waitForFunction(() => /presets ·/.test(document.getElementById('rstat').textContent), null, { timeout: 120000 });
 const rows = await p.locator('#results tr').count();
@@ -103,7 +151,7 @@ if (rows !== nPresets + 1) fail.push(`results rows ${rows}, presets ${nPresets}`
 const [csv] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]);
 if (fs.readFileSync(await csv.path(), 'utf8').trim().split('\n').length !== nPresets + 1) fail.push('csv row count');
 
-// 6. MIDI: note-on plays, clock sets the tempo
+// 7. MIDI: note-on plays, clock sets the tempo
 await p.click('#midi'); await p.waitForTimeout(200);
 if (await p.isHidden('#midiin')) fail.push('MIDI input list not shown');
 await p.evaluate(() => window.__midi([0x90, 64, 100])); await p.waitForTimeout(100);

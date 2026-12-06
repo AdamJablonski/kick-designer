@@ -3,7 +3,7 @@
 // No DOM: callers refresh the panels after `applyPatchFile`.
 import { Sound, defaultBeater, defaultReverb } from './engine';
 import { kitFromJson, kitToJson } from './kit';
-import { validMods, validWheel } from './mods';
+import { modTableFromJson, wheelFromJson } from './mods';
 import { normaliseSeq } from './seq';
 import { Lab, syncLocks } from './state';
 import { clamp } from './util';
@@ -17,7 +17,7 @@ export function toPatchFile(lab: Lab) {
     patch: lab.base.patch,
     aphex: lab.aphex, pitch_scale: lab.pitchScale, seq: lab.seq,
     kit: kitToJson(lab.kit), kit_on: lab.kitOn,
-    mods: { seed: lab.modSeed, entries: lab.mods }, wheel: lab.wheel,
+    mods: { seed: lab.modSeed, knob: lab.knob, entries: lab.mods }, wheel: { ...lab.wheel, knob: lab.wheelKnob },
   };
 }
 
@@ -34,7 +34,8 @@ export function applyPatchFile(lab: Lab, j: any): boolean {
   lab.seq = normaliseSeq(j.seq) ?? lab.seq;
   if (j.kit) lab.kit = kitFromJson(j.kit);
   if (typeof j.kit_on === 'boolean') lab.kitOn = j.kit_on;
-  if (j.mods) { lab.mods = validMods(j.mods.entries, patch.length); lab.modSeed = j.mods.seed ?? 0; }
-  if (j.wheel) lab.wheel = validWheel(j.wheel);
+  const t = j.mods ? modTableFromJson(j, patch.length) : null;
+  if (t) { lab.mods = t.mods; lab.modSeed = t.seed; lab.knob = t.knob ?? 0; }
+  if (j.wheel) { const w = wheelFromJson(j); lab.wheel = w.wheel; lab.wheelKnob = w.knob ?? 0; }
   return true;
 }

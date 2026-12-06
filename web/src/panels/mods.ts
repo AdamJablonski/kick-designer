@@ -1,7 +1,13 @@
 // Mod panel (big knob + random table over the base patch) and beater wheel (second knob + table).
-import { CURVES, Curve, randomMods, randomWheel, validMods, validWheel } from '../mods';
+import { CURVES, Curve, modApplies, modTableFromJson, modTableToJson, randomMods, randomWheel, wheelFromJson } from '../mods';
 import { changed, lab } from '../state';
-import { $, attachDrag, cell, clamp, downloadJson, linDrag, makeKnob, num, pickJson } from '../ui';
+import { $, attachDrag, cell, clamp, downloadJson, linDrag, makeKnob, num, pickJson, status } from '../ui';
+
+let knobs: { knob: ReturnType<typeof makeKnob>; wheel: ReturnType<typeof makeKnob> } | null = null;
+/** Turn both knobs to the positions in `lab` (after loading a file). */
+export function showKnobs() { knobs?.knob.set(lab.knob); knobs?.wheel.set(lab.wheelKnob); }
+/** Turn the mod knob (-1..1), as if by hand. */
+export const setModKnob = (v: number) => knobs?.knob.set(v);
 
 function curveSelect(cur: Curve, set: (c: Curve) => void) {
   const c = document.createElement('select');
@@ -29,7 +35,23 @@ export function renderMods() {
     x.onclick = () => { lab.mods.splice(i, 1); renderMods(); changed(); };
     cell(tr.insertCell(), x);
   });
-  $('mseed').textContent = lab.mods.length ? `seed ${lab.modSeed} · ${lab.mods.length} entries` : 'table empty: press Randomize';
+  refreshModState();
+}
+
+/** Re-mark entries that do nothing with the current patch (e.g. after a method change) without
+ *  rebuilding the table, so it is safe to call on every change. */
+export function refreshModState() {
+  const rows = document.querySelectorAll<HTMLTableRowElement>('#modtable tr');
+  lab.mods.forEach((m, i) => {
+    const tr = rows[i + 1]; if (!tr) return;
+    const ok = modApplies(lab.spec, lab.base.patch, m), method = lab.base.patch[m.el]?.method ?? '?';
+    tr.classList.toggle('stale', !ok);
+    tr.title = ok ? '' : `element ${m.el} (${method}) has no "${m.target}": this entry does nothing with the current patch`;
+    tr.cells[1].textContent = `${method}.${m.target}`;
+  });
+  const idle = lab.mods.filter(m => !modApplies(lab.spec, lab.base.patch, m)).length;
+  $('mseed').textContent = lab.mods.length
+    ? `seed ${lab.modSeed} · ${lab.mods.length} entries${idle ? ` · ${idle} not in this patch (greyed)` : ''}` : 'table empty: press Randomize';
 }
 
 export function renderWheel() {
@@ -58,8 +80,15 @@ export function bindMods() {
     renderMods(); changed();
   };
   $('mzero').onclick = () => knob.set(0);
-  $('msave').onclick = () => downloadJson({ version: 1, seed: lab.modSeed, mods: lab.mods }, 'modtable.json');
-  $('mload').onclick = () => pickJson(j => { lab.mods = validMods(j.mods, lab.base.patch.length); lab.modSeed = j.seed ?? 0; renderMods(); changed(); });
+  $('msave').onclick = () => downloadJson(modTableToJson(lab.mods, lab.modSeed, lab.knob), 'modtable.json');
+  $('mload').onclick = () => pickJson(j => {
+    const t = modTableFromJson(j, lab.base.patch.length);
+    if (!t) { status('no mod table in that file'); return; }
+    lab.mods = t.mods; lab.modSeed = t.seed;
+    renderMods();
+    if (t.knob !== undefined) knob.set(t.knob); else changed();
+    status(`mod table: ${t.mods.length} entries${t.dropped ? `, ${t.dropped} invalid dropped` : ''}${t.knob !== undefined ? `, knob ${t.knob.toFixed(2)}` : ''}`);
+  });
   attachDrag($<HTMLInputElement>('nmod'), (v0, dy) => clamp(Math.round(v0 + dy / 8), 1, 60));
   attachDrag($<HTMLInputElement>('dmod'), linDrag(0.05, 1, 2));
 
@@ -68,7 +97,11 @@ export function bindMods() {
     renderWheel(); changed();
   };
   $('bzero').onclick = () => wheel.set(0);
-  $('bsave').onclick = () => downloadJson({ version: 1, type: 'beater-wheel', ...lab.wheel }, 'beater-wheel.json');
-  $('bload').onclick = () => pickJson(j => { lab.wheel = validWheel(j); renderWheel(); changed(); });
-  return { knob, wheel };
+  $('bsave').onclick = () => downloadJson({ version: 2, type: 'beater-wheel', ...lab.wheel, knob: lab.wheelKnob }, 'beater-wheel.json');
+  $('bload').onclick = () => pickJson(j => {
+    const w = wheelFromJson(j);
+    lab.wheel = w.wheel; renderWheel();
+    if (w.knob !== undefined) wheel.set(w.knob); else changed();
+  });
+  knobs = { knob, wheel };
 }

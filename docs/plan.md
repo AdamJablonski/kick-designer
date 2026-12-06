@@ -289,6 +289,8 @@ red/amber cell states.
 
 ## C. Current state
 
+*Historical: the state when this plan was first written. For the current state see E.1 and E.3.*
+
 Uncommitted-before-this-plan, now committed on `claude/admiring-pascal-2fvxhk` as work in
 progress (not merged to `main`):
 
@@ -382,7 +384,7 @@ All twelve are in, with these limits:
 | 8 | Web MIDI notes and clock / start / stop | No MIDI out, no CC mapping |
 | 9 | Per-element pan, stereo reverb | |
 | 10 | Reverb ducking from the dry signal | Not multiband |
-| 11 | `kd-host` render + bench | No OSC / MIDI server or audio I/O yet; Pi numbers still to measure |
+| 11 | `kd-host`: `kd-render`, `kd-bench`, **`kd-play` live host** (ALSA audio out, MIDI in, OSC over UDP, console; plays the patch and its kit) | Pi numbers still to measure; no sequencer on the host yet (drive it from a DAW / MIDI clock source) |
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
 
 Lab code layout (web/src): `state.ts` (all lab state, edit context, change hub) · `engine.ts` (types, WASM
@@ -397,3 +399,22 @@ start if they disagree) and, if saved files should carry it, to `kd-host`'s `Ele
 P-locks: the panels edit a copy of the base sound; `syncLocks()` (state.ts) stores its differences on the
 step. `changed()`, `setEdit()` and every reader of step locks (transport, exports, save, lock buttons) call
 it, so an edit is kept even on a path that forgets `changed()` (that path only misses the preview update).
+
+### E.4 Running on the Pi (`kd-play`)
+
+```sh
+sudo apt install libasound2-dev            # once, for building
+cargo build --release -p kd-host --features live
+target/release/kd-play --list              # audio outputs and MIDI inputs
+target/release/kd-play kit.json --buffer 256 --osc 9000
+```
+
+`kit.json` is a file saved from the lab (Save JSON): the patch, its bus settings and the kit. Each note plays
+what it plays in the lab with Aphex mode off: its kit slot if there is one, otherwise the patch transposed by
+pitch scaling. Input: MIDI (note 60 = the patch, CC 7 = master), OSC (`/kd/note <note> [vel]`, `/kd/master <v>`,
+`/kd/reload` after saving the file again) and console lines (`n 0 0.9`, `m 0.5`, `r`, `q`). The audio callback
+owns the engine and only pops prepared sounds from a lock-free ring; normalisation gains are computed on the
+control side (cached per note, kit keys and -12..24 at start).
+
+As a service: run it from a systemd unit with `StandardInput=null` (it keeps playing from MIDI / OSC when
+stdin closes) and `Nice=-10` or an rtprio limit for the audio thread.

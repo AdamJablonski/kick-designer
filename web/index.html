@@ -34,7 +34,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 .seqwrap{overflow-x:auto}#seqgrid{width:auto;min-width:100%}#seqgrid td{min-width:34px}#seqgrid th{position:static}
 .stepbtn{width:100%;border:0;padding:6px 0;background:var(--cell);color:var(--dim)}.stepbtn.beat{border-bottom:2px solid var(--line)}
 .stepbtn.on{background:var(--acc);color:#000}.hint{color:var(--dim);margin:4px 0 0}
-#editbar{background:var(--sel);padding:6px 10px;display:flex;gap:10px;align-items:center}#editbar[hidden]{display:none}
+#modtable tr.stale td{opacity:.4;text-decoration:line-through}#editbar{background:var(--sel);padding:6px 10px;display:flex;gap:10px;align-items:center}#editbar[hidden]{display:none}
 .pbtn{width:100%;border:0;background:transparent;color:var(--dim);padding:2px 0}.pbtn.has{color:var(--acc);font-weight:bold}.pbtn.cur{background:var(--acc);color:#000}
 .patbtn.cur{background:var(--acc);color:#000}#results th{cursor:pointer}#results td.name{cursor:pointer}.stepbtn.now{outline:2px solid var(--fg);outline-offset:-2px}
 </style></head>
@@ -103,7 +103,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <section><h2 id="ptitle">Parameters</h2><table id="params"></table>
 <h2 style="margin-top:10px">Mod knob (applies the mod table to the patch)</h2>
 <div id="modpanel">
-<svg id="knob" viewBox="-60 -60 120 120" width="140" height="140" tabindex="0" role="slider" aria-label="Mod knob" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+<svg id="knob" viewBox="-60 -60 120 120" width="140" height="140" tabindex="0" role="slider" aria-label="Mod knob" title="Drag, wheel or arrows; keys C V B N M , . / jump to -1 .. +1 (two keys together = halfway between)" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
 <circle r="50" class="kb"/><line id="kneedle" x1="0" y1="-12" x2="0" y2="-46" class="kn"/><text id="kval" y="30" text-anchor="middle" class="kt">0.00</text></svg>
 <div class="mbtns"><button id="rnd" class="go">Randomize table</button>
 <label>entries <input id="nmod" type="number" min="1" max="60" value="12" style="width:52px"></label>

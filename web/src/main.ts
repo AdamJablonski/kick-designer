@@ -7,7 +7,7 @@ import { ClockTempo, connectMidi } from './midi';
 import { noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindKit, presetSound, renderKit } from './panels/kit';
-import { bindMods, renderMods, renderWheel } from './panels/mods';
+import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
 import { bindResults } from './panels/results';
 import { bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
 import { bindBeater, renderSoundPanels } from './panels/sound';
@@ -81,7 +81,7 @@ function showEditBar() {
 onChange(() => {
   if (lab.edit !== shownEdit) { shownEdit = lab.edit; renderSoundPanels(); renderSeq(); }
   player.setMaster(lab.master);
-  showEditBar(); refreshLocks(); renderKit(playKey);
+  showEditBar(); refreshLocks(); refreshModState(); renderKit(playKey);
   schedulePreview();
 });
 $('editdone').onclick = () => setEdit({ kind: 'base' });
@@ -135,6 +135,26 @@ function hit() {
 }
 $('hit').onclick = hit;
 
+// Mod knob positions: c v b n m , . / = -1 .. +1 in 8 steps. Keys held together set the knob halfway
+// between them (the mean); presses within MOD_CHORD_MS land on the mean directly, without a jump to
+// the first key. Releasing keys leaves the knob where it is.
+const MOD_KEYS = 'cvbnm,./', MOD_CHORD_MS = 25;
+const modHeld = new Set<number>(), modPressed = new Set<number>(); // held now / pressed since the last move
+let modTimer = 0;
+const modPos = (i: number) => -1 + (2 * i) / (MOD_KEYS.length - 1);
+function modKeyDown(i: number) {
+  modHeld.add(i); modPressed.add(i);
+  clearTimeout(modTimer);
+  modTimer = window.setTimeout(() => {
+    // keys still held plus keys tapped within the chord window (a quick tap is released before this runs)
+    const keys = [...new Set([...modHeld, ...modPressed])].sort((a, b) => a - b);
+    modPressed.clear();
+    const v = keys.map(modPos).reduce((a, b) => a + b, 0) / keys.length;
+    setModKnob(v);
+    status(`mod knob ${v.toFixed(2)} (${keys.map(j => MOD_KEYS[j]).join(' + ')})`);
+  }, MOD_CHORD_MS);
+}
+
 // Ableton-style layout: a w s e d f t g y h u j k o l = C C# D D# E F F# G G# A A# B C C# D; z / x = octave
 const KEYS = 'awsedftgyhujkol';
 const oct = $<HTMLInputElement>('oct');
@@ -146,6 +166,8 @@ addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hit(); return; }
   if (key === 'z' || key === 'x') { e.preventDefault(); setOctave((Math.round(+oct.value) || 0) + (key === 'x' ? 1 : -1)); return; }
+  const mk = MOD_KEYS.indexOf(key);
+  if (mk >= 0) { e.preventDefault(); if (!e.repeat) modKeyDown(mk); return; }
   const k = KEYS.indexOf(key);
   if (k < 0) return;
   e.preventDefault();
@@ -154,8 +176,11 @@ addEventListener('keydown', e => {
   trackNote(note, e.code); playKey(note);
 });
 // A focused button would otherwise also "click" on Space release.
-addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault(); });
-addEventListener('blur', () => held.clear());
+addEventListener('keyup', e => {
+  held.delete(e.code); modHeld.delete(MOD_KEYS.indexOf(e.key.toLowerCase()));
+  if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault();
+});
+addEventListener('blur', () => { held.clear(); modHeld.clear(); });
 // Leave fields after committing so the play keys always reach the keyboard handler.
 addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.target.blur(); });
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Escape') && e.target instanceof HTMLInputElement && e.target.id !== 'chain') e.target.blur(); });
@@ -252,7 +277,7 @@ $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.
 $('load').onclick = () => pickJson(j => {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
   $<HTMLInputElement>('master').value = String(lab.master);
-  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq();
+  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs();
   setEdit({ kind: 'base' });
 });
 

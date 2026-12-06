@@ -136,6 +136,13 @@ pub extern "C" fn kd_reset_reverb() {
     unsafe { ENGINE.reset_reverb() }
 }
 
+/// Clear all running state (voices, reverb, compressor, random stream) before an offline render,
+/// so the same input always gives the same output.
+#[no_mangle]
+pub extern "C" fn kd_reset() {
+    unsafe { ENGINE.reset() }
+}
+
 #[no_mangle]
 pub extern "C" fn kd_set_master(g: f64) {
     unsafe { ENGINE.master = g }

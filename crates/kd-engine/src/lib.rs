@@ -217,6 +217,26 @@ impl Engine {
         self.rv.reset();
     }
 
+    /// Restart the noise / contact random stream, so an offline render is repeatable.
+    pub fn reset_seed(&mut self) {
+        self.seed = 1;
+    }
+
+    /// Silence everything and clear all running state (voices, reverb, compressor, ducking,
+    /// random stream) but keep the settings: the next render starts exactly as from a fresh
+    /// engine. For offline renders; not for use while playing.
+    pub fn reset(&mut self) {
+        for v in self.voices.iter_mut() {
+            v.active = false;
+        }
+        self.rv.reset();
+        self.cg = 1.0;
+        self.duck_env = 0.0;
+        self.peak = 0.0;
+        self.clock = 0;
+        self.seed = 1;
+    }
+
     pub fn active_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.active).count()
     }
@@ -489,6 +509,40 @@ mod tests {
             e.process(chunk);
         }
         out
+    }
+
+    #[test]
+    fn reset_seed_makes_renders_repeatable() {
+        let mut e = Engine::new_const();
+        e.set_sample_rate(24000.0);
+        e.beater = Beater {
+            kind: BeaterKind::Brush,
+            ..Beater::NONE
+        }; // noisy strike
+        e.patch[0] = Element {
+            enabled: true,
+            ..Element::OFF
+        };
+        e.patch[0].params[..8].copy_from_slice(&[50.0, 4.0, 15.0, 0.4, 0.0, 3000.0, 6.0, 2.0]);
+        let run = |e: &mut Engine| {
+            e.reset_seed();
+            e.trigger(0.9);
+            let mut b = [0.0f32; 2048];
+            e.process(&mut b);
+            for _ in 0..40 {
+                e.process(&mut [0.0f32; 2048]); // let the voice end
+            }
+            b
+        };
+        let a = run(&mut e);
+        assert_eq!(a, run(&mut e));
+        // a full reset also clears compressor / reverb state left by a loud earlier hit
+        e.master = 2.0;
+        e.trigger(1.0);
+        e.process(&mut [0.0f32; 512]);
+        e.master = 0.7;
+        e.reset();
+        assert_eq!(a, run(&mut e));
     }
 
     #[test]
