@@ -1,0 +1,52 @@
+// Drag-to-edit, WAV/AIFF export and chromatic keys, in a real (headless) browser.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
+const { chromium } = require('playwright');
+const outDir = process.argv[2] ?? '.';
+const srv = spawn('npx', ['vite', 'preview', '--port', '4174', '--strictPort'], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 2500));
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1300, height: 800 }, acceptDownloads: true });
+const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+const fail = [];
+await p.goto('http://localhost:4174/');
+await p.waitForSelector('#params tr:nth-child(2) input');
+await p.selectOption('#preset', '0'); await p.waitForTimeout(300);
+
+// 1. drag over a parameter value
+const inp = p.locator('#params tr:nth-child(2) input');
+const v0 = parseFloat(await inp.inputValue());
+const box = await inp.boundingBox();
+await p.mouse.move(box.x + 20, box.y + 8); await p.mouse.down();
+await p.mouse.move(box.x + 20, box.y - 40, { steps: 8 }); await p.mouse.up();
+const v1 = parseFloat(await inp.inputValue());
+if (!(v1 > v0)) fail.push(`drag up did not raise value ${v0} -> ${v1}`);
+await p.mouse.move(box.x + 20, box.y + 8); await p.mouse.down();
+await p.mouse.move(box.x + 20, box.y + 60, { steps: 8 }); await p.mouse.up();
+const v2 = parseFloat(await inp.inputValue());
+if (!(v2 < v1)) fail.push(`drag down did not lower value ${v1} -> ${v2}`);
+// plain click must still allow typing
+await inp.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('77'); await p.keyboard.press('Enter');
+if (parseFloat(await inp.inputValue()) !== 77) fail.push('typing after click broken');
+
+// 2. exports
+for (const kind of ['wav', 'aiff']) {
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#' + kind)]);
+  const f = `${outDir}/export.${kind}`; await d.saveAs(f);
+  if (fs.statSync(f).size < 1000) fail.push(`${kind} too small`);
+}
+
+// 3. chromatic keys
+await p.mouse.click(5, 760);
+await p.waitForTimeout(400); // let the debounced preview from earlier edits finish
+await p.keyboard.press('s'); await p.waitForTimeout(150);
+const st = await p.textContent('#status');
+if (!/D · \+2 st/.test(st)) fail.push(`key s status: ${st}`);
+await p.keyboard.press('x'); await p.keyboard.press('a'); await p.waitForTimeout(150);
+const st2 = await p.textContent('#status');
+if (!/C · \+12 st/.test(st2)) fail.push(`octave status: ${st2}`);
+await b.close(); srv.kill();
+console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
+process.exit(errs.length || fail.length ? 1 : 0);

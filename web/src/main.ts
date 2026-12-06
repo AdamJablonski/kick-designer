@@ -1,5 +1,6 @@
 import { Offline, Patch, Spec, defaults, emptyPatch, pack } from './engine';
 import { drawSpec, drawWave } from './viz';
+import { encodeAiff, encodeWav, trimTail } from './audio_file';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const base = import.meta.env.BASE_URL;
@@ -89,6 +90,31 @@ function preview() {
 
 function num(v: string, fb: number) { const n = parseFloat(v); return Number.isFinite(n) ? n : fb; }
 
+/** Drag vertically over a number input to change it (up = more; Shift = fine). A plain click still edits. */
+function attachDrag(inp: HTMLInputElement, adjust: (v0: number, dy: number, fine: boolean) => number) {
+  inp.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const y0 = e.clientY, v0 = parseFloat(inp.value);
+    let active = false;
+    const move = (m: PointerEvent) => {
+      const dy = y0 - m.clientY;
+      if (!active) {
+        if (Math.abs(dy) < 4) return;
+        active = true; document.body.classList.add('dragging'); inp.blur(); getSelection()?.removeAllRanges();
+      }
+      m.preventDefault();
+      const v = adjust(Number.isFinite(v0) ? v0 : 0, dy, m.shiftKey);
+      if (Number.isFinite(v)) { inp.value = String(v); inp.dispatchEvent(new Event('change')); }
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      document.body.classList.remove('dragging');
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+}
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 function cell(td: HTMLElement, el: HTMLElement) { td.appendChild(el); return td; }
 
 function renderElements() {
@@ -109,6 +135,11 @@ function renderElements() {
       const inp = document.createElement('input'); inp.value = String(e[k]);
       inp.onfocus = () => { sel = i; renderParams(); };
       inp.onchange = () => { e[k] = Math.max(0, num(inp.value, e[k])); inp.value = String(e[k]); changed(); };
+      attachDrag(inp, (v0, dy, fine) => {
+        const f = fine ? 0.2 : 1;
+        if (k === 'delay_ms') return +Math.max(0, v0 + dy * 0.5 * f).toFixed(2);
+        return +Math.max(k === 'gain' ? 0 : 1, v0 * Math.pow(2, (dy * f) / 120)).toPrecision(4);
+      });
       cell(tr.insertCell(), inp);
     }
   });
@@ -140,6 +171,12 @@ function renderParams() {
       e.params[k] = p.scale === 'log' ? p.lo * Math.pow(p.hi / p.lo, f) : p.lo + f * (p.hi - p.lo);
       inp.value = String(+e.params[k].toPrecision(5)); upd(); changed();
     };
+    attachDrag(inp, (v0, dy, fine) => {
+      const v = clamp(v0, p.lo, p.hi);
+      const n = p.scale === 'log' ? Math.log(v / p.lo) / Math.log(p.hi / p.lo) : (v - p.lo) / (p.hi - p.lo);
+      const f = clamp(n + dy / (fine ? 1000 : 200), 0, 1);
+      return +(p.scale === 'log' ? p.lo * Math.pow(p.hi / p.lo, f) : p.lo + f * (p.hi - p.lo)).toPrecision(5);
+    });
     tr.insertBefore(cell(document.createElement('td'), inp), bar);
     for (const v of [p.lo, p.hi, p.scale]) { const c = tr.insertCell(); c.className = 'name'; c.textContent = String(v); }
     tr.appendChild(bar); // keep bar last
@@ -155,6 +192,7 @@ function renderMods() {
     tr.insertCell().textContent = `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
     const d = document.createElement('input'); d.value = String(m.depth);
     d.onchange = () => { m.depth = Math.max(-1, Math.min(1, num(d.value, m.depth))); d.value = String(m.depth); changed(); };
+    attachDrag(d, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), -1, 1).toFixed(3));
     cell(tr.insertCell(), d);
     const c = document.createElement('select'); CURVES.forEach(n => c.add(new Option(n, n, false, n === m.curve)));
     c.onchange = () => { m.curve = c.value as Curve; changed(); };
@@ -249,14 +287,84 @@ presetSel.onchange = () => {
   const p = presets[+presetSel.value]; if (!p) return;
   patch = emptyPatch(spec).map((blank, i) => p.patch[i] ?? { ...blank, enabled: false });
   sel = 0; $<HTMLInputElement>('master').value = String(p.master);
-  presetSel.title = p.inspiration; status(p.inspiration);
+  currentName = p.name; presetSel.title = p.inspiration; status(p.inspiration);
   renderAll(); changed();
 };
 
-// ---- triggering -----------------------------------------------------------
-async function hit() { const n = await audio(); await ctx!.resume(); n.port.postMessage({ type: 'trigger', velocity: +$<HTMLInputElement>('vel').value }); }
-$('hit').onclick = hit;
-addEventListener('keydown', e => { if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); hit(); } });
+// ---- triggering + chromatic keyboard -------------------------------------------
+/** Frequency parameters scaled when transposing (a synthesis-level transpose, not resampling). */
+const FREQ_PARAMS: Record<string, string[]> = {
+  osc: ['f_end'], duffing: ['f0'], dispersion: ['tail_f'], cycle: ['f_start', 'f_end'], modal: ['f0'],
+};
+function transposed(p: Patch, semitones: number): Patch {
+  if (!semitones) return p;
+  const r = Math.pow(2, semitones / 12);
+  return p.map(e => {
+    const names = FREQ_PARAMS[e.method] ?? [];
+    const ps = spec.methods[e.method];
+    return { ...e, params: e.params.map((v, k) => (names.includes(ps[k].name) ? v * r : v)) };
+  });
+}
+function sendPatch(semitones: number) {
+  if (!node) return;
+  const eff = transposed(effective(), semitones);
+  node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : []) });
+  node.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
+}
+async function hit(semitones = 0) {
+  const n = await audio(); await ctx!.resume();
+  if (semitones) sendPatch(semitones); else sync();
+  n.port.postMessage({ type: 'trigger', velocity: +$<HTMLInputElement>('vel').value });
+}
+$('hit').onclick = () => hit();
+// Ableton-style layout: a w s e d f t g y h u j k o l = C C# D D# E F F# G G# A A# B C C# D
+const KEYS = 'awsedftgyhujkol';
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const octInput = $<HTMLInputElement>('oct');
+addEventListener('keydown', e => {
+  const t = e.target;
+  const typing = (t instanceof HTMLInputElement && t.type !== 'checkbox') || t instanceof HTMLSelectElement;
+  if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); hit(); return; }
+  const k = KEYS.indexOf(e.key.toLowerCase());
+  if (k >= 0) {
+    e.preventDefault();
+    const semi = k + 12 * (+octInput.value || 0);
+    status(`${NOTES[k % 12]} · ${semi >= 0 ? '+' : ''}${semi} st`);
+    hit(semi);
+  } else if (e.key === 'z' || e.key === 'x') {
+    octInput.value = String(clamp((+octInput.value || 0) + (e.key === 'x' ? 1 : -1), -3, 3));
+    status(`octave ${octInput.value}`);
+  }
+});
+attachDrag(octInput, (v0, dy) => clamp(Math.round(v0 + dy / 25), -3, 3));
+
+// ---- export ------------------------------------------------------------------------
+const EXPORT_SR = 48000;
+let exporter: Offline | null = null;
+let currentName = 'kick';
+async function exportAudio(kind: 'wav' | 'aiff') {
+  status('rendering…');
+  exporter ??= await Offline.create(wasmBytes, EXPORT_SR);
+  let s = trimTail(exporter.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR), EXPORT_SR);
+  if ($<HTMLInputElement>('norm').checked) {
+    let pk = 0; for (const v of s) pk = Math.max(pk, Math.abs(v));
+    if (pk > 0) { const g = 0.891 / pk; s = s.map(v => v * g); }
+  }
+  const blob = kind === 'wav' ? encodeWav(s, EXPORT_SR) : encodeAiff(s, EXPORT_SR);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${currentName.replace(/[^\w.-]+/g, '_')}.${kind}`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  status(`exported ${a.download} · ${(s.length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz mono`);
+}
+$('wav').onclick = () => exportAudio('wav');
+$('aiff').onclick = () => exportAudio('aiff');
+
 $('master').onchange = changed; $('vel').onchange = changed;
+attachDrag($<HTMLInputElement>('vel'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 1).toFixed(3));
+attachDrag($<HTMLInputElement>('master'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 2).toFixed(3));
+attachDrag($<HTMLInputElement>('nmod'), (v0, dy) => clamp(Math.round(v0 + dy / 8), 1, 60));
+attachDrag($<HTMLInputElement>('dmod'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 1).toFixed(2));
 
 renderAll(); preview();

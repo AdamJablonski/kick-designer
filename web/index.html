@@ -14,6 +14,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;pad
 h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 4px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:0;text-align:right}
 th{background:var(--cell);color:var(--dim);font-weight:normal;padding:2px 6px;position:sticky;top:0}
+input[type=number],input:not([type]),td input{cursor:ns-resize}
+td input[type=checkbox]{cursor:pointer}
+body.dragging,body.dragging *{user-select:none!important;cursor:ns-resize!important}
 td input,td select{width:100%;border:0;background:transparent;text-align:right;padding:2px 6px}
 td.name{text-align:left;padding:2px 6px;color:var(--dim)}tr.sel td{background:var(--sel)}
 td.bar{width:90px;position:relative}td.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);opacity:.35}
@@ -26,6 +29,9 @@ canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--lin
 <header><h1>KICK LAB</h1>
 <select id="preset" title="Presets"></select>
 <button class="go" id="hit">Hit (space)</button>
+<button id="wav" title="Download current sound, 24-bit">WAV</button><button id="aiff">AIFF</button>
+<label title="Peak-normalise exports to -1 dBFS"><input type="checkbox" id="norm"> norm</label>
+<label title="Keys A W S E D F T G Y H U J K O L play chromatically; Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
 <label>master <input id="master" type="number" min="0.05" max="2" step="0.05" value="0.7" style="width:56px"></label>
 <button id="copy">Copy TSV</button><button id="paste">Paste TSV</button>

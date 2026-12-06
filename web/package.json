@@ -7,7 +7,8 @@
     "wasm": "cargo build --release --target wasm32-unknown-unknown -p kd-wasm && mkdir -p public && cp ../target/wasm32-unknown-unknown/release/kd_wasm.wasm public/kd_wasm.wasm",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node test/wasm_golden.mjs && node test/presets.mjs"
+    "test": "node test/wasm_golden.mjs && node test/presets.mjs",
+    "test:browser": "npm run build && node test/smoke.mjs && node test/features.mjs ."
   },
   "devDependencies": {
     "typescript": "5.6.3",
