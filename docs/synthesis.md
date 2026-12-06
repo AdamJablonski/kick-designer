@@ -24,6 +24,8 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
 
 Sections 1–11 survey all methods, including some that these constraints rule out.
 [Section 12](#12-target-platform--engine-design) applies the constraints.
+[Section 13](#13-exploratory-approaches) collects untested, unconventional ideas to
+prototype.
 
 ---
 
@@ -41,7 +43,8 @@ Sections 1–11 survey all methods, including some that these constraints rule o
 10. [Instrument recipes](#10-instrument-recipes)
 11. [Architecture viability matrix](#11-architecture-viability-matrix)
 12. [Target platform & engine design](#12-target-platform--engine-design)
-13. [References](#13-references)
+13. [Exploratory approaches](#13-exploratory-approaches)
+14. [References](#14-references)
 
 Pseudo code uses Python-like syntax. `fs` = sample rate, `n` = sample index,
 `t = n / fs`, `TAU = 2π`.
@@ -1452,8 +1455,228 @@ high-mode cutoff; mute → decay scale on modal elements.
    instrument (taiko or timpani, where simulation helps most).
 9. **Optional on-device fitting** of mapping tables against a small reference grid.
    `SimHandoff` (§12.5) only if elements fall short.
+10. **Exploratory track** (§13), in parallel from step 5 on: one experiment at a time, in
+    the order of §13.3.
 
-## 13. References
+## 13. Exploratory approaches
+
+Everything in this section is **untested**. Some ideas break physics on purpose, some may
+sound bad, and some may turn out to exist already under another name. They are here
+because the engine (Pi, ≤ 10 elements, in-place rendering, sequencer access) makes them
+cheap to try, and because a few of them may give the instrument its own identity.
+
+Each idea has: the hypothesis, a sketch, why it might fail, and the cheapest test.
+
+### 13.1 Experiment protocol
+
+- Prototype in ≤ 1–2 days on top of the element engine. No new architecture for an
+  experiment.
+- Compare against the best conventional patch from §12 in a blind A/B (same level, same
+  pattern). Keep an idea if it is preferred, **or** if it does something no conventional
+  patch can, even if it is "wrong".
+- Log results in this document (keep, drop, or revisit), including the failures.
+
+### 13.2 Ideas
+
+#### A. Graph drums: any shape as a modal instrument
+
+**Hypothesis**: modal data does not need a circular membrane. Any graph of masses and
+springs has modes, given by the eigenvectors of its Laplacian. A user-drawn shape, a grid
+with holes, a tree, a ring or a random network becomes a playable drum with physically
+consistent strike-position and pickup behavior.
+
+```python
+# nodes: N ≤ ~200; edges with stiffness w_ij; boundary nodes clamped (Dirichlet)
+L = laplacian(nodes, edges)            # L_ii = Σ w_ij, L_ij = -w_ij
+L = remove_rows_cols(L, clamped)       # fixed rim
+lam, V = symmetric_eigen(L)            # Jacobi/QR; 64 nodes: milliseconds on the Pi
+freqs = f0 * sqrt(lam / lam[0])
+def mode_gains(strike_node, pickup_node):
+    return V[strike_node, :] * V[pickup_node, :]   # standard modal coupling
+# → feed (freqs, gains, T60 tilt) into modal-group elements
+```
+
+- Strike position becomes "which node", and it can move continuously by interpolating
+  between nodes. Pickup position is a second, unusual control (where the "microphone"
+  sits on the drum).
+- Morphing the graph (edge weights) morphs the drum continuously between shapes.
+- **Isospectral drums** (Gordon–Webb–Wolpert, the answer to Kac's "Can one hear the shape of
+  a drum?"): two different shapes with identical mode frequencies but different mode
+  shapes. Use the pair as two "strokes" with the same pitch content but different
+  responses. Can listeners hear the difference? Coarse discretisations are only
+  approximately isospectral, which is part of the experiment.
+- **Might fail**: most random graphs sound like generic inharmonic clank. **Test**: ring,
+  star, grid-with-hole and isospectral pair vs the circular membrane preset.
+
+#### B. Learned per-hit model with memory (beyond linear superposition)
+
+**Hypothesis**: the main weakness of the element approach is that overlapping hits just
+add (§12.5–12.6). The Pi can simulate **pairs** of hits in place (hit, then a second hit
+Δt later) and learn how the second hit differs from a fresh one: higher glide when the
+head is still moving, damped high modes, phase-dependent cancellations.
+
+```python
+# tiny MLP evaluated once per hit (control rate), replaces/augments ParamMap tables
+inputs  = [velocity, position, stroke_onehot..., rnd...,
+           time_since_last_hit, energy_of_ringing_modes, last_velocity, last_position]
+outputs = per-element [gain, pitch, decay_scale, cutoff, onset_offset]   # ≤ 60 values
+# 2 hidden layers × 32: ~3-4k multiply-adds per hit — negligible
+# training: on the Pi, background, from in-place renders of single and double hits
+```
+
+- Rolls, flams and buzz strokes become state-dependent without real-time physics.
+- **Might fail**: too few training renders for a stable fit; artefacts at unseen inputs.
+  **Test**: flams and rolls on taiko/timpani vs plain superposition vs a full simulation
+  render of the same sequence.
+
+#### C. Cheap nonlinear mode coupling ("bloom")
+
+**Hypothesis**: the gong-like build-up of high partials after a hard hit (energy flowing
+from low to high modes) can be faked with one quadratic coupling term between elements.
+Large drums at ff (taiko, ōdaiko) have a hint of this.
+
+```python
+low_out = low_modes.process(exc)
+drive = k_couple * tanh(low_out * low_out * g)      # quadratic → sum/difference frequencies
+high_modes.excite(drive)                            # high group rings up with a delay
+```
+
+- Element routing already allows "excite other element", so this is one extra routing type
+  (`excite_quadratic`).
+- **Might fail**: sounds like distortion rather than bloom; can run away (keep `tanh` and
+  a small `k_couple`). **Test**: taiko ff with and without, compared with an FDTD render
+  using nonlinear tension.
+
+#### D. Sympathetic kit: drums that hear each other
+
+**Hypothesis**: real kits are never isolated. The kick makes the snare wires buzz and the
+toms ring. A shared **kit bus** gives this with very little CPU.
+
+```python
+kit_low = lowpass(sum(voice.output for voice in voices), 300)    # one per block
+for inst in instruments:
+    inst.sympathetic.excite(kit_low * inst.sympathy)  # 4-8 modes per instrument, always-on
+    wire_env = envelope_follower(bandpass(kit_low, inst.wire_band))
+    inst.buzz.set_gain(wire_env * inst.buzz_amount)   # noise element gated by kit energy
+```
+
+- Each instrument gets one extra "listening" element outside the per-voice budget (one
+  instance per instrument, not per voice).
+- Tuning the drums to each other then matters, as on a real kit. That is a musical feature,
+  not a bug.
+- **Might fail**: mud; constant low-level ringing. **Test**: groove with and without, at
+  sympathy levels of −40/−30/−20 dB.
+
+#### E. Tempo-aware and anticipatory hits
+
+**Hypothesis**: a drum machine knows the future, an acoustic drummer doesn't. Use it.
+
+- **Fit-to-groove decay**: with sequencer lookahead, scale decay so the tail ends just
+  before the next hit on the same voice (amount 0–100%). Long, boomy kicks on sparse
+  patterns and tight kicks on busy ones, from one patch.
+- **Glide-to-groove**: time the pitch drop to land on a subdivision (e.g. the pitch reaches
+  `f_end` exactly on the next 16th).
+- **Pre-hit swell (acausal)**: render a reversed, filtered version of the hit's resonance
+  and start it *before* the beat, so it peaks exactly on the beat. This is impossible on a
+  real drum and trivial with lookahead. Works only for sequenced hits; live input falls
+  back to no swell.
+- **Might fail**: swell smears the groove; fit-to-groove sounds like gating.
+  **Test**: four-on-the-floor and broken beats, with each feature on and off.
+
+#### F. "Wrong" physics on purpose
+
+Physical parameters pushed past reality. Each is a one-line change in the modal or FDTD
+code.
+
+| Variant | Change | Expected character |
+|---------|--------|--------------------|
+| Reverse damping tilt | `T60_i` grows with frequency (`p < 0` in §6.3) | high modes outlive the boom; glassy, gong-like tail on a drum attack |
+| Upward glide | tension *drops* with energy (negative `k_tm`) | pitch rises as the drum decays; uncanny, "inhaling" drum |
+| Anisotropic head | different wave speed along x and y (FDTD), or split each `(m≥1)` mode pair by ε (modal) | built-in chorus/beating without a second head |
+| Negative-stiffness mallet | Hertz force with inverted sign for the first ms | inverted, softer initial transient; possibly useless |
+| Harmonic membrane | mode ratios forced to integers, membrane gains kept | pitched like a string, struck like a drum |
+| Frozen-time mode | stop decay of one mode group while others decay (infinite T60 with a choke) | drone emerging from a hit |
+
+**Test**: render all on the Pi in one batch and listen. Keep those that are musically
+useful, even if odd.
+
+#### G. Drums that change while being played
+
+**Hypothesis**: real hand drums drift. Heads warm up and loosen, and players change pitch
+by pressing on the head. Model the *instrument's* state, not just the hit's.
+
+- **Slow state**: per-instrument tension that drifts with accumulated playing energy (time
+  constant: minutes) and relaxes when idle. Direction and amount are parameters, and
+  "reset" is a button.
+- **Pressure bend** (tabla bayan / talking-drum style): a continuous controller (aftertouch,
+  pressure pad) changes modal frequencies and damping of a ringing voice in real time.
+- **Moving damping point** (rendered, FDTD): a "finger" sliding across the head during the
+  hit. Render a few trajectories in place and use them as transient elements.
+- **Every drum is unique**: per-instance random head non-uniformity (fixed seed per
+  instrument instance) slightly detunes and splits modes. Two "identical" congas then
+  sound like two real congas.
+- **Might fail**: drift is annoying in a mix. **Test**: long jam session; whether it feels
+  alive or out of tune.
+
+#### H. Spectral consonance with the music
+
+**Hypothesis**: drum partials can be nudged toward the current key without making the drum
+sound tuned (after Sethares' work on tuning and timbre).
+
+```python
+for i, r in enumerate(mode_ratios):
+    target = nearest_consonant_ratio(f0 * r, key, scale)   # from MIDI/sequencer
+    r_new = lerp(r, target / f0, consonance_amount)        # 0 = physical, 1 = fully snapped
+```
+
+- Kick `f_end` follows the root note; tom/conga partials blend with the harmony.
+- **Might fail**: snapped membranes sound like bells. **Test**: track in a key with
+  amounts of 0, 0.3 and 1.
+
+#### I. Inverse design: describe or perform the sound you want
+
+**Hypothesis**: instead of turning knobs, give a target and let the on-device fitter
+(§12.6) solve for element parameters.
+
+- **Sketch target**: draw a pitch curve and an amplitude curve on the UI; fit
+  oscillator/modal elements to them.
+- **Descriptor target**: sliders for perceptual descriptors (boom, punch, click, length,
+  tonality). These map to spectral and temporal features, and the fitter searches element
+  space.
+- **Vocal target**: beatbox a kick into a microphone. The audio is used **only as an
+  analysis target**, never played back, so it stays within the no-recordings rule.
+- **Interactive evolution**: four candidate mutations rendered in the background; the user
+  picks one; repeat. Needs no target at all, only taste.
+- **Might fail**: descriptor space ambiguous; fitter gets stuck. **Test**: can a user
+  reach a given reference patch faster than with knobs?
+
+#### J. Psychoacoustic playback awareness
+
+**Hypothesis**: a kick that sounds right on a club system disappears on small speakers. A
+"playback size" control could re-balance elements: on small systems the sub element
+crossfades into harmonics of the same fundamental (missing-fundamental effect), keeping the
+perceived pitch and weight.
+
+- Implement as a per-patch macro over element gains and drive, not as a master effect, so
+  it stays phase-coherent with the attack.
+- **Might fail**: sounds thin and buzzy. **Test**: listen on phone, laptop and monitors.
+
+### 13.3 Suggested order
+
+Ranked by (expected payoff × uniqueness) / effort:
+
+1. **A. Graph drums**: reuses the modal engine; adds a new instrument family and the
+   isospectral experiment.
+2. **E. Tempo-aware hits**: tiny effort, immediately audible, unique to a sequenced drum
+   machine.
+3. **F. Wrong physics batch**: an afternoon of renders; good chance of new characters.
+4. **D. Sympathetic kit**: cheap, adds realism no sample kit has.
+5. **C. Bloom coupling**: small change, targets a known limitation.
+6. **B. Learned per-hit model with memory**: higher effort, potentially the biggest
+   improvement for rolls and flams.
+7. **G, H, I, J**: after the core engine is stable.
+
+## 14. References
 
 - N. H. Fletcher, T. D. Rossing — *The Physics of Musical Instruments*, 2nd ed., Springer,
   1998 (membranes, timpani, drums: ch. 18).
@@ -1484,3 +1707,10 @@ high-mode cutoff; mute → decay scale on modal elements.
 - J. Parker, V. Zavalishin, E. Le Bivic — "Reducing the Aliasing of Nonlinear Waveshaping
   Using Continuous-Time Convolution" (ADAA), DAFx 2016.
 - Roland TR-808 and TR-909 service notes (circuit descriptions of the bass drum voices).
+- M. Kac — "Can One Hear the Shape of a Drum?", *American Mathematical Monthly* 73(4), 1966.
+- C. Gordon, D. Webb, S. Wolpert — "One Cannot Hear the Shape of a Drum", *Bulletin of the
+  AMS* 27(1), 1992.
+- W. A. Sethares — *Tuning, Timbre, Spectrum, Scale*, 2nd ed., Springer, 2005.
+- J. Engel, L. Hantrakul, C. Gu, A. Roberts — "DDSP: Differentiable Digital Signal
+  Processing", ICLR 2020.
+- F. R. K. Chung — *Spectral Graph Theory*, AMS, 1997.
