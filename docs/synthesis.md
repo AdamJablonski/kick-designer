@@ -2081,7 +2081,7 @@ and higher velocity give brighter hits; the brush is checked statistically.
 A mono feedback-delay-network reverb (`crates/kd-dsp/src/reverb.rs`) sits on the summed voices, before the
 master gain and limiter: pre-delay, four Schroeder all-pass diffusers, eight prime-length delay lines mixed by an
 orthonormal Hadamard matrix, one-pole damping in the loop. Types: room (0.8 s), **hall (4 s, the lab default,
-mix 0.12 = slight)** and plate (2 s). The wet signal is normalised so a mix value sounds equally loud at any decay
+mix 0.04 = slight)** and plate (2 s). The wet signal is normalised so a mix value sounds equally loud at any decay
 time. Measured RT60 matches the setting within 8 % with damping off (`crates/kd-dsp/tests/reverb.rs`); damping
 shortens the high-frequency tail. The tail keeps ringing after the voices end, and WAV/AIFF exports run long enough
 to include it.

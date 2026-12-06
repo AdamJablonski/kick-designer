@@ -100,7 +100,7 @@ pub struct ReverbSettings {
     pub kind: ReverbKind,
     /// Decay time (RT60, seconds).
     pub time: f64,
-    /// Wet level relative to a normalised wet signal (0.12 is "slight").
+    /// Wet level relative to a normalised wet signal (0.04 is "slight").
     pub mix: f64,
     /// 0 = bright tail .. 1 = very dark tail.
     pub damp: f64,

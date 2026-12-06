@@ -9,9 +9,9 @@ export const BEATERS = ['none', 'felt', 'metal ball', 'plastic', 'wood stick', '
 /** The strike applied to every element: kind, hardness 0..1 (0.5 nominal), contact-transient level, tone-filter wet. */
 export interface Beater { kind: string; hardness: number; layer: number; tone: number }
 export const REVERBS = ['off', 'room', 'hall', 'plate'] as const;
-/** Master-bus reverb: type, decay time (s), wet mix (0.12 = slight), damping 0 (bright) .. 1 (dark). */
+/** Master-bus reverb: type, decay time (s), wet mix (0.04 = slight, -28 dB), damping 0 (bright) .. 1 (dark). */
 export interface Reverb { kind: string; time: number; mix: number; damp: number }
-export const defaultReverb = (): Reverb => ({ kind: 'hall', time: 4, mix: 0.12, damp: 0.4 });
+export const defaultReverb = (): Reverb => ({ kind: 'hall', time: 4, mix: 0.04, damp: 0.4 });
 export const DEFAULT_TIMES: Record<string, number> = { room: 0.8, hall: 4, plate: 2 };
 export const defaultBeater = (): Beater => ({ kind: 'none', hardness: 0.5, layer: 0.25, tone: 1 });
 

@@ -15,7 +15,7 @@ for (const p of presets) {
   const bt = { kind: 'none', hardness: 0.5, layer: 0.25, tone: 1, ...(p.beater ?? {}) };
   if (B.indexOf(bt.kind) < 0) { console.log('FAIL unknown beater', p.name, bt.kind); bad++; }
   const R = ['off', 'room', 'hall', 'plate'];
-  const rv = { kind: 'hall', time: 4, mix: 0.12, damp: 0.4, ...(p.reverb ?? {}) };
+  const rv = { kind: 'hall', time: 4, mix: 0.04, damp: 0.4, ...(p.reverb ?? {}) };
   a.set([B.indexOf(bt.kind), bt.hardness, bt.layer, bt.tone, R.indexOf(rv.kind), rv.time, rv.mix, rv.damp], 10 * 39);
   x.kd_commit_patch(); x.kd_set_master(p.master);
   while (x.kd_active_voices()) x.kd_process(4096);

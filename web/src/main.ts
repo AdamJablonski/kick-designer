@@ -318,7 +318,7 @@ function showReverb() {
 function readReverb(typeChanged = false) {
   const kind = rvSel.value;
   const time = typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(rvTime.value, 4), 0.1, 12);
-  reverb = { kind, time, mix: clamp(num(rvMix.value, 0.12), 0, 1), damp: clamp(num(rvDamp.value, 0.4), 0, 0.98) };
+  reverb = { kind, time, mix: clamp(num(rvMix.value, 0.04), 0, 1), damp: clamp(num(rvDamp.value, 0.4), 0, 0.98) };
   showReverb(); changed();
 }
 rvSel.onchange = () => readReverb(true);
