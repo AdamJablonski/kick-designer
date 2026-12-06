@@ -51,6 +51,8 @@ struct Voice {
     hits: [Option<Hit>; MAX_ELEMENTS],
 }
 
+// A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
+#[allow(clippy::large_const_arrays)]
 const IDLE: Voice = Voice {
     active: false,
     started: 0,
