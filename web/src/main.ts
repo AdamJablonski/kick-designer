@@ -171,8 +171,10 @@ const oct = $<HTMLInputElement>('oct');
 const isTextEntry = (t: EventTarget | null) =>
   t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && ['text', 'search', 'email', 'url', 'tel', 'password'].includes(t.type));
 const setOctave = (o: number) => { oct.value = String(clamp(o, -3, 3)); status(`octave ${+oct.value >= 0 ? '+' : ''}${oct.value}`); };
+// Digits, '.', ',' and signs typed into a number field belong to the field (',' and '.' are also mod knob keys).
+const isNumberEntry = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && e.target.type === 'number' && /^[0-9.,+-]$/.test(e.key);
 addEventListener('keydown', e => {
-  if (isTextEntry(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isTextEntry(e.target) || isNumberEntry(e) || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hit(); return; }
   if (key === 'z' || key === 'x') { e.preventDefault(); setOctave((Math.round(+oct.value) || 0) + (key === 'x' ? 1 : -1)); return; }
