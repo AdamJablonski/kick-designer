@@ -12,14 +12,19 @@ const MAX_KEEP = 512;
 
 export class Recorder {
   private ev: Played[] = [];
+  /** After `reset()`: the phrase is everything since then (pauses do not split it) and its first hit starts pattern A. */
+  anchored = false;
   push(p: Played) { this.ev.push(p); if (this.ev.length > MAX_KEEP) this.ev.splice(0, this.ev.length - MAX_KEEP); }
   /** The last phrase: the trailing run of hits with no gap of PHRASE_GAP or more. */
   phrase(): Played[] {
+    if (this.anchored) return [...this.ev];
     let i = this.ev.length - 1;
     while (i > 0 && this.ev[i].t - this.ev[i - 1].t < PHRASE_GAP) i--;
     return this.ev.slice(Math.max(0, i));
   }
-  clear() { this.ev = []; }
+  clear() { this.ev = []; this.anchored = false; }
+  /** Start a fresh capture: forget earlier hits; the next hit becomes the first step of pattern A. */
+  reset() { this.ev = []; this.anchored = true; }
 }
 
 export interface CaptureOptions {
@@ -29,6 +34,8 @@ export interface CaptureOptions {
   hintBpm?: number;
   /** Keep the timing offsets from the grid as step nudge (micro-timing). */
   feel?: boolean;
+  /** The first hit is step 1 of pattern A (no search for the bar line). */
+  anchor?: boolean;
   /** Search range for detection. */
   minBpm?: number; maxBpm?: number;
 }
@@ -108,7 +115,7 @@ export function capture(played: Played[], o: CaptureOptions = {}): Captured | nu
   const loudest = Math.max(...stepVel.values());
   const firstStrong = Math.min(...[...stepVel].filter(([, v]) => v >= 0.9 * loudest).map(([s]) => s));
   let shift = 0, bestScore = -Infinity;
-  for (let s = 0; s < STEPS; s++) {
+  for (let s = 0; s < (o.anchor ? 0 : STEPS); s++) {
     let sc = (s === 0 ? 0.6 : 0) + ((firstStrong + s) % STEPS === 0 ? 1 : 0);
     for (const [st, v] of stepVel) { const pos = (st + s) % STEPS; sc += v * (pos === 0 ? 2 : pos % 4 === 0 ? 1 : pos % 2 === 0 ? 0.2 : 0); }
     if (sc > bestScore + 1e-9) { bestScore = sc; shift = s; }

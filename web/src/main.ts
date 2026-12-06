@@ -193,6 +193,12 @@ addEventListener('keyup', e => {
   if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault();
 });
 addEventListener('blur', () => { held.clear(); modHeld.clear(); });
+// Caps Lock resets the rhythm capture: the next note played becomes the first step of pattern A.
+addEventListener('keydown', e => {
+  if (e.key !== 'CapsLock' || e.repeat) return;
+  recorder.reset();
+  status('capture reset: the next note you play is step 1 of pattern A (press Capture when done)');
+});
 // Leave fields after committing so the play keys always reach the keyboard handler.
 addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.target.blur(); });
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Escape') && e.target instanceof HTMLInputElement && e.target.id !== 'chain') e.target.blur(); });

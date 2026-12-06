@@ -41,6 +41,15 @@ const check = (name, cond, info) => { if (!cond) fail.push(`${name}: ${JSON.stri
   const c = capture(play([0, 1, 2, 6, 10, 14, 18, 22, 26, 30], 120, 0.004, 10, vel), { bpm: 120 });
   check('pickup shifts the bar line', c.patterns[0].steps[14].on && c.patterns[0].steps[15].on && c.patterns[1].steps[0].on, c.chain);
 }
+// 4b. anchor: the first hit is step 1 of pattern A even when it is a soft pickup
+{
+  const vel = s => (s === 0 || s === 1 ? 0.4 : s % 4 === 2 ? 1 : 0.5);
+  const c = capture(play([0, 1, 2, 6, 10, 14], 120, 0.004, 10, vel), { bpm: 120, anchor: true });
+  check('anchored first hit', on(c.patterns[0]).join() === '0,1,2,6,10,14', on(c.patterns[0]));
+  const r = new Recorder(); r.push({ t: 1, note: 0, vel: 1 }); r.reset();
+  r.push({ t: 10, note: 0, vel: 1 }); r.push({ t: 20, note: 0, vel: 1 });
+  check('reset forgets and keeps pauses', r.anchored && r.phrase().length === 2 && r.phrase()[0].t === 10, r.phrase());
+}
 // 5. a roll: three hits inside one 16th become a ratchet of 3
 {
   const ps = play([0, 4, 8, 12], 120, 0.002);

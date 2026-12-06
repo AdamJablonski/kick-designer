@@ -189,6 +189,23 @@ if ((await p.inputValue('#chain')) !== 'AA') fail.push('captured chain ' + await
   if ((await p.locator('#seqgrid input').count()) !== 80 || /ghost/i.test(await p.locator('#seqgrid').innerText())) fail.push('ghost flag is visible in the grid');
 }
 
+// Caps Lock resets the capture: the next hit is step 1 of pattern A, however loud or soft
+await p.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'CapsLock', code: 'CapsLock' })));
+if (!/capture reset/.test(await p.textContent('#status'))) fail.push('caps lock status: ' + await p.textContent('#status'));
+await p.evaluate(() => new Promise(done => {
+  const q = 125, t0 = performance.now();
+  // a soft pickup, then accented hits two 16ths later; without the reset the bar line would move to the accent
+  [[0, 'd', true], [1, 'd', true], [2, 'a', false], [6, 'a', false], [10, 'a', false], [14, 'a', false]].forEach(([s, key, shift]) => setTimeout(() => {
+    const code = 'Key' + key.toUpperCase();
+    dispatchEvent(new KeyboardEvent('keydown', { key: shift ? key.toUpperCase() : key, code, shiftKey: shift }));
+    dispatchEvent(new KeyboardEvent('keyup', { key, code }));
+  }, t0 + s * q - performance.now()));
+  setTimeout(done, 16 * q);
+}));
+await p.click('#seqcap'); await p.waitForTimeout(100);
+const anch = await p.locator('#seqgrid .stepbtn').evaluateAll(bs => bs.flatMap((b, i) => (b.classList.contains('on') ? [i] : [])).join());
+if (anch !== '0,1,2,6,10,14') fail.push('anchored capture steps ' + anch);
+
 // 6. results sheet
 await p.click('#analyse');
 await p.waitForFunction(() => /presets ·/.test(document.getElementById('rstat').textContent), null, { timeout: 120000 });

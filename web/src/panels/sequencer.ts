@@ -143,11 +143,12 @@ export function bindSequencer() {
 export function bindCapture(rec: Recorder) {
   $('seqcap').onclick = () => {
     const keep = $<HTMLInputElement>('capbpm').checked;
-    const c = capture(rec.phrase(), { bpm: keep ? lab.seq.bpm : undefined, hintBpm: lab.seq.bpm, feel: $<HTMLInputElement>('capfeel').checked });
+    const c = capture(rec.phrase(), { bpm: keep ? lab.seq.bpm : undefined, hintBpm: lab.seq.bpm, feel: $<HTMLInputElement>('capfeel').checked, anchor: rec.anchored });
     if (!c) { status('capture: play at least two hits first (keys or MIDI)'); return; }
     if (lab.edit.kind === 'lock') setEdit({ kind: 'base' });
     c.patterns.forEach((p, i) => (lab.seq.patterns[i] = p));
     lab.seq.bpm = c.bpm; lab.seq.chain = c.chain; lab.seq.edit = 0;
+    rec.anchored = false; // the next capture searches for the bar line again
     renderSeq(); changed();
     status(`captured ${c.hits} hits · ${c.bars} bar${c.bars > 1 ? 's' : ''}${c.dropped ? ` (first 4 kept, ${c.dropped} hits dropped)` : ''} · ${c.bpm} BPM ${c.detected ? 'detected' : 'kept'} · chain ${c.chain} · timing off the grid by ${(c.error * 100).toFixed(0)} % of a 16th on average`);
   };
