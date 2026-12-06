@@ -11,6 +11,7 @@ use std::io::Write;
 
 pub mod control;
 pub mod osc;
+pub mod seq;
 
 pub const SPEC_JSON: &str = include_str!("../../../spec/methods.json");
 
@@ -163,6 +164,9 @@ pub struct PatchFile {
     /// 1 = 12 notes per octave (version-1 files stored percent).
     #[serde(default = "d_one")]
     pub pitch_scale: f64,
+    /// The lab's sequencer (patterns A-D, chain, tempo); `kd-play --seq` and `kd-render --loop` play it.
+    #[serde(default)]
+    pub seq: Option<seq::SeqJson>,
 }
 
 /// A sound resolved for one note, with normalisation gains computed: ready to load into the
@@ -260,23 +264,48 @@ impl PatchFile {
         }
     }
 
-    /// What a note plays, as in the lab (`resolveNote`): its kit slot as stored when the kit is on,
-    /// otherwise the patch transposed by `note` x pitch scale. (Aphex variation and the mod knob are
+    /// The sound a note plays, as in the lab (`resolveNote`): its kit slot as stored when the kit
+    /// is on, otherwise the patch; step locks apply first (a lock means the same as editing the
+    /// sound). Returns the sound and the semitones to transpose it by (0 for a kit slot).
+    pub fn resolve(&self, note: i32, locks: &seq::Locks) -> (SoundJson, f64) {
+        let slot = if self.kit_on {
+            self.kit.get(&note.to_string())
+        } else {
+            None
+        };
+        let (mut sound, semis) = match slot {
+            Some(k) => (k.sound.clone(), 0.0),
+            None => (
+                SoundJson {
+                    patch: self.patch.clone(),
+                    beater: self.beater.clone(),
+                    choke: self.voice.choke,
+                },
+                note as f64 * self.scale(),
+            ),
+        };
+        seq::apply_locks(&mut sound, locks);
+        (sound, semis)
+    }
+
+    /// What a note plays, ready to load into the engine. (Aphex variation and the mod knob are
     /// lab-only and not applied.)
     pub fn prepare(&self, note: i32, sr: f64) -> Result<Prepared, String> {
-        if self.kit_on {
-            if let Some(slot) = self.kit.get(&note.to_string()) {
-                return Ok(Prepared {
-                    elements: elements_of(&slot.sound.patch, 0.0, sr)?,
-                    beater: beater_of(slot.sound.beater.as_ref()),
-                    choke: slot.sound.choke,
-                });
-            }
-        }
+        self.prepare_locked(note, &seq::Locks::new(), sr)
+    }
+
+    /// [`prepare`](Self::prepare) with a step's parameter locks.
+    pub fn prepare_locked(
+        &self,
+        note: i32,
+        locks: &seq::Locks,
+        sr: f64,
+    ) -> Result<Prepared, String> {
+        let (sound, semis) = self.resolve(note, locks);
         Ok(Prepared {
-            elements: self.elements(note as f64 * self.scale(), sr)?,
-            beater: beater_of(self.beater.as_ref()),
-            choke: self.voice.choke,
+            elements: elements_of(&sound.patch, semis, sr)?,
+            beater: beater_of(sound.beater.as_ref()),
+            choke: sound.choke,
         })
     }
 
@@ -360,7 +389,7 @@ pub fn elements_of(
 pub struct Rig {
     pub file: PatchFile,
     sr: f64,
-    cache: HashMap<i32, Prepared>,
+    cache: HashMap<(i32, String), Prepared>,
 }
 
 impl Rig {
@@ -377,11 +406,16 @@ impl Rig {
         self.cache.clear();
     }
     pub fn sound(&mut self, note: i32) -> Result<Prepared, String> {
-        if let Some(p) = self.cache.get(&note) {
+        self.sound_locked(note, &seq::Locks::new())
+    }
+    /// A note with a step's locks (cached per note and locks).
+    pub fn sound_locked(&mut self, note: i32, locks: &seq::Locks) -> Result<Prepared, String> {
+        let key = (note, format!("{locks:?}"));
+        if let Some(p) = self.cache.get(&key) {
             return Ok(*p);
         }
-        let p = self.file.prepare(note, self.sr)?;
-        self.cache.insert(note, p);
+        let p = self.file.prepare_locked(note, locks, self.sr)?;
+        self.cache.insert(key, p);
         Ok(p)
     }
     /// Prepare a range of notes ahead of playing (avoids a few ms of latency on first use).

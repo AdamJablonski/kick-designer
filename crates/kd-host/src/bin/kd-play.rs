@@ -11,8 +11,10 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
 use kd_host::control::{self, Ctl};
+use kd_host::seq::{bar_events, Event, Rand};
 use kd_host::{new_engine, osc, BusSettings, PatchFile, Prepared, Rig};
 use std::io::BufRead;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -22,12 +24,30 @@ enum Msg {
     Trigger(Prepared, f64),
     Master(f64),
     Bus(BusSettings),
+    /// A sequencer trigger at an absolute output frame.
+    At(Event),
+    /// Drop scheduled triggers (sequencer stop); sounding voices ring out.
+    Clear,
+}
+
+/// Sequencer playback state on the control side: bars are scheduled one bar ahead as absolute frames
+/// of the audio clock (`clock`, advanced by the audio callback), so timing does not depend on
+/// this thread's wake-ups.
+struct Sched {
+    playing: bool,
+    /// Index into the chain of the next bar to schedule, and its start frame.
+    bar: usize,
+    next: u64,
+    rand: Rand,
 }
 
 struct Control {
     rig: Rig,
     tx: rtrb::Producer<Msg>,
     path: String,
+    clock: Arc<AtomicU64>,
+    sr: f64,
+    sched: Sched,
 }
 
 impl Control {
@@ -38,6 +58,30 @@ impl Control {
                 Err(e) => return eprintln!("note {note}: {e}"),
             },
             Ctl::Master(v) => Msg::Master(v),
+            Ctl::Play => {
+                if self.rig.file.seq.is_none() {
+                    return eprintln!("no sequencer in {}", self.path);
+                }
+                let now = self.clock.load(Ordering::Relaxed);
+                self.sched = Sched {
+                    playing: true,
+                    bar: 0,
+                    next: now + (0.05 * self.sr) as u64,
+                    rand: Rand::new(1),
+                };
+                return eprintln!("play");
+            }
+            Ctl::Stop => {
+                self.sched.playing = false;
+                eprintln!("stop");
+                Msg::Clear
+            }
+            Ctl::Bpm(b) => {
+                if let Some(s) = self.rig.file.seq.as_mut() {
+                    s.bpm = b;
+                }
+                return eprintln!("bpm {b} (from the next bar)");
+            }
             Ctl::Reload => match load(&self.path) {
                 Ok(f) => {
                     let bus = f.bus();
@@ -48,8 +92,49 @@ impl Control {
                 Err(e) => return eprintln!("reload failed: {e}"),
             },
         };
+        self.send(msg);
+    }
+
+    fn send(&mut self, msg: Msg) {
         if self.tx.push(msg).is_err() {
             eprintln!("command queue full: dropped");
+        }
+    }
+
+    /// Schedule bars until one bar of audio is queued ahead of the audio clock.
+    fn tick(&mut self) {
+        if !self.sched.playing {
+            return;
+        }
+        let Some(seq) = self.rig.file.seq.clone() else {
+            return;
+        };
+        let chain = seq.chain_of();
+        if chain.is_empty() {
+            return;
+        }
+        let bar_frames = (seq.bar_dur() * self.sr) as u64;
+        let now = self.clock.load(Ordering::Relaxed);
+        while self.sched.next <= now + bar_frames {
+            let p = chain[self.sched.bar % chain.len()];
+            let start = self.sched.next as f64 / self.sr;
+            let rand = &mut self.sched.rand;
+            match bar_events(&mut self.rig, &seq, p, start, self.sr, &mut || {
+                rand.uniform()
+            }) {
+                Ok(ev) => {
+                    for e in ev {
+                        self.send(Msg::At(e));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("sequencer: {e}");
+                    self.sched.playing = false;
+                    return;
+                }
+            }
+            self.sched.bar += 1;
+            self.sched.next += bar_frames;
         }
     }
 }
@@ -147,7 +232,7 @@ fn run(a: Args) -> Result<(), String> {
     }
     let sr = config.sample_rate.0 as f64;
 
-    let (tx, rx) = rtrb::RingBuffer::<Msg>::new(256);
+    let (tx, rx) = rtrb::RingBuffer::<Msg>::new(2048);
     let mut engine = new_engine(sr);
     file.bus().load(&mut engine);
     let mut rig = Rig::new(file, sr);
@@ -158,12 +243,32 @@ fn run(a: Args) -> Result<(), String> {
         "prepared notes in {:.0} ms",
         t0.elapsed().as_secs_f64() * 1e3
     );
-    let ctl = Arc::new(Mutex::new(Control { rig, tx, path }));
+    let clock = Arc::new(AtomicU64::new(0));
+    let ctl = Arc::new(Mutex::new(Control {
+        rig,
+        tx,
+        path,
+        clock: clock.clone(),
+        sr,
+        sched: Sched {
+            playing: false,
+            bar: 0,
+            next: 0,
+            rand: Rand::new(1),
+        },
+    }));
+    {
+        let c = ctl.clone();
+        std::thread::spawn(move || loop {
+            c.lock().unwrap().tick();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        });
+    }
 
     let stream = match supported.sample_format() {
-        cpal::SampleFormat::F32 => stream::<f32>(&device, &config, engine, rx),
-        cpal::SampleFormat::I16 => stream::<i16>(&device, &config, engine, rx),
-        cpal::SampleFormat::I32 => stream::<i32>(&device, &config, engine, rx),
+        cpal::SampleFormat::F32 => stream::<f32>(&device, &config, engine, rx, clock),
+        cpal::SampleFormat::I16 => stream::<i16>(&device, &config, engine, rx, clock),
+        cpal::SampleFormat::I32 => stream::<i32>(&device, &config, engine, rx, clock),
         f => return Err(format!("unsupported sample format {f:?}")),
     }?;
     stream.play().map_err(|e| e.to_string())?;
@@ -184,7 +289,7 @@ fn run(a: Args) -> Result<(), String> {
     // OSC over UDP
     if let Some(port) = a.osc {
         let sock = std::net::UdpSocket::bind(("0.0.0.0", port)).map_err(|e| e.to_string())?;
-        eprintln!("OSC: udp {port} · /kd/note <note> [vel] · /kd/master <v> · /kd/reload");
+        eprintln!("OSC: udp {port} · /kd/note <note> [vel] · /kd/master <v> · /kd/reload · /kd/play · /kd/stop · /kd/bpm <v>");
         let c = ctl.clone();
         std::thread::spawn(move || {
             let mut buf = [0u8; 2048];
@@ -198,7 +303,7 @@ fn run(a: Args) -> Result<(), String> {
         });
     }
 
-    eprintln!("console: n <note> [vel] · m <master> · r (reload) · q (quit)");
+    eprintln!("console: n <note> [vel] · m <master> · r (reload) · p (play/stop sequencer) · b <bpm> · q (quit)");
     for line in std::io::stdin().lock().lines() {
         let line = line.map_err(|e| e.to_string())?;
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -211,6 +316,14 @@ fn run(a: Args) -> Result<(), String> {
             }),
             Some("m") => num(1).map(|v| Ctl::Master(v.clamp(0.0, 2.0))),
             Some("r") => Some(Ctl::Reload),
+            Some("p") => Some({
+                if ctl.lock().unwrap().sched.playing {
+                    Ctl::Stop
+                } else {
+                    Ctl::Play
+                }
+            }),
+            Some("b") => num(1).map(|v| Ctl::Bpm(v.clamp(40.0, 300.0))),
             _ => None,
         };
         match c {
@@ -278,10 +391,13 @@ fn stream<T: SizedSample + FromSample<f32>>(
     config: &cpal::StreamConfig,
     mut engine: Box<kd_engine::Engine>,
     mut rx: rtrb::Consumer<Msg>,
+    clock: Arc<AtomicU64>,
 ) -> Result<cpal::Stream, String> {
     const BLOCK: usize = 1024;
     let ch = config.channels as usize;
     let (mut l, mut r) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+    let mut pending: Vec<Event> = Vec::with_capacity(4096);
+    let mut pos: u64 = 0;
     device
         .build_output_stream(
             config,
@@ -294,23 +410,52 @@ fn stream<T: SizedSample + FromSample<f32>>(
                         }
                         Msg::Master(v) => engine.master = v,
                         Msg::Bus(b) => b.load(&mut engine),
+                        Msg::At(e) => {
+                            // sorted insert; no allocation while within the reserved capacity
+                            if pending.len() < pending.capacity() {
+                                pending.push(e);
+                                pending.sort_unstable_by_key(|x| x.frame);
+                            }
+                        }
+                        Msg::Clear => pending.clear(),
                     }
                 }
                 for frame_block in data.chunks_mut(BLOCK * ch) {
-                    let n = frame_block.len() / ch;
-                    engine.process_stereo(&mut l[..n], &mut r[..n]);
-                    for (i, f) in frame_block.chunks_mut(ch).enumerate() {
-                        if ch == 1 {
-                            f[0] = T::from_sample(0.5 * (l[i] + r[i]));
-                            continue;
+                    let total = frame_block.len() / ch;
+                    let mut done = 0;
+                    while done < total {
+                        // fire what is due, then render up to the next event (or the block end)
+                        let mut fired = 0;
+                        while fired < pending.len() && pending[fired].frame <= pos {
+                            pending[fired].sound.load(&mut engine);
+                            engine.trigger(pending[fired].vel);
+                            fired += 1;
                         }
-                        f[0] = T::from_sample(l[i]);
-                        f[1] = T::from_sample(r[i]);
-                        for x in &mut f[2..] {
-                            *x = T::from_sample(0.0);
+                        pending.drain(..fired);
+                        let mut n = total - done;
+                        if let Some(e) = pending.first() {
+                            n = n.min((e.frame - pos) as usize);
                         }
+                        engine.process_stereo(&mut l[..n], &mut r[..n]);
+                        for (i, f) in frame_block[done * ch..(done + n) * ch]
+                            .chunks_mut(ch)
+                            .enumerate()
+                        {
+                            if ch == 1 {
+                                f[0] = T::from_sample(0.5 * (l[i] + r[i]));
+                                continue;
+                            }
+                            f[0] = T::from_sample(l[i]);
+                            f[1] = T::from_sample(r[i]);
+                            for x in &mut f[2..] {
+                                *x = T::from_sample(0.0);
+                            }
+                        }
+                        done += n;
+                        pos += n as u64;
                     }
                 }
+                clock.store(pos, Ordering::Relaxed);
             },
             |e| eprintln!("audio: {e}"),
             None,

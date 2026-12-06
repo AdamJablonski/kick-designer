@@ -1,12 +1,16 @@
 //! Render a lab patch file to a 24-bit stereo WAV.
 //!
 //! Usage: kd-render PATCH.json OUT.wav [--notes 0,4,7] [--velocity 0.9] [--seconds 4] [--sr 48000]
+//!        kd-render PATCH.json OUT.wav --loop [--seed 1] [--sr 48000]
+//!
+//! `--loop` renders the patch file's sequencer chain as a seamless loop, like the lab's "Loop WAV".
+use kd_host::seq::render_loop;
 use kd_host::{render_chord, write_wav, PatchFile};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
-        eprintln!("usage: kd-render PATCH.json OUT.wav [--notes 0,4,7] [--velocity 0.9] [--seconds 4] [--sr 48000]");
+        eprintln!("usage: kd-render PATCH.json OUT.wav [--notes 0,4,7] [--velocity 0.9] [--seconds 4] [--sr 48000]\n       kd-render PATCH.json OUT.wav --loop [--seed 1] [--sr 48000]");
         std::process::exit(2);
     }
     let opt = |name: &str, d: &str| -> String {
@@ -24,6 +28,19 @@ fn main() {
     let sr: u32 = opt("--sr", "48000").parse().expect("--sr");
     let json = std::fs::read_to_string(&args[1]).expect("read patch file");
     let file = PatchFile::parse(&json).unwrap_or_else(|e| panic!("bad patch file: {e}"));
+    if args.iter().any(|a| a == "--loop") {
+        let seed: u64 = opt("--seed", "1").parse().expect("--seed");
+        let (l, r, len) = render_loop(&file, sr as f64, seed).unwrap_or_else(|e| panic!("{e}"));
+        let mut out =
+            std::io::BufWriter::new(std::fs::File::create(&args[2]).expect("create output"));
+        write_wav(&mut out, &l, Some(&r), sr).expect("write wav");
+        let peak = l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()));
+        println!(
+            "{} -> {} (loop {len:.3} s, peak {peak:.3})",
+            args[1], args[2]
+        );
+        return;
+    }
     let (l, r) =
         render_chord(&file, &notes, vel, secs, sr as f64).unwrap_or_else(|e| panic!("{e}"));
     let mut out = std::io::BufWriter::new(std::fs::File::create(&args[2]).expect("create output"));
