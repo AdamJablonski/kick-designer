@@ -5,7 +5,7 @@ import { clamp } from './util';
 
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin'; pitch?: boolean }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 10 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 11;
+export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 11;
 
 export const SHAPES = ['off', 'fold', 'crush', 'decimate', 'asym'] as const;
 export interface ShapeSetting { kind: string; amount: number }
@@ -15,6 +15,8 @@ export interface Element {
   shape?: ShapeSetting;
   /** -1 left .. 1 right (balance law: centre = full level both sides). */
   pan?: number;
+  /** Haas stereo width 0..1 (delay on the side away from the pan above 200 Hz; mono below). */
+  width?: number;
 }
 export type Patch = Element[];
 

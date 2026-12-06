@@ -38,5 +38,6 @@ export const FIELDS: ElField[] = [
   { key: 'shape.amount', label: 'amt', slot: 40, lo: 0, hi: 1, ui: 'number', get: e => e.shape?.amount ?? 0,
     set: (e, v) => { e.shape = { kind: e.shape?.kind ?? 'off', amount: v }; }, drag: lin(0, 1) },
   { key: 'pan', label: 'pan', slot: 41, lo: -1, hi: 1, ui: 'number', get: e => e.pan ?? 0, set: (e, v) => { e.pan = v; }, drag: lin(-1, 1) },
+  { key: 'width', label: 'width', slot: 42, lo: 0, hi: 1, ui: 'number', get: e => e.width ?? 0, set: (e, v) => { e.width = v; }, drag: lin(0, 1) },
 ];
 export const fieldByKey = (key: string) => FIELDS.find(f => f.key === key);

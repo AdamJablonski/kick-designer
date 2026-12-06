@@ -77,6 +77,9 @@ pub struct ElementJson {
     pub shape: ShapeJson,
     #[serde(default)]
     pub pan: f64,
+    /// Haas stereo width 0..1 (mono below 200 Hz).
+    #[serde(default)]
+    pub width: f64,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -379,6 +382,7 @@ pub fn elements_of(
                 amount: e.shape.amount,
             },
             pan: e.pan,
+            width: e.width.clamp(0.0, 1.0),
         };
     }
     Ok(out)

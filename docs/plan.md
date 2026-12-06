@@ -382,7 +382,7 @@ All twelve are in, with these limits:
 | 6 | `fm4` with 8 algorithms + feedback | No cross-element modulation (see synthesis §16.5) |
 | 7 | Choke groups, steal policy, nudge ±½ step | |
 | 8 | Web MIDI notes and clock / start / stop | No MIDI out, no CC mapping |
-| 9 | Per-element pan, stereo reverb | |
+| 9 | Per-element pan, stereo reverb; per-element **width** (Haas delay up to 15 ms on the side away from the pan, only above 200 Hz, so lows stay mono) | A widened element is not mono-compatible: the mono mixdown (`Engine::process`) gets a comb filter; width 0 (default) is bit-identical to before. Costs a one-pole filter and a 15 ms delay line per widened element |
 | 10 | Reverb ducking from the dry signal | Not multiband |
 | 11 | `kd-host`: `kd-render`, `kd-bench`, **`kd-play` live host** (ALSA audio out, MIDI in, OSC over UDP, console; plays the patch and its kit) | Pi numbers still to measure; the host plays the lab's sequencer (patterns, chain, swing, ratchets, nudge, probability, p-locks; sample-accurate) |
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |

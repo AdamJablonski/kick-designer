@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 pub const STEPS: usize = 16;
 pub const PATTERN_NAMES: &str = "ABCD";
 
-/// Per-step overrides, keyed `"<element>:<field>"` (`gain`, `delay_ms`, `dur_ms`, `attack_ms`, `pan`,
+/// Per-step overrides, keyed `"<element>:<field>"` (`gain`, `delay_ms`, `dur_ms`, `attack_ms`, `pan`, `width`,
 /// `enabled`, `shape.amount` or a parameter name), `"beater:<hardness|layer|tone>"` or `"choke"`.
 /// Values are absolute.
 pub type Locks = BTreeMap<String, f64>;
@@ -203,6 +203,7 @@ pub fn apply_locks(sound: &mut SoundJson, locks: &Locks) {
             "dur_ms" => e.dur_ms = v,
             "attack_ms" => e.attack_ms = v,
             "pan" => e.pan = v,
+            "width" => e.width = v,
             "shape.amount" => e.shape.amount = v,
             name => {
                 let k = spec

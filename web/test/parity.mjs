@@ -26,6 +26,8 @@ await cell(3, 4, 0.5);  // vel of step 4 (1-based) ... shapes the accents
 await cell(5, 7, 3);    // ratchet 3 on step 7
 await cell(6, 9, 0.2);  // nudge on step 9
 await cell(2, 11, 5);   // note 5 on step 11
+await p.locator('#elements tr:nth-child(2) td:nth-child(11) input').fill('0.8'); await p.keyboard.press('Enter');
+await p.locator('#elements tr:nth-child(2) td:nth-child(10) input').fill('0.3'); await p.keyboard.press('Enter'); // pan + width: the host must widen like the lab
 const dl = async id => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(id)]); const f = `${out}/${id.slice(1)}.dl`; await d.saveAs(f); return f; };
 const wavF = await dl('#seqwav'), patchF = await dl('#save');
 const host = `${out}/host.wav`;

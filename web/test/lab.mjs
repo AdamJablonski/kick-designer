@@ -35,7 +35,7 @@ await param.fill(String(+base0 * 2)); await param.press('Enter');
 if ((await pbtn(4).textContent()) !== '1') fail.push('lock count after one edit: ' + await pbtn(4).textContent());
 // element-table fields come from fields.ts: a pan edit is a lock too
 const head = await p.locator('#elements tr:first-child th').allTextContents();
-if (head.join('|') !== '#|on|method|gain|delay ms|dur ms|attack ms|shape|amt|pan') fail.push('element columns: ' + head.join('|'));
+if (head.join('|') !== '#|on|method|gain|delay ms|dur ms|attack ms|shape|amt|pan|width') fail.push('element columns: ' + head.join('|'));
 await p.locator('#elements tr:nth-child(2) td:nth-child(10) input').fill('-0.5');
 await p.locator('#elements tr:nth-child(2) td:nth-child(10) input').press('Enter');
 if ((await pbtn(4).textContent()) !== '2') fail.push('pan lock not recorded: ' + await pbtn(4).getAttribute('title'));
