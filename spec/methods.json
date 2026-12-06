@@ -1,0 +1,441 @@
+{
+ "sr": 24000,
+ "methods": {
+  "osc": [
+   {
+    "name": "f_end",
+    "lo": 28,
+    "hi": 420,
+    "scale": "log"
+   },
+   {
+    "name": "ratio",
+    "lo": 1.0,
+    "hi": 8.0,
+    "scale": "log"
+   },
+   {
+    "name": "tau_ms",
+    "lo": 2,
+    "hi": 80,
+    "scale": "log"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_hp",
+    "lo": 1000,
+    "hi": 8000,
+    "scale": "log"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "duffing": [
+   {
+    "name": "f0",
+    "lo": 28,
+    "hi": 420,
+    "scale": "log"
+   },
+   {
+    "name": "zeta",
+    "lo": 0.004,
+    "hi": 0.25,
+    "scale": "log"
+   },
+   {
+    "name": "nl",
+    "lo": 0.0,
+    "hi": 80.0,
+    "scale": "lin"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_hp",
+    "lo": 1000,
+    "hi": 8000,
+    "scale": "log"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "dispersion": [
+   {
+    "name": "pulse_ms",
+    "lo": 0.1,
+    "hi": 3.0,
+    "scale": "log"
+   },
+   {
+    "name": "sections",
+    "lo": 20,
+    "hi": 150,
+    "scale": "lin"
+   },
+   {
+    "name": "a0",
+    "lo": -0.98,
+    "hi": -0.3,
+    "scale": "lin"
+   },
+   {
+    "name": "a1",
+    "lo": -0.98,
+    "hi": -0.3,
+    "scale": "lin"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.5,
+    "scale": "log"
+   },
+   {
+    "name": "tail_f",
+    "lo": 28,
+    "hi": 420,
+    "scale": "log"
+   },
+   {
+    "name": "tail_t60",
+    "lo": 0.05,
+    "hi": 1.5,
+    "scale": "log"
+   },
+   {
+    "name": "tail_level",
+    "lo": 0.0,
+    "hi": 1.5,
+    "scale": "lin"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "cycle": [
+   {
+    "name": "f_start",
+    "lo": 50,
+    "hi": 900,
+    "scale": "log"
+   },
+   {
+    "name": "f_end",
+    "lo": 28,
+    "hi": 420,
+    "scale": "log"
+   },
+   {
+    "name": "tau_cycles",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "m0",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "kc",
+    "lo": 1,
+    "hi": 25,
+    "scale": "log"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   },
+   {
+    "name": "dp0",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp1",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp2",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp3",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp4",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp5",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp6",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "dp7",
+    "lo": -0.15,
+    "hi": 0.15,
+    "scale": "lin"
+   },
+   {
+    "name": "da0",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da1",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da2",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da3",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da4",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da5",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da6",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   },
+   {
+    "name": "da7",
+    "lo": -6.0,
+    "hi": 6.0,
+    "scale": "lin"
+   }
+  ],
+  "modal": [
+   {
+    "name": "f0",
+    "lo": 40,
+    "hi": 400,
+    "scale": "log"
+   },
+   {
+    "name": "glide",
+    "lo": 0.0,
+    "hi": 0.25,
+    "scale": "lin"
+   },
+   {
+    "name": "glide_ms",
+    "lo": 8,
+    "hi": 200,
+    "scale": "log"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "r1",
+    "lo": 1.0,
+    "hi": 5.0,
+    "scale": "log"
+   },
+   {
+    "name": "r2",
+    "lo": 1.0,
+    "hi": 5.0,
+    "scale": "log"
+   },
+   {
+    "name": "r3",
+    "lo": 1.0,
+    "hi": 5.0,
+    "scale": "log"
+   },
+   {
+    "name": "r4",
+    "lo": 1.0,
+    "hi": 5.0,
+    "scale": "log"
+   },
+   {
+    "name": "r5",
+    "lo": 1.0,
+    "hi": 5.0,
+    "scale": "log"
+   },
+   {
+    "name": "t0",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "t1",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "t2",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "t3",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "t4",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "t5",
+    "lo": 0.03,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "g0",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g1",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g2",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g3",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g4",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g5",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   }
+  ]
+ }
+}

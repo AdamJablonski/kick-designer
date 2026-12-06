@@ -1,0 +1,286 @@
+//! Polyphonic element engine: up to 10 elements per voice, 16 voices, no allocation.
+//!
+//! An *element* is one synthesis method with its own gain, onset delay and duration. A hit
+//! on the instrument starts all enabled elements on one voice; elements are summed. This is
+//! the first slice of the architecture in `docs/architecture.svg` (parameter maps, routing
+//! and the shaper stage come next).
+#![cfg_attr(not(test), no_std)]
+
+use kd_dsp::util::TAU;
+use kd_dsp::{Hit, Method, MAX_PARAMS};
+use libm::{cos, tanh};
+
+pub const MAX_ELEMENTS: usize = 10;
+pub const VOICES: usize = 16;
+pub const FADE_MS: f64 = 20.0;
+
+#[derive(Clone, Copy)]
+pub struct Element {
+    pub enabled: bool,
+    pub method: Method,
+    pub gain: f64,
+    pub delay_ms: f64,
+    pub dur_ms: f64,
+    pub params: [f64; MAX_PARAMS],
+}
+
+impl Element {
+    pub const OFF: Element = Element {
+        enabled: false,
+        method: Method::Osc,
+        gain: 1.0,
+        delay_ms: 0.0,
+        dur_ms: 400.0,
+        params: [0.0; MAX_PARAMS],
+    };
+}
+
+const NO_HIT: Option<Hit> = None;
+
+struct Voice {
+    active: bool,
+    started: u64,
+    age: usize,
+    delay: [usize; MAX_ELEMENTS],
+    len: [usize; MAX_ELEMENTS],
+    gain: [f64; MAX_ELEMENTS],
+    hits: [Option<Hit>; MAX_ELEMENTS],
+}
+
+const IDLE: Voice = Voice {
+    active: false,
+    started: 0,
+    age: 0,
+    delay: [0; MAX_ELEMENTS],
+    len: [0; MAX_ELEMENTS],
+    gain: [0.0; MAX_ELEMENTS],
+    hits: [NO_HIT; MAX_ELEMENTS],
+};
+
+pub struct Engine {
+    sr: f64,
+    pub master: f64,
+    pub patch: [Element; MAX_ELEMENTS],
+    voices: [Voice; VOICES],
+    clock: u64,
+    seed: u64,
+}
+
+impl Engine {
+    /// `const` so a host (e.g. the WASM module) can place it in static memory.
+    pub const fn new_const() -> Engine {
+        Engine {
+            sr: 48000.0,
+            master: 0.7,
+            patch: [Element::OFF; MAX_ELEMENTS],
+            voices: [IDLE; VOICES],
+            clock: 0,
+            seed: 1,
+        }
+    }
+
+    pub fn set_sample_rate(&mut self, sr: f64) {
+        self.sr = sr;
+    }
+
+    pub fn sample_rate(&self) -> f64 {
+        self.sr
+    }
+
+    pub fn active_voices(&self) -> usize {
+        self.voices.iter().filter(|v| v.active).count()
+    }
+
+    /// Start the patch on a free voice (or steal the oldest). `velocity` scales every element.
+    pub fn trigger(&mut self, velocity: f64) {
+        let mut idx = 0;
+        let mut oldest = u64::MAX;
+        for (i, v) in self.voices.iter().enumerate() {
+            if !v.active {
+                idx = i;
+                break;
+            }
+            if v.started < oldest {
+                oldest = v.started;
+                idx = i;
+            }
+        }
+        self.clock += 1;
+        let sr = self.sr;
+        let (patch, voice) = (&self.patch, &mut self.voices[idx]);
+        voice.active = true;
+        voice.started = self.clock;
+        voice.age = 0;
+        for (e, el) in patch.iter().enumerate() {
+            if el.enabled {
+                self.seed = self
+                    .seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                voice.hits[e] = Some(Hit::new(el.method, &el.params, sr, self.seed >> 11));
+                voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
+                voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
+                voice.gain[e] = el.gain * velocity;
+            } else {
+                voice.hits[e] = None;
+            }
+        }
+    }
+
+    /// Render `out.len()` mono samples (overwrites `out`).
+    pub fn process(&mut self, out: &mut [f32]) {
+        let fade = (FADE_MS * 1e-3 * self.sr) as usize;
+        for s in out.iter_mut() {
+            *s = 0.0;
+        }
+        for v in self.voices.iter_mut().filter(|v| v.active) {
+            let mut any = false;
+            for (i, o) in out.iter_mut().enumerate() {
+                let age = v.age + i;
+                let mut acc = 0.0;
+                for e in 0..MAX_ELEMENTS {
+                    if let Some(h) = v.hits[e].as_mut() {
+                        if age < v.delay[e] {
+                            any = true;
+                            continue;
+                        }
+                        let a = age - v.delay[e];
+                        if a >= v.len[e] {
+                            continue;
+                        }
+                        any = true;
+                        let mut y = h.tick() * v.gain[e];
+                        let left = v.len[e] - a;
+                        if left < fade {
+                            // half-Hann fade-out over the last FADE_MS
+                            y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
+                        }
+                        acc += y;
+                    }
+                }
+                *o += acc as f32;
+            }
+            v.age += out.len();
+            if !any {
+                v.active = false;
+                for h in v.hits.iter_mut() {
+                    *h = None;
+                }
+            }
+        }
+        let m = self.master;
+        for s in out.iter_mut() {
+            *s = tanh(m * *s as f64) as f32; // master gain + soft limiter
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kick(e: &mut Engine) {
+        e.patch[0] = Element {
+            enabled: true,
+            method: Method::Osc,
+            gain: 1.0,
+            delay_ms: 0.0,
+            dur_ms: 400.0,
+            // f_end, ratio, tau_ms, t60, click, click_hp, click_ms, drive
+            params: {
+                let mut p = [0.0; MAX_PARAMS];
+                p[..8].copy_from_slice(&[50.0, 4.0, 15.0, 0.4, 0.2, 3000.0, 6.0, 2.0]);
+                p
+            },
+        };
+    }
+
+    fn render(e: &mut Engine, n: usize) -> std::vec::Vec<f32> {
+        let mut out = std::vec![0.0f32; n];
+        for chunk in out.chunks_mut(128) {
+            e.process(chunk);
+        }
+        out
+    }
+
+    #[test]
+    fn silent_until_triggered_then_sounds_then_ends() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        assert!(render(&mut e, 512).iter().all(|&x| x == 0.0));
+        e.trigger(1.0);
+        assert_eq!(e.active_voices(), 1);
+        let out = render(&mut e, 48000);
+        assert!(out.iter().all(|x| x.is_finite()));
+        assert!(out.iter().any(|&x| x.abs() > 0.3));
+        assert_eq!(e.active_voices(), 0, "voice must be released after dur_ms");
+        assert!(out[out.len() - 256..].iter().all(|&x| x == 0.0));
+    }
+
+    #[test]
+    fn block_size_does_not_change_the_sound() {
+        let (mut a, mut b) = (Engine::new_const(), Engine::new_const());
+        kick(&mut a);
+        kick(&mut b);
+        a.trigger(0.8);
+        b.trigger(0.8);
+        let x = render(&mut a, 4096);
+        let mut y = std::vec![0.0f32; 4096];
+        b.process(&mut y);
+        assert_eq!(x, y);
+    }
+
+    #[test]
+    fn velocity_scales_level() {
+        let (mut a, mut b) = (Engine::new_const(), Engine::new_const());
+        kick(&mut a);
+        kick(&mut b);
+        a.trigger(1.0);
+        b.trigger(0.25);
+        let pk = |v: &[f32]| v.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(pk(&render(&mut a, 4800)) > pk(&render(&mut b, 4800)));
+    }
+
+    #[test]
+    fn voice_stealing_never_exceeds_16() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        for _ in 0..40 {
+            e.trigger(1.0);
+            let _ = render(&mut e, 64);
+            assert!(e.active_voices() <= VOICES);
+        }
+    }
+
+    #[test]
+    fn all_methods_run_as_elements_with_delay() {
+        let mut e = Engine::new_const();
+        for (i, m) in kd_dsp::methods::METHODS.iter().enumerate() {
+            let mut p = [0.0; MAX_PARAMS];
+            // mid-range-ish safe values per method, click off
+            let set: &[f64] = match m {
+                Method::Osc => &[50.0, 4.0, 15.0, 0.4, 0.0, 3000.0, 6.0, 2.0],
+                Method::Duffing => &[60.0, 0.05, 10.0, 0.0, 3000.0, 6.0, 2.0],
+                Method::Dispersion => &[0.5, 80.0, -0.9, -0.6, 0.4, 60.0, 0.4, 0.5, 2.0],
+                Method::Cycle => &[200.0, 50.0, 5.0, 0.5, 0.5, 8.0, 0.0, 5.0, 2.0],
+                Method::Modal => &[
+                    80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2,
+                    0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
+                ],
+            };
+            p[..set.len()].copy_from_slice(set);
+            e.patch[i] = Element {
+                enabled: true,
+                method: *m,
+                gain: 0.3,
+                delay_ms: 2.0 * i as f64,
+                dur_ms: 300.0,
+                params: p,
+            };
+        }
+        e.trigger(1.0);
+        let out = render(&mut e, 24000);
+        assert!(out.iter().all(|x| x.is_finite()));
+        assert!(out.iter().any(|&x| x.abs() > 0.1));
+    }
+}

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/kd-dsp", "crates/kd-engine", "crates/kd-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+panic = "abort"

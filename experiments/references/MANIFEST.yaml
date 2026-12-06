@@ -1,0 +1,47 @@
+# Real reference recordings. Policy (see docs/experiments.md):
+#   * licence must be CC0-1.0 or PDM-1.0 (checked against the source page by a maintainer)
+#   * direct https URL to a single audio file (no login, no API token), <= 20 MB
+#   * sha256 pinned; CI refuses files that differ
+#   * only entries with status "verified" are ever downloaded
+# Statuses: candidate (found, NOT yet verified) | verified | missing (no source found)
+version: 1
+references:
+  - id: freepats-conga
+    kind: real
+    instrument: conga
+    license: CC0-1.0                 # as stated on the source page; re-check before verifying
+    source_page: https://freepats.zenvoid.org/Percussion/world-and-rare-percussion.html
+    url: null
+    sha256: null
+    status: candidate
+    notes: Bank published under CC0 per its page. A maintainer must pick one conga hit,
+           record the direct file URL and hash with `python -m kdeval refs lock`.
+  - id: sfz-cc0-kick
+    kind: real
+    instrument: kick
+    license: CC0-1.0
+    source_page: https://sfzinstruments.github.io/drums
+    url: null
+    sha256: null
+    status: candidate
+    notes: Several kits on this list are CC0-1.0. Choose one kit, one kick hit, and verify the
+           licence in that kit's own repository before marking verified.
+  - id: cc0-timpani
+    kind: real
+    instrument: timpani
+    license: CC0-1.0
+    source_page: https://freesound.org/
+    url: null
+    sha256: null
+    status: missing
+    notes: Freesound downloads need a login, which this project does not use in CI. Find a
+           CC0 timpani hit hosted with a direct download link.
+  - id: cc0-taiko
+    kind: real
+    instrument: taiko
+    license: CC0-1.0
+    source_page: https://example.invalid/
+    url: null
+    sha256: null
+    status: missing
+    notes: No CC0 taiko source found yet.

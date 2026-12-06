@@ -1,0 +1,324 @@
+# Plan: delegating to Copilot agents, and a browser lab for experiments
+
+Status: proposal. Nothing here has been assigned or built yet, apart from the partial
+`experiments/` scaffold described in §C.
+
+Contents: [A. Delegating to Copilot](#a-delegating-to-copilot-cost-first) ·
+[B. Browser lab](#b-browser-lab-spreadsheet--tracker-interface) ·
+[C. Current state](#c-current-state) · [D. Decisions needed](#d-decisions-needed)
+
+---
+
+## A. Delegating to Copilot (cost first)
+
+> **Decision (latest): Copilot delegation is shelved.** All work is done directly by Claude
+> Code in this repository. This part is kept for reference in case it is revisited; ignore
+> its waves and budget for now.
+
+### A.1 Budget: $19 per month, hard cap
+
+Stated constraint: Copilot plan at **$19 per month, never beyond**.
+
+Since 1 June 2026 GitHub meters Copilot by **AI Credits consumed per token** (input, output
+and cached), not per session ([announcement](https://github.blog/news-insights/enterprise-news/github-copilot-is-moving-to-usage-based-billing/)).
+Sources I found describe a $19 plan with $19 in monthly credits (listed for Copilot
+Business; I could not confirm the individual Pro price). The older "one premium request per
+session" rule is therefore likely **obsolete**, and I could not find how the coding agent is
+metered under credits. Consequences:
+
+- The budget is **about $19 of tokens per month**. A session's cost grows with how much it
+  reads and writes, so *small, tightly scoped sessions are cheaper*, the opposite of the old
+  per-session rule.
+- Agent runs also use GitHub Actions minutes. This repo is public, and standard-runner
+  minutes are free for public repos, but confirm in billing that agent runs are not charged.
+- **Only you can set the cap.** In GitHub billing settings: set the spending budget for
+  Copilot / AI Credits to **$0 beyond the included amount** (stop usage when exhausted), and
+  enable usage alerts. I cannot change billing from here.
+- Copilot's first attempt on issue #1 failed to start. Run the pilot (A.4) and **measure the
+  real credit cost per session** before planning further. Every number of sessions below is
+  derived from that measurement, not guessed.
+
+### A.2 Cost rules
+
+1. **Spec once, no steering.** Every issue contains the files to touch, the exact commands
+   that must pass, and links to the doc sections. Steering comments re-run the model and
+   spend credits; a failed run is re-specified once, not chatted through.
+2. **The CI gate is the reviewer.** Acceptance = `cargo test`, `pytest`, and the objective
+   `kdeval` gate (no listening). Human review only reads the diff after green CI.
+3. **Pure, local, testable work only** (criteria in A.3). Anything ambiguous costs more in
+   rework than it saves.
+4. **Setup steps cached.** `.github/workflows/copilot-setup-steps.yml` (the job must be named
+   `copilot-setup-steps`, Ubuntu x64 only) installs Rust toolchain and Python deps.
+5. **Minimal firewall allowlist** (crates.io and its static host, PyPI). Nothing else.
+6. **One instruction file.** `.github/copilot-instructions.md` (falls back to `AGENTS.md`):
+   crate layout, real-time rules (no allocation in the audio thread), how to run tests, the
+   rule "never skip or weaken a test", and "do not edit workflows other than the named one".
+7. **Right-size each session.** Tokens scale with context read and code written. Name the
+   exact files and sections to read, forbid exploring the whole repo, and keep each task to
+   one crate or one module (about 150–400 changed lines plus tests). Too big wastes credits
+   on a failed run; too small wastes the fixed overhead of reading the repo instructions.
+### A.3 What suits Copilot and what does not
+
+A task suits Copilot when it is specified by a doc section, verifiable by automated tests or
+the objective gate, touches a few files, needs no hardware, and needs no judgement about how
+it sounds. Everything else stays with Claude Code in this repo's session or with you.
+
+| Issue / task | Who | Why |
+|--------------|-----|-----|
+| #6 Cargo workspace, CI (fmt, clippy, test, aarch64 build check) | **Copilot** | Mechanical, fully checkable |
+| #6 Pi audio host (ALSA, SCHED_FIFO, core pinning) | You (on the Pi) | Needs hardware; can't be tested in CI |
+| #7 Benchmark **harness** (criterion) | **Copilot** | Code only |
+| #7 Benchmark **run** on Pi 4 | You | Hardware |
+| #8 `kd-dsp` blocks + unit tests | **Copilot**, 2 sessions | Pure functions, ideal for tests |
+| #9 element voice, parameter maps, allocator | **Copilot** (after #8), I review | Spec'd in §12.3/12.6; medium risk |
+| #2 subtractive, #3 FM elements | **Copilot** | Port of `kdeval` synths with parity tests |
+| #4 modal bank (Bessel tables, strike weights, damping) | **Copilot**; NEON tuning later by me | Spec'd; tests against analytic modes |
+| #17 Duffing, #18 dispersion, #19 cycle, #20–#25 | **Copilot**, one session each | Isolated; pass/fail by `kdeval` gate |
+| #5 plain FDTD membrane in Rust | **Copilot** | Tests: CFL stability, energy decay, mode frequencies vs Bessel |
+| #5 Hertz mallet, nonlinear tension | Claude Code | Stability tuning needs iteration |
+| #10 renderer: job queue, cache, atomic buffer swap | Claude Code | Concurrency/lock-free; subtle bugs |
+| #12 on-device fitting | Claude Code | Design-heavy |
+| #13 `kd-lab` CLI | **Copilot** | Straightforward |
+| #11 preset schema (serde + JSON Schema → TS types) | **Copilot** | Mechanical, shared with the web app |
+| #11 preset *tuning* | Automated (`kdeval` fit) | No listening needed |
+| `kdeval` finishing: tests, gate CLI, baselines, workflow | **Copilot** from my spec | Tests and glue |
+| Architecture, numerics, anything "does it sound right" | Claude Code / you | Judgement |
+| Repo settings, secrets, branch protection, billing | You | Not delegable |
+
+### A.4 Budget-driven waves
+
+Rules (all numbers in $ of the monthly $19):
+
+1. **Pilot**: one session on `kd-dsp` part 1 (envelopes, pitch envelope, oscillator, noise,
+   SVF; #8a). Record its credit cost `c` from the billing page.
+2. **Affordable sessions per month** `n = floor(0.75 × 19 / c)`. The remaining 25 % is the
+   safety buffer (retries, steering, estimation error).
+3. **Stop rules**: stop if any single session costs more than 15 % of the month (`> $2.85`);
+   stop if the pilot PR needs steering or fails CI twice; stop for the month at 80 % used.
+4. **Unused credits do not carry over** (assumed; verify), so plan to use most of each month
+   and stop early only on a stop rule.
+
+Priority order for spending (highest value per credit first; stop when the monthly `n` runs out):
+
+| # | Session | Why this order |
+|---|---------|----------------|
+| 1 | Pilot: `kd-dsp` part 1 (#8a) | Measures cost; unblocks everything |
+| 2 | `kdeval` finishing: tests, gate CLI, baselines, workflow | Makes every later PR self-verifying |
+| 3 | `kd-dsp` part 2: resonator, modal bank, shapers, oversampling (#8b) | Core of all instruments |
+| 4 | Cargo workspace and CI (#6a) | Tiny, can ride with #1 or #3 if the pilot shows margin |
+| 5 | #2 subtractive and #3 FM elements | Electronic kicks first |
+| 6 | #9 element voice | Needs #3 and #5 done |
+| 7 | #4 modal element | Acoustic instruments |
+| 8 | #17 Duffing, #18 dispersion, #19 cycle (one each) | Cheapest experiments, highest novelty |
+| 9 | Preset schema (#11a), `kd-lab` (#13), bench harness (#7a) | Support work |
+| 10 | #20–#25 experiments; web app pieces (B.8) | Only as credits allow; later months |
+
+Spread across **several months** if `n` is small. Work that is cheaper than a Copilot session
+(small edits, reviews, anything needing back-and-forth) stays with Claude Code in this repo
+or with you, at no Copilot cost.
+
+### A.5 Guardrails
+
+- **Issue template "Copilot task"**: Goal · Files allowed · Files forbidden · Commands that
+  must pass · Doc sections · Out of scope · "Do not add dependencies except: …".
+- **Branch protection** (you set this): require the `ci` and `experiments-gate` checks on
+  `main`; Copilot works on its own branches and opens PRs, never pushes to `main`.
+- **Workflows on Copilot PRs** may need a human to approve the run before they start. Check
+  how this behaves in the repo and budget a click per PR.
+- **No secrets** in setup steps. Third-party reference data comes only from the manifest
+  (see `docs/experiments.md` once written).
+
+---
+
+## B. Browser lab: spreadsheet / tracker interface
+
+A static web app for designing and testing kick/percussion patches with dense, keyboard-first
+tables instead of knobs. Hosted free on GitHub Pages; no backend; state lives in the browser
+and in exported JSON.
+
+### B.1 Goals and non-goals
+
+Goals: see every parameter, connection and mapping at once; edit with spreadsheet and tracker
+muscle memory; run the same objective metrics as CI; load references and see error visually.
+Non-goals (v1): mobile UI, accounts/cloud sync, plugin hosting, a general DAW.
+
+### B.2 Stack
+
+| Layer | Choice | Reason |
+|-------|--------|--------|
+| App | TypeScript + Vite, minimal UI framework (Preact) | Small bundle, fast builds |
+| Grid | Custom **canvas** grid with virtual scrolling | Density and speed; DOM tables get slow beyond ~10k cells |
+| Audio | `AudioWorklet`; DSP in TS first, then Rust→WASM (`kd-dsp`, wasm32 + SIMD) | JS port lets experiments start now; WASM later gives parity with the Pi engine |
+| Metrics | JS port of `kdeval` metrics, verified against Python **golden vectors** | Same objective scores in browser and CI |
+| Heavy jobs (fitting, sweeps) | Web Workers | Keep UI and audio responsive |
+| Persistence | IndexedDB + JSON import/export + URL hash for small patches | No backend |
+| Tests | Vitest (logic), Playwright headless Chromium (UI, screenshots) | Runs free in Actions |
+| Hosting | GitHub Pages via `actions/deploy-pages`, from `main` only | Static; check Pages usage limits |
+
+Constraint worth knowing: **GitHub Pages cannot set custom HTTP headers**, so
+`SharedArrayBuffer` (needs COOP/COEP) is unavailable unless a service-worker workaround is
+used. Design the audio path on `postMessage` parameter updates and a single-threaded worklet;
+that is sufficient for 16 voices at control-rate parameter changes.
+
+### B.3 Data model (one source of truth)
+
+A **project** is a set of typed sheets. Every cell holds a raw input (number, text or
+formula) and a computed value.
+
+```
+Project
+ ├─ Instrument[]            name, voices, stroke list
+ │   ├─ Elements sheet      ≤ 10 rows
+ │   ├─ Modes sheet         ≤ 64 rows (modal groups)
+ │   ├─ Matrix sheet        routing: element × element/out
+ │   ├─ Maps sheet          velocity/position/stroke → parameter tables
+ │   └─ Functions sheet     named envelopes and curves
+ ├─ Pattern[]               tracker patterns, song order
+ ├─ Reference[]             clips (synthetic or CC0), metadata
+ └─ Runs[]                  results table of experiments and sweeps
+```
+
+The preset JSON schema is generated from the Rust `serde` types (JSON Schema → TypeScript
+types), so the web app and the Pi engine read the same files.
+
+### B.4 Views (wireframes)
+
+**Elements** — one row per element, dense columns, `▸` = has a mapping function:
+
+```
+ #  type     src      gain   pitch   decay   cutoff   onset   →excite   mute
+ 1  attack   pulse    0.0    —       0.4ms   —        0.0     3,4       ·
+ 2  attack   noise    -12    —       6ms     =B2*3    0.0     —         ·
+ 3  body     modal    0.0    52▸     0.85▸   —        0.0     —         ·
+ 4  body     osc      -6     =C3/2   0.5     —        0.4     —         ·
+ 5  body     duffing  -18    ...
+```
+
+**Modes** — spreadsheet semantics, fill-down, formulas allowed:
+
+```
+ mode  group  ratio                 t60      gain    pos-weight
+ 1     A      1.000                 =$B$1    1.0     =bessel(0,1,pos)
+ 2     A      =bessel_zero(1,1)/2.4048   =D2*0.7  0.8   =bessel(1,1,pos)
+ 3     B      2.136                 =D3*0.5  0.5     ...
+```
+
+**Matrix** — modulation-matrix style, gains in dB, `·` empty:
+
+```
+            el1   el2   el3   el4   out
+ el1 pulse   ·     ·    -6     ·    -∞
+ el2 noise   ·     ·     ·     ·    -12
+ el3 modal   ·     ·     ·    -20    0
+```
+
+**Tracker** — patterns of 16–64 rows, one track per instrument, keyboard note entry:
+
+```
+ row | KICK              | CONGA             | TIMP
+     | note vel pos str  | note vel pos str  | note vel pos str
+ 00  | C-2  7F  --  op   | ---  --  --  --   | ---
+ 04  | C-2  60  --  op   | G-3  50  c0  sl   | ---
+ 08  | ---  --  --  --   | G-3  70  e0  mu   | C-3  7F  20  --
+```
+Lookahead-based features (§13.2 E: fit-to-groove decay, anticipatory swell) read the next row.
+
+**Results** — the experiment table, sortable and filterable like any sheet:
+
+```
+ run  method   ref      mrstft  logmel  env   f0c   t60   cent  atk   heldout  AUC
+ 12   duffing  tom      0.81    4.2     3.1   35    0.12  0.18  2     78.4     0.61
+ 13   osc      tom      0.95    5.0     4.4   120   0.31  0.30  3     64.0     0.78
+```
+
+**Side panel (always visible):** waveform, spectrogram, and overlays of reference vs
+candidate for envelope, pitch track and centroid, plus a **residual spectrogram**
+(candidate − reference). These give objective visual feedback; listening stays optional.
+
+### B.5 Formula and function language
+
+Spreadsheet-style, small and safe (no `eval`; parsed to an AST and compiled to closures):
+
+- References: `B3`, `Elements!C4`, ranges `C2:C9`, named cells `f_end`.
+- Hit variables: `vel`, `pos`, `stroke`, `rnd(seed)`.
+- Functions: `bessel(m,n,r)`, `bessel_zero(m,n)`, `db(x)`, `lerp`, `clamp`, `tilt(i,n,p)` (damping tilt), `env("name", t)`, `semitone(x)`, `hz(note)`.
+- Evaluation: a dependency graph with cycle detection and topological recalculation. Formulas
+  run **per hit at control rate**, producing a flat parameter vector sent to the worklet; they
+  never run per sample. Per-sample shapes come only from built-in envelope types.
+
+### B.6 Interaction
+
+Keyboard first: arrows/Tab to move, `F2`/Enter to edit, `Ctrl+D` fill down, `Ctrl+R` fill
+right, `Ctrl+Z/Y` undo/redo (command log), `Space` play/stop, `Ctrl+Enter` audition the
+selected row, `Ctrl+Shift+F` fit selected parameters to the reference. Copy and paste as
+TSV, so ranges round-trip with Excel and Google Sheets. Column header drag to resize,
+freeze panes, multi-select edit, per-column units and range validation with inline
+red/amber cell states.
+
+### B.7 Experiment integration
+
+- **Reference**: pick a synthetic reference or a verified CC0 clip.
+- **Run**: render the selected instrument for a hit grid, compute all metrics, add a row to
+  Results.
+- **Fit**: SNES in a Web Worker over the selected cells' ranges (same algorithm as `kdeval`).
+- **Compare**: pin two runs; the side panel overlays them.
+- **Export**: results as CSV; patches as JSON; share link for small patches.
+
+### B.8 Milestones
+
+| M | Deliverable | Who | Copilot sessions |
+|---|-------------|-----|-----------------:|
+| M0 | Vite + TS scaffold, Pages deploy workflow, CI (Vitest + Playwright) | Copilot (spec from me) | 1 |
+| M1 | Canvas grid engine: selection, edit, virtual scroll, undo, TSV copy/paste | **Claude Code** (core UX decisions) | 0 |
+| M2 | Formula engine + dependency graph + tests | Copilot | 1 |
+| M3 | Elements/Modes/Matrix sheets bound to a JS audio engine (osc, duffing, modal) | Claude Code + Copilot | 1–2 |
+| M4 | Tracker view + transport + lookahead | Copilot | 1 |
+| M5 | Metrics port with golden-vector tests, Results sheet, side-panel overlays | Copilot | 2 |
+| M6 | Fit/sweep workers; load references; WASM engine swap | Claude Code | 0–1 |
+
+### B.9 Risks
+
+- Formula-engine scope creep: freeze the function list in B.5 for v1.
+- Canvas grids reimplement a lot (IME, accessibility, selection). Mitigation: keep an ARIA
+  live region with the active cell, and keep the model separate from rendering so a DOM
+  fallback is possible.
+- Worklet/main-thread parameter latency without shared memory: acceptable at hit rate.
+- JS and Rust DSP drifting apart: parity tests against `kdeval` golden renders.
+
+---
+
+## C. Current state
+
+Uncommitted-before-this-plan, now committed on `claude/admiring-pascal-2fvxhk` as work in
+progress (not merged to `main`):
+
+- `experiments/kdeval/`: audio loading/normalisation, objective metrics (multi-resolution
+  STFT, log-mel, envelope, lowest-partial pitch track, T60, centroid, attack), five candidate
+  synths (`osc`, `duffing`, `dispersion`, `cycle`, `modal`), four synthetic references
+  (808, 909, FDTD tom, FDTD conga).
+- Verified so far: metrics module runs; pitch tracker is accurate on sines (45–440 Hz) and
+  follows the 909 glide; FDTD references have Bessel-like mode ratios (1 : 1.59 : 2.13).
+
+Known open items:
+
+- FDTD nonlinear tension has **no audible/measurable effect yet**: peak mean-square
+  displacement is ~1e-4 (tom) and ~2e-6 (conga) while `E_REF = 1.0`. Set `E_REF` near the
+  peak so `kappa` is meaningful, then confirm a measurable glide.
+- Still to write: fitter (SNES), adversarial audit, reference manifest and fetch/verify,
+  runner and gate CLI, tests, `docs/experiments.md`, the Actions workflow. Several of these
+  are early Copilot tasks (A.4, rows 2 and 9).
+- Real CC0 references are **not** wired in. The sandbox could not reach Wikimedia Commons or
+  Freesound, so no URLs or hashes could be verified. Candidate sources found by search (to be
+  re-verified by a maintainer): FreePats "World and Rare Percussion" (stated CC0) and some
+  CC0 kits on the SFZ Instruments drum list. No CC0 taiko source was found.
+
+## D. Decisions needed
+
+1. **Confirm the plan and its included credits** on your billing page (the sources I found
+   attach $19 to Copilot Business, with $19 of monthly credits). Then set the spending budget
+   to **$0 beyond the included amount** and turn on usage alerts. Only you can do this.
+2. **Pilot first** (A.4): approve one session on `kd-dsp` part 1. I will write the issue and
+   the instruction file first (no Copilot cost) and read the measured cost back from you.
+3. **App name and scope**: keep "kick-designer lab" and the v1 scope in B.1?
+4. **JS-first engine** for the web app (recommended) versus waiting for the Rust/WASM core.
+5. **Merge to `main`**: this plan and the WIP `experiments/` are only on my branch.

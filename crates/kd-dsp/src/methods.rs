@@ -1,0 +1,423 @@
+//! The five synthesis methods under evaluation, as streaming per-sample sources.
+//!
+//! Parameters are a flat `&[f64]` of *physical* values in the order of the Python `Spec`
+//! (see `spec/golden.json`). Methods whose Python reference peak-normalises over the first
+//! 0.4 s (Duffing, dispersion chirp, modal) do the same here by probing a clone at trigger
+//! time. That costs one 0.4 s render per hit; fine offline, to be moved off the audio thread.
+use libm::{exp, rint, sin, tanh};
+
+use crate::util::{decay_mul, soft_drive, Click, TAU};
+
+pub const MAX_PARAMS: usize = 32;
+const NORM_SECONDS: f64 = 0.4;
+const MAX_SECTIONS: usize = 150;
+const N_CYCLES: usize = 120;
+const K_FREE: usize = 8;
+const N_MODES: usize = 6;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Method {
+    Osc = 0,
+    Duffing = 1,
+    Dispersion = 2,
+    Cycle = 3,
+    Modal = 4,
+}
+
+pub const METHODS: [Method; 5] = [
+    Method::Osc,
+    Method::Duffing,
+    Method::Dispersion,
+    Method::Cycle,
+    Method::Modal,
+];
+
+impl Method {
+    pub fn from_index(i: usize) -> Option<Method> {
+        METHODS.get(i).copied()
+    }
+    pub fn name(self) -> &'static str {
+        ["osc", "duffing", "dispersion", "cycle", "modal"][self as usize]
+    }
+    pub fn n_params(self) -> usize {
+        [8, 7, 9, 25, 22][self as usize]
+    }
+}
+
+fn probe_peak(mut f: impl FnMut() -> f64, n: usize) -> f64 {
+    let mut peak = 0.0f64;
+    for _ in 0..n {
+        let y = f();
+        if y.abs() > peak {
+            peak = y.abs();
+        }
+    }
+    peak
+}
+
+// ---------------------------------------------------------------------------- osc
+#[derive(Clone)]
+struct Osc {
+    sr: f64,
+    phase: f64,
+    f_end: f64,
+    ratio_m1: f64,
+    env: f64,
+    env_mul: f64,
+    amp: f64,
+    amp_mul: f64,
+}
+
+impl Osc {
+    fn new(p: &[f64], sr: f64) -> Self {
+        Osc {
+            sr,
+            phase: 0.0,
+            f_end: p[0],
+            ratio_m1: p[1] - 1.0,
+            env: 1.0,
+            env_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            amp: 1.0,
+            amp_mul: decay_mul(p[3], sr),
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let f = self.f_end * (1.0 + self.ratio_m1 * self.env);
+        self.phase += f / self.sr;
+        let y = sin(TAU * self.phase) * self.amp;
+        self.env *= self.env_mul;
+        self.amp *= self.amp_mul;
+        y
+    }
+}
+
+// ------------------------------------------------------------------------ duffing
+#[derive(Clone)]
+struct Duffing {
+    x: f64,
+    v: f64,
+    c1: f64,
+    c2: f64,
+    nl: f64,
+    dt: f64,
+    gain: f64,
+}
+
+impl Duffing {
+    const OS: usize = 2;
+    fn new(p: &[f64], sr: f64) -> Self {
+        let w0 = TAU * p[0];
+        let mut d = Duffing {
+            x: 0.0,
+            v: w0,
+            c1: 2.0 * p[1] * w0,
+            c2: w0 * w0,
+            nl: p[2],
+            dt: 1.0 / (sr * Self::OS as f64),
+            gain: 1.0,
+        };
+        let mut probe = d.clone();
+        let peak = probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize);
+        d.gain = 1.0 / (peak + 1e-12);
+        d
+    }
+    #[inline]
+    fn step(&mut self) {
+        let a = -self.c1 * self.v - self.c2 * self.x * (1.0 + self.nl * self.x * self.x);
+        self.v += a * self.dt; // semi-implicit (symplectic) Euler
+        self.x += self.v * self.dt;
+    }
+    #[inline]
+    fn core(&mut self) -> f64 {
+        self.step();
+        let out = self.x; // recorded after the first sub-step, like the reference
+        for _ in 1..Self::OS {
+            self.step();
+        }
+        out
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        self.core() * self.gain
+    }
+}
+
+// ---------------------------------------------------------------------- dispersion
+#[derive(Clone)]
+struct Chain {
+    m: usize,
+    a: [f64; MAX_SECTIONS],
+    z: [f64; MAX_SECTIONS],
+}
+
+impl Chain {
+    #[inline]
+    fn tick(&mut self, mut x: f64) -> f64 {
+        for k in 0..self.m {
+            let y = self.a[k] * x + self.z[k];
+            self.z[k] = x - self.a[k] * y;
+            x = y;
+        }
+        x
+    }
+}
+
+#[derive(Clone)]
+struct Dispersion {
+    sr: f64,
+    chain: Chain,
+    pulse_len: usize,
+    n: usize,
+    gain: f64,
+    env: f64,
+    env_mul: f64,
+    tail_f: f64,
+    tail_env: f64,
+    tail_mul: f64,
+    tail_level: f64,
+}
+
+impl Dispersion {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let m = (rint(p[1]) as usize).clamp(1, MAX_SECTIONS);
+        let mut chain = Chain {
+            m,
+            a: [0.0; MAX_SECTIONS],
+            z: [0.0; MAX_SECTIONS],
+        };
+        for k in 0..m {
+            let f = if m > 1 {
+                k as f64 / (m - 1) as f64
+            } else {
+                0.0
+            };
+            chain.a[k] = p[2] + (p[3] - p[2]) * f;
+        }
+        let mut d = Dispersion {
+            sr,
+            chain,
+            pulse_len: ((p[0] * 1e-3 * sr) as usize).max(2),
+            n: 0,
+            gain: 1.0,
+            env: 1.0,
+            env_mul: decay_mul(p[4], sr),
+            tail_f: p[5],
+            tail_env: 1.0,
+            tail_mul: decay_mul(p[6], sr),
+            tail_level: p[7],
+        };
+        let mut probe = d.clone();
+        let peak = probe_peak(|| probe.chirp(), (NORM_SECONDS * sr + 0.5) as usize);
+        d.gain = 1.0 / (peak + 1e-12);
+        d.n = 0;
+        d
+    }
+    #[inline]
+    fn chirp(&mut self) -> f64 {
+        let x = if self.n < self.pulse_len {
+            sin(core::f64::consts::PI * self.n as f64 / self.pulse_len as f64)
+        } else {
+            0.0
+        };
+        self.n += 1;
+        self.chain.tick(x)
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let n = self.n;
+        let c = self.chirp() * self.gain * self.env;
+        let tail = sin(TAU * self.tail_f * n as f64 / self.sr) * self.tail_env * self.tail_level;
+        self.env *= self.env_mul;
+        self.tail_env *= self.tail_mul;
+        c + tail
+    }
+}
+
+// -------------------------------------------------------------------------- cycle
+#[derive(Clone)]
+struct Cycle {
+    bounds: [f64; N_CYCLES + 1],
+    period: [f64; N_CYCLES],
+    amp_lin: [f64; N_CYCLES],
+    m0: f64,
+    kc: f64,
+    ci: usize,
+    n: usize,
+    amp: f64,
+    amp_mul: f64,
+}
+
+impl Cycle {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut c = Cycle {
+            bounds: [0.0; N_CYCLES + 1],
+            period: [0.0; N_CYCLES],
+            amp_lin: [1.0; N_CYCLES],
+            m0: p[4],
+            kc: p[5],
+            ci: 0,
+            n: 0,
+            amp: 1.0,
+            amp_mul: decay_mul(p[3], sr),
+        };
+        for k in 0..N_CYCLES {
+            let f = p[1] + (p[0] - p[1]) * exp(-(k as f64) / p[2]);
+            let mut per = sr / f;
+            if k < K_FREE {
+                per *= 1.0 + p[9 + k];
+                c.amp_lin[k] = libm::pow(10.0, p[17 + k] / 20.0);
+            }
+            c.period[k] = per;
+            c.bounds[k + 1] = c.bounds[k] + per;
+        }
+        c
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let n = self.n as f64;
+        while self.ci < N_CYCLES - 1 && n >= self.bounds[self.ci + 1] {
+            self.ci += 1;
+        }
+        let phi = (n - self.bounds[self.ci]) / self.period[self.ci];
+        let morph = self.m0 * exp(-(self.ci as f64) / self.kc);
+        let s = sin(TAU * phi);
+        let shaped = tanh(4.0 * s) / tanh(4.0);
+        let y = ((1.0 - morph) * s + morph * shaped) * self.amp * self.amp_lin[self.ci];
+        self.amp *= self.amp_mul;
+        self.n += 1;
+        y
+    }
+}
+
+// -------------------------------------------------------------------------- modal
+#[derive(Clone)]
+struct Modal {
+    sr: f64,
+    f0: f64,
+    glide: f64,
+    genv: f64,
+    gmul: f64,
+    ratio: [f64; N_MODES],
+    phase: [f64; N_MODES],
+    amp: [f64; N_MODES],
+    mul: [f64; N_MODES],
+    gain_i: [f64; N_MODES],
+    norm: f64,
+}
+
+impl Modal {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut m = Modal {
+            sr,
+            f0: p[0],
+            glide: p[1],
+            genv: 1.0,
+            gmul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            ratio: [1.0; N_MODES],
+            phase: [0.0; N_MODES],
+            amp: [1.0; N_MODES],
+            mul: [0.0; N_MODES],
+            gain_i: [0.0; N_MODES],
+            norm: 1.0,
+        };
+        for i in 0..N_MODES {
+            if i > 0 {
+                m.ratio[i] = p[4 + i];
+            }
+            m.mul[i] = decay_mul(p[10 + i], sr);
+            m.gain_i[i] = p[16 + i];
+        }
+        let mut probe = m.clone();
+        let peak = probe_peak(|| probe.core(), (NORM_SECONDS * sr + 0.5) as usize);
+        m.norm = 1.0 / (peak + 1e-12);
+        m
+    }
+    #[inline]
+    fn core(&mut self) -> f64 {
+        let g = 1.0 + self.glide * self.genv;
+        let mut x = 0.0;
+        for i in 0..N_MODES {
+            self.phase[i] += self.f0 * self.ratio[i] * g / self.sr;
+            x += self.gain_i[i] * sin(TAU * self.phase[i]) * self.amp[i];
+            self.amp[i] *= self.mul[i];
+        }
+        self.genv *= self.gmul;
+        x
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        self.core() * self.norm
+    }
+}
+
+// ----------------------------------------------------------------------------- hit
+#[derive(Clone)]
+// no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
+#[allow(clippy::large_enum_variant)]
+enum Src {
+    Osc(Osc),
+    Duffing(Duffing),
+    Dispersion(Dispersion),
+    Cycle(Cycle),
+    Modal(Modal),
+}
+
+/// One struck sound: a source, an optional noise click, and the output drive.
+#[derive(Clone)]
+pub struct Hit {
+    src: Src,
+    click: Click,
+    drive: f64,
+    pub age: usize,
+}
+
+impl Hit {
+    /// `p` holds `method.n_params()` physical values. `seed` fixes the click noise.
+    pub fn new(method: Method, p: &[f64], sr: f64, seed: u64) -> Hit {
+        assert!(p.len() >= method.n_params());
+        let (src, click, drive) = match method {
+            Method::Osc => (
+                Src::Osc(Osc::new(p, sr)),
+                Click::new(p[4], p[6], p[5], sr, seed),
+                p[7],
+            ),
+            Method::Duffing => (
+                Src::Duffing(Duffing::new(p, sr)),
+                Click::new(p[3], p[5], p[4], sr, seed),
+                p[6],
+            ),
+            Method::Dispersion => (Src::Dispersion(Dispersion::new(p, sr)), Click::off(), p[8]),
+            Method::Cycle => (
+                Src::Cycle(Cycle::new(p, sr)),
+                Click::new(p[6], p[7], 3000.0, sr, seed),
+                p[8],
+            ),
+            Method::Modal => (
+                Src::Modal(Modal::new(p, sr)),
+                Click::new(p[3], p[4], 3000.0, sr, seed),
+                1.0 + 1e-6,
+            ),
+        };
+        Hit {
+            src,
+            click,
+            drive,
+            age: 0,
+        }
+    }
+
+    #[inline]
+    pub fn tick(&mut self) -> f64 {
+        let y = match &mut self.src {
+            Src::Osc(s) => s.tick(),
+            Src::Duffing(s) => s.tick(),
+            Src::Dispersion(s) => s.tick(),
+            Src::Cycle(s) => s.tick(),
+            Src::Modal(s) => s.tick(),
+        };
+        self.age += 1;
+        soft_drive(y + self.click.tick(), self.drive)
+    }
+}

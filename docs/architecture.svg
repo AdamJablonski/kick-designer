@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1150" width="1600" height="1150" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52606d"/></marker></defs>
+<rect width="1600" height="1150" fill="#ffffff"/>
+<text x="30" y="30" font-size="21" font-weight="700" fill="#1f2933" text-anchor="start">kick-designer: synthesis architecture</text>
+<text x="30" y="50" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">Raspberry Pi 4+  ·  16 voices  ·  ≤ 10 elements per instrument  ·  fully synthesized  ·  Rust  ·  objective (listening-free) evaluation</text>
+<rect x="30" y="66" width="1100" height="98" rx="12" fill="#e8f1fb" stroke="#3b82c4" stroke-width="1.6"/>
+<text x="42" y="86" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">1 · CONTROL</text>
+<text x="157.4" y="86" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">any thread → lock-free queue → audio thread</text>
+<rect x="45" y="94" width="150" height="58" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="55" y="113" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">MIDI in</text>
+<text x="55" y="136" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">notes · velocity · CC</text>
+<rect x="207" y="94" width="262" height="58" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="217" y="113" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Tracker / sequencer</text>
+<text x="217" y="136" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">patterns · BPM · lookahead (next-hit aware)</text>
+<rect x="481" y="94" width="250" height="58" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="491" y="113" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Browser lab (Pages)</text>
+<text x="491" y="136" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">sheets + tracker → preset JSON</text>
+<rect x="743" y="94" width="372" height="58" rx="8" fill="#e8f1fb" stroke="#3b82c4" stroke-width="1.4"/>
+<text x="753" y="113" font-size="13" font-weight="700" fill="#1d4f7c" text-anchor="start">Hit event</text>
+<text x="753" y="136" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">velocity · strike position · stroke · pitch · seed · time</text>
+<path d="M195 123 L207 123" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M469 123 L481 123" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M731 123 L743 123" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M580 164 L580 182" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<text x="588" y="177" font-size="11" font-weight="600" fill="#52606d" text-anchor="start">hit</text>
+<rect x="30" y="184" width="1100" height="138" rx="12" fill="#f1e9fb" stroke="#7e57c2" stroke-width="1.6"/>
+<text x="42" y="204" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">2 · PER-HIT PARAMETER MAPPING</text>
+<text x="326.6" y="204" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">control rate · once per hit · never per sample</text>
+<rect x="45" y="212" width="205" height="100" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="55" y="231" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">ParamMap tables</text>
+<text x="55" y="254" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">bilinear: velocity × position</text>
+<text x="55" y="269" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">per stroke; per element:</text>
+<text x="55" y="284" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">gain · pitch · decay</text>
+<text x="55" y="299" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">cutoff · onset · excite</text>
+<rect x="260" y="212" width="205" height="100" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="270" y="231" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Physical rules</text>
+<text x="270" y="254" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Bessel strike weights</text>
+<text x="270" y="269" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">contact time ← hardness</text>
+<text x="270" y="284" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">glide depth ← velocity</text>
+<text x="270" y="299" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">mute = damping scale</text>
+<rect x="475" y="212" width="205" height="100" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="485" y="231" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Random spread</text>
+<text x="485" y="254" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">seeded per hit:</text>
+<text x="485" y="269" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">± cents · decay · cutoff</text>
+<text x="485" y="284" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">onset offset 0–3 ms</text>
+<text x="485" y="299" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">= round-robin, no samples</text>
+<rect x="690" y="212" width="205" height="100" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="700" y="231" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Learned per-hit model</text>
+<text x="700" y="254" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">(optional, tiny MLP)</text>
+<text x="700" y="269" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">inputs: Δt, ringing energy,</text>
+<text x="700" y="284" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">last hit · outputs: params</text>
+<text x="700" y="299" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">flams / rolls with memory</text>
+<rect x="905" y="212" width="205" height="100" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="915" y="231" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Kit &amp; instance state</text>
+<text x="915" y="254" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">head drift · unique head</text>
+<text x="915" y="269" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">sympathy level</text>
+<text x="915" y="284" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">lookahead: fit-to-groove</text>
+<text x="915" y="299" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">decay · pre-hit swell</text>
+<path d="M580 322 L580 342" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<text x="590" y="336" font-size="11" font-weight="600" fill="#52606d" text-anchor="start">parameter vector per element</text>
+<rect x="30" y="344" width="1100" height="372" rx="12" fill="#fff3e0" stroke="#e08a1e" stroke-width="1.6"/>
+<text x="42" y="364" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">3 · VOICE ×16</text>
+<text x="176.2" y="364" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">audio thread · core 0 · 48 kHz f32 · 64–128-sample blocks · SCHED_FIFO · NEON · flush-to-zero</text>
+<rect x="45" y="372" width="650" height="330" rx="10" fill="#ffffff" stroke="#8a8f98" stroke-width="1.2" stroke-dasharray="5 3"/>
+<text x="57" y="392" font-size="12.5" font-weight="700" fill="#1f2933" text-anchor="start">ELEMENTS  (≤ 10 per instrument, each: source → envelope → SVF → gain → onset delay)</text>
+<rect x="55" y="404" width="305" height="252" rx="8" fill="#ffe3b8" stroke="#e08a1e" stroke-width="1.4"/>
+<text x="65" y="423" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">ATTACK sources  (0–30 ms)</text>
+<text x="65" y="448.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· half-sine pulse (width = hardness)</text>
+<text x="65" y="466.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· filtered / velvet noise burst</text>
+<text x="65" y="483.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· FM burst (high index, fast decay)</text>
+<text x="65" y="501.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· mini-modal: 3–6 high modes (rim, wood)</text>
+<text x="65" y="518.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· wavelet scale-envelope noise</text>
+<text x="65" y="536.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· pulsar / FOF grains</text>
+<text x="65" y="553.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· Hertz mallet / hand (with body feedback)</text>
+<text x="65" y="571.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· rendered buffer ≤ 100 ms</text>
+<text x="65" y="588.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">    (simulated on the Pi, see right)</text>
+<rect x="370" y="404" width="315" height="252" rx="8" fill="#ffd08a" stroke="#e08a1e" stroke-width="1.4"/>
+<text x="380" y="423" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">BODY sources  (tonal, decaying)</text>
+<text x="380" y="448.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· analog osc + 2-stage pitch env (909)</text>
+<text x="380" y="466.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· pinged resonator + onset bend (808)</text>
+<text x="380" y="483.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· FM 2-op, membrane ratios</text>
+<text x="380" y="501.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· modal bank ≤ 64 modes (SoA, NEON)</text>
+<text x="380" y="518.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· Duffing oscillator (glide from physics)</text>
+<text x="380" y="536.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· dispersion chain: click → chirp</text>
+<text x="380" y="553.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· cycle list: per-cycle period/shape</text>
+<text x="380" y="571.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· short FDN shell (wood, ceramic)</text>
+<text x="380" y="588.5" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· Karplus–Strong · Helmholtz · graph drum</text>
+<text x="380" y="606.0" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· scanned / Chebyshev self-darkening</text>
+<text x="57" y="676" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">Re-strike adds energy to ringing state (no reset) · choke/mute damps modes · mode cap 64 per voice</text>
+<text x="57" y="694" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">Allocator: same-note reuse · steal quietest with 2–5 ms fade · denormals flushed</text>
+<rect x="708" y="372" width="200" height="330" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="718" y="391" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Routing matrix</text>
+<text x="718" y="414" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">element × element / out, dB</text>
+<text x="718" y="429" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="718" y="444" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· direct mix</text>
+<text x="718" y="459" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· excite another element</text>
+<text x="718" y="474" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">  (strike → body)</text>
+<text x="718" y="489" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· quadratic coupling</text>
+<text x="718" y="504" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">  (high-mode 'bloom')</text>
+<text x="718" y="519" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">· send to kit bus</text>
+<text x="718" y="534" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="718" y="549" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">attack/body split is just</text>
+<text x="718" y="564" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">this matrix: one module,</text>
+<text x="718" y="579" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">many roles (909 click vs</text>
+<text x="718" y="594" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">808 exciter)</text>
+<rect x="920" y="372" width="195" height="330" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="930" y="391" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Shaper (per voice)</text>
+<text x="930" y="414" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="930" y="429" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">drive: tanh / asym</text>
+<text x="930" y="444" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">2–4× oversampled</text>
+<text x="930" y="459" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">(or ADAA)</text>
+<text x="930" y="474" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="930" y="489" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">tone SVF / EQ</text>
+<text x="930" y="504" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="930" y="519" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">VCA + choke / mute</text>
+<text x="930" y="534" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="930" y="549" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">velocity → more than</text>
+<text x="930" y="564" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">level: brightness,</text>
+<text x="930" y="579" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">glide depth, decay</text>
+<path d="M695 537 L708 537" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M908 537 L920 537" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M580 716 L580 740" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<rect x="30" y="742" width="1100" height="82" rx="12" fill="#eceff1" stroke="#607d8b" stroke-width="1.6"/>
+<text x="42" y="762" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">4 · OUTPUT</text>
+<rect x="45" y="774" width="150" height="44" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="55" y="793" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Σ voices</text>
+<text x="55" y="816" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">16 + release tails</text>
+<rect x="207" y="774" width="420" height="44" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="217" y="793" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Kit bus (sympathetic)</text>
+<text x="217" y="816" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">low-passed kit energy → always-on modes · wire buzz</text>
+<rect x="639" y="774" width="180" height="44" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="649" y="793" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Master</text>
+<text x="649" y="816" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">limiter · meters</text>
+<rect x="831" y="774" width="284" height="44" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="841" y="793" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Audio out</text>
+<text x="841" y="816" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">ALSA / JACK · I²S or USB DAC</text>
+<path d="M195 796 L207 796" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M627 796 L639 796" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M819 796 L831 796" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<rect x="1155" y="66" width="415" height="758" rx="12" fill="#e6f4ea" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="1167" y="86" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">BACKGROUND WORKERS</text>
+<text x="1348.2" y="86" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">cores 1–3 · never in the audio thread</text>
+<rect x="1170" y="100" width="385" height="118" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="119" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">In-place renderer (physical simulation)</text>
+<text x="1180" y="142" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">2D FDTD membrane, nonlinear (Kirchhoff) tension</text>
+<text x="1180" y="157" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Hertz mallet · lumped kettle / shell / 2nd head air</text>
+<text x="1180" y="172" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">'freeze': render any live element with</text>
+<text x="1180" y="187" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">expensive settings (200 modes, 8× oversampling)</text>
+<rect x="1170" y="232" width="385" height="66" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="251" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Job queue + cache</text>
+<text x="1180" y="274" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">newest request wins · old buffer plays meanwhile</text>
+<text x="1180" y="289" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">disk cache key = hash(params, seed, version)</text>
+<rect x="1170" y="312" width="385" height="66" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="331" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Atomic buffer swap  → rendered-buffer sources</text>
+<text x="1180" y="354" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">pointer publish → picked up at next hit</text>
+<text x="1180" y="369" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">old buffers freed off the audio thread</text>
+<rect x="1170" y="392" width="385" height="92" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="411" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Mode &amp; atom analysis</text>
+<text x="1180" y="434" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">STFT peak tracking · ESPRIT · matching pursuit</text>
+<text x="1180" y="449" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">→ mode tables, atom lists, cycle lists → BODY</text>
+<text x="1180" y="464" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">(input: simulation renders, not recordings)</text>
+<rect x="1170" y="498" width="385" height="80" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="517" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">On-device fitting (optional)</text>
+<text x="1180" y="540" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">SNES vs small reference grid (3×3 hits)</text>
+<text x="1180" y="555" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">→ ParamMap tables (stage 2) · STFT + log-mel</text>
+<rect x="1170" y="592" width="385" height="156" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="611" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Experiment track (prototype → keep or drop)</text>
+<text x="1180" y="634" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Duffing kick · dispersion kick · cycle-by-cycle</text>
+<text x="1180" y="649" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">atomic decomposition · wavelet noise</text>
+<text x="1180" y="664" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">FDN shell · scanned synthesis · pulsar / FOF</text>
+<text x="1180" y="679" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Chebyshev · graph drums · tempo-aware hits</text>
+<text x="1180" y="694" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">'wrong' physics batch · sympathetic kit</text>
+<text x="1180" y="709" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="1180" y="724" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">keep a method if it wins the objective gate</text>
+<text x="1180" y="739" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">or does something no conventional patch can</text>
+<rect x="1170" y="758" width="385" height="48" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="1180" y="777" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Core plan (Pi 4)</text>
+<text x="1180" y="800" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">core 0: audio · cores 1–3: render, analysis, UI, MIDI</text>
+<path d="M1363 218 L1363 232" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M1363 298 L1363 312" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M1155 345 L1131 345" stroke="#2e8b57" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M1155 538 L1139 538 L1139 262 L1131 262" stroke="#2e8b57" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M1155 440 L1147 440 L1147 480 L1131 480" stroke="#2e8b57" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<rect x="30" y="842" width="1100" height="190" rx="12" fill="#fde8ec" stroke="#c2185b" stroke-width="1.6"/>
+<text x="42" y="862" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">5 · kdeval — objective evaluation</text>
+<text x="364.2" y="862" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">Python · no listening · runs in GitHub Actions (free runners, public repo)</text>
+<rect x="45" y="872" width="190" height="150" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="55" y="891" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">References</text>
+<text x="55" y="914" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">synthetic (CC0 by construction):</text>
+<text x="55" y="929" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">808 · 909 · FDTD tom · conga</text>
+<text x="55" y="944" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">· loose-skin drum</text>
+<text x="55" y="959" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="55" y="974" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">real: CC0 / public-domain only,</text>
+<text x="55" y="989" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">hash-pinned manifest,</text>
+<text x="55" y="1004" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">maintainer-verified</text>
+<rect x="245" y="872" width="190" height="150" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="255" y="891" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Candidates</text>
+<text x="255" y="914" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">osc (baseline) · Duffing</text>
+<text x="255" y="929" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">dispersion · cycle · modal</text>
+<text x="255" y="944" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="255" y="959" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">each = parameter vector</text>
+<text x="255" y="974" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">in [0,1]^d → clip</text>
+<text x="255" y="989" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">same Rust parameters</text>
+<text x="255" y="1004" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">after porting</text>
+<rect x="445" y="872" width="190" height="150" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="455" y="891" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Fit</text>
+<text x="455" y="914" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">SNES (gradient-free)</text>
+<text x="455" y="929" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">loss uses FIT metrics only:</text>
+<text x="455" y="944" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">multi-res STFT + log-mel</text>
+<text x="455" y="959" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="455" y="974" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">plain vs adversarial</text>
+<text x="455" y="989" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">refinement at equal</text>
+<text x="455" y="1004" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">evaluation budget</text>
+<rect x="645" y="872" width="190" height="150" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="655" y="891" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Held-out metrics</text>
+<text x="655" y="914" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">envelope · lowest-partial</text>
+<text x="655" y="929" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">pitch track · T60 · centroid</text>
+<text x="655" y="944" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">attack · octave-band timbre</text>
+<text x="655" y="959" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">→ geometric score 0–100</text>
+<text x="655" y="974" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="655" y="989" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">never optimised directly</text>
+<rect x="845" y="872" width="270" height="150" rx="8" fill="#ffffff" stroke="#8a8f98" stroke-width="1.4"/>
+<text x="855" y="891" font-size="13" font-weight="700" fill="#1f2933" text-anchor="start">Adversarial critic + gate</text>
+<text x="855" y="914" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">small MLP on log-mel, retrained fresh;</text>
+<text x="855" y="929" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">AUC≈0.5 = indistinguishable within</text>
+<text x="855" y="944" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">natural hit-to-hit variation</text>
+<text x="855" y="959" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">(calibrated on controls)</text>
+<text x="855" y="974" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start"></text>
+<text x="855" y="989" font-size="11" font-weight="400" fill="#1f2933" text-anchor="start">gate: score ≥ baseline − tolerance</text>
+<path d="M235 947 L245 947" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M435 947 L445 947" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M635 947 L645 947" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<path d="M835 947 L845 947" stroke="#52606d" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>
+<rect x="1155" y="842" width="415" height="190" rx="12" fill="#fff9db" stroke="#a08a00" stroke-width="1.6"/>
+<text x="1167" y="862" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">6 · BROWSER LAB</text>
+<text x="1320.0" y="862" font-size="11.5" font-weight="400" fill="#52606d" text-anchor="start">static, GitHub Pages</text>
+<text x="1170" y="886" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Sheets: Elements · Modes · Matrix · Maps · Functions</text>
+<text x="1170" y="902" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">Tracker patterns · Results table (sortable)</text>
+<text x="1170" y="918" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">formula engine: =bessel_zero(1,1)/2.4048, vel, pos</text>
+<text x="1170" y="934" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">TSV copy/paste with Excel · undo · keyboard-first</text>
+<text x="1170" y="950" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">engine: TS in AudioWorklet now → WASM (kd-dsp) later</text>
+<text x="1170" y="966" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">side panel: overlays + residual spectrogram</text>
+<text x="1170" y="982" font-size="11.5" font-weight="400" fill="#1f2933" text-anchor="start">same metrics in JS, checked against Python vectors</text>
+<text x="1170" y="1002" font-size="11.5" font-weight="700" fill="#1f2933" text-anchor="start">preset JSON schema generated from Rust types</text>
+<rect x="30" y="1050" width="1540" height="84" rx="12" fill="#ffffff" stroke="#8a8f98" stroke-width="1.6"/>
+<text x="42" y="1070" font-size="14" font-weight="700" fill="#1f2933" text-anchor="start">Rust workspace  (one codebase for engine, renderer and tools)</text>
+<text x="44" y="1094" font-size="13" font-weight="700" fill="#8a4b00" text-anchor="start">kd-dsp</text>
+<text x="44" y="1112" font-size="11" font-weight="400" fill="#52606d" text-anchor="start">no_std blocks: env, osc, SVF, resonator, modal SoA</text>
+<text x="349" y="1094" font-size="13" font-weight="700" fill="#8a4b00" text-anchor="start">kd-engine</text>
+<text x="349" y="1112" font-size="11" font-weight="400" fill="#52606d" text-anchor="start">elements, ElementVoice, maps, allocator, kit bus</text>
+<text x="654" y="1094" font-size="13" font-weight="700" fill="#8a4b00" text-anchor="start">kd-render</text>
+<text x="654" y="1112" font-size="11" font-weight="400" fill="#52606d" text-anchor="start">FDTD, mode analysis, fitting, cache, job queue</text>
+<text x="959" y="1094" font-size="13" font-weight="700" fill="#8a4b00" text-anchor="start">kd-app</text>
+<text x="959" y="1112" font-size="11" font-weight="400" fill="#52606d" text-anchor="start">Pi host: ALSA/JACK, MIDI, priority, core pinning</text>
+<text x="1264" y="1094" font-size="13" font-weight="700" fill="#8a4b00" text-anchor="start">kd-lab</text>
+<text x="1264" y="1112" font-size="11" font-weight="400" fill="#52606d" text-anchor="start">CLI: render to WAV, sweeps, A/B sets</text>
+</svg>

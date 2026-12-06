@@ -1,0 +1,12 @@
+[package]
+name = "kd-dsp"
+description = "Allocation-free DSP blocks and synthesis methods for kick/percussion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libm = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
