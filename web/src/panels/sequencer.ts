@@ -1,9 +1,10 @@
 // Sequencer panel: pattern buttons, chain, the 16-step grid (note, velocity, probability, ratchet, nudge,
 // p-locks) and pattern tools. Playback lives in transport.ts; this only edits `lab.seq`.
+import { Recorder, capture } from '../capture';
 import { noteLabel } from '../notes';
 import { PATTERN_NAMES, Step, newPattern } from '../seq';
 import { changed, lab, setEdit, syncLocks } from '../state';
-import { $, attachDrag, cell, clamp, num, rng } from '../ui';
+import { $, attachDrag, cell, clamp, num, rng, status } from '../ui';
 
 const pat = () => lab.seq.patterns[lab.seq.edit];
 
@@ -126,5 +127,19 @@ export function bindSequencer() {
       st.locks = undefined;
     });
     renderSeq(); changed();
+  };
+}
+
+/** Capture button: the last played phrase becomes patterns A.. and the chain (other patterns stay). */
+export function bindCapture(rec: Recorder) {
+  $('seqcap').onclick = () => {
+    const keep = $<HTMLInputElement>('capbpm').checked;
+    const c = capture(rec.phrase(), { bpm: keep ? lab.seq.bpm : undefined, hintBpm: lab.seq.bpm, feel: $<HTMLInputElement>('capfeel').checked });
+    if (!c) { status('capture: play at least two hits first (keys or MIDI)'); return; }
+    if (lab.edit.kind === 'lock') setEdit({ kind: 'base' });
+    c.patterns.forEach((p, i) => (lab.seq.patterns[i] = p));
+    lab.seq.bpm = c.bpm; lab.seq.chain = c.chain; lab.seq.edit = 0;
+    renderSeq(); changed();
+    status(`captured ${c.hits} hits · ${c.bars} bar${c.bars > 1 ? 's' : ''}${c.dropped ? ` (first 4 kept, ${c.dropped} hits dropped)` : ''} · ${c.bpm} BPM ${c.detected ? 'detected' : 'kept'} · chain ${c.chain} · timing off the grid by ${(c.error * 100).toFixed(0)} % of a 16th on average`);
   };
 }

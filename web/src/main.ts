@@ -4,12 +4,13 @@
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
 import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch } from './engine';
 import { ClockTempo, connectMidi } from './midi';
-import { noteLabel, noteName } from './notes';
+import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindKit, presetSound, renderKit } from './panels/kit';
 import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
 import { bindResults } from './panels/results';
-import { bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
+import { bindCapture, bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
+import { Recorder } from './capture';
 import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
@@ -122,15 +123,24 @@ function trackNote(note: number, id: string) {
   } else lab.chord = [note];
   lastOnset = now; held.add(id); showLastNote();
 }
-function playKey(note: number, velocity = lab.vel) {
+/** Every hit played by hand (keys, MIDI, Space / Hit), for rhythm capture. */
+const recorder = new Recorder();
+/** Play a note; `shift` = ghost note (75 % velocity, slightly varied sound). */
+function playKey(note: number, velocity = lab.vel, shift = false) {
   const slot = lab.kitOn ? lab.kit[note] : undefined;
-  status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}`);
-  audition(noteSound(note), velocity);
+  const vel = shift ? velocity * GHOST_VEL : velocity;
+  recorder.push({ t: performance.now() / 1000, note, vel });
+  status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}${shift ? ` · ghost (Shift): vel ${vel.toFixed(2)}` : ''}`);
+  audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
   if (lab.aphex.on || slot) schedulePreview(60, true);
 }
-/** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step). */
+/** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step).
+ *  Always recorded for rhythm capture, under the note that sound belongs to. */
 function hit() {
-  if (lab.edit.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); audition(noteSound(0)); }
+  const e = lab.edit;
+  const note = e.kind === 'slot' ? e.note : e.kind === 'lock' ? lab.seq.patterns[e.pattern].steps[e.step].note : 0;
+  recorder.push({ t: performance.now() / 1000, note, vel: lab.vel });
+  if (e.kind === 'base') { lab.chord = [0]; lastOnset = 0; held.clear(); showLastNote(); audition(noteSound(0)); }
   else audition(previewSound());
 }
 $('hit').onclick = hit;
@@ -173,7 +183,7 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (e.repeat) return;
   const note = k + 12 * (Math.round(+oct.value) || 0);
-  trackNote(note, e.code); playKey(note);
+  trackNote(note, e.code); playKey(note, lab.vel, e.shiftKey);
 });
 // A focused button would otherwise also "click" on Space release.
 addEventListener('keyup', e => {
@@ -289,7 +299,7 @@ attachDrag(master, linDrag(0.05, 2));
 attachDrag(vel, linDrag(0.05, 1));
 
 // ---- build ------------------------------------------------------------------------------------------
-bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindKit(); bindMods();
+bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();
 preview();

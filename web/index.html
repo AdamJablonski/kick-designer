@@ -44,7 +44,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <button class="go" id="hit">Hit (space)</button>
 <span id="lastnote" title="The note the next export is rendered at (the last note you played)"></span><button id="wav" title="Download current sound, 24-bit">WAV</button><button id="aiff">AIFF</button>
 <label title="Peak-normalise exports to -1 dBFS"><input type="checkbox" id="norm"> norm</label>
-<label title="Keys A W S E D F T G Y H U J K O L play chromatically; Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
+<label title="Keys A W S E D F T G Y H U J K O L play chromatically (with Shift: ghost note, 75 % velocity, slightly varied); Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
 <label title="Pitch scaling for keys and sequencer notes: 100 % = 12 notes per octave, 50 % = quarter tones, 0 % = all keys same pitch, negative = inverted">pitch <input id="pscale" type="number" min="-400" max="400" step="1" value="100" style="width:52px">%</label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
 <label>master <input id="master" type="number" min="0.05" max="2" step="0.05" value="0.7" style="width:56px"></label>
@@ -63,7 +63,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <span id="patbtns" title="Pattern being edited"></span>
 <label title="Play order, e.g. AABC (one bar each)">chain <input id="chain" type="text" value="A" style="width:64px;cursor:text"></label>
 <select id="copyto" title="Copy the edited pattern to"></select><button id="copybtn">Copy</button>
-<button id="seqrnd" title="Random pattern with a few random notes">Random</button><button id="seqclear">Clear</button>
+<button id="seqrnd" title="Random pattern with a few random notes">Random</button><button id="seqclear">Clear</button><button id="seqcap" class="go" title="Turn what you just played (keys / MIDI, up to 4 bars, ended by a 2.5 s pause) into patterns: tempo, bar line, 16th quantising, ratchets for rolls; repeated bars share a pattern">Capture</button><label title="Use the current BPM instead of detecting the tempo"><input type="checkbox" id="capbpm"> keep BPM</label><label title="Keep your timing offsets from the grid as step nudge (otherwise strictly quantised)"><input type="checkbox" id="capfeel"> feel</label>
 <button id="seqwav" title="Seamless loop of the whole chain, 24-bit 48 kHz stereo">Loop WAV</button>
 <span class="sep"></span>
 <label title="Every note (key or step note) gets its own deterministic variation of the patch, so several different drums play at once"><input type="checkbox" id="aphex"> <b>Aphex mode</b></label>
