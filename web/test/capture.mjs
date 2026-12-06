@@ -70,6 +70,13 @@ const check = (name, cond, info) => { if (!cond) fail.push(`${name}: ${JSON.stri
   const st = c.patterns[0].steps;
   check('notes and ghost velocity', st[4].note === 1 && st[8].vel === 0.68 && st[12].note === 3, st.filter(s => s.on));
 }
+// 7b. Shift (ghost) hits keep their flag; a bar differing only in ghost hits is a separate pattern
+{
+  const ps = play([0, 4, 8, 12, 16, 20, 24, 28], 120, 0.002);
+  ps.forEach((p, i) => { if (i === 2 || i === 6) p.ghost = i === 6; });
+  const c = capture(ps, { bpm: 120 });
+  check('ghost flag captured', c.patterns[0].steps[8].ghost === undefined && c.chain === 'AB' && c.patterns[1].steps[8].ghost === true && c.patterns[1].steps[0].ghost === undefined, c.patterns.map(p => p.steps.map(s => !!s.ghost)));
+}
 // 8. longer than 4 bars: the first 4 are kept, the rest counted
 {
   const steps = Array.from({ length: 6 * 16 / 4 }, (_, i) => i * 4).map((s, i) => s + (i % 4 === 3 && Math.floor(i / 4) % 2 ? 2 : 0));

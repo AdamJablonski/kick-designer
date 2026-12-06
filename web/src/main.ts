@@ -129,7 +129,7 @@ const recorder = new Recorder();
 function playKey(note: number, velocity = lab.vel, shift = false) {
   const slot = lab.kitOn ? lab.kit[note] : undefined;
   const vel = shift ? velocity * GHOST_VEL : velocity;
-  recorder.push({ t: performance.now() / 1000, note, vel });
+  recorder.push({ t: performance.now() / 1000, note, vel, ghost: shift });
   status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}${shift ? ` · ghost (Shift): vel ${vel.toFixed(2)}` : ''}`);
   audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
   if (lab.aphex.on || slot) schedulePreview(60, true);
@@ -258,7 +258,7 @@ $('seqwav').onclick = async () => {
   const off = await getExporter(), chain = chainOf(lab.seq), bar = barDur(lab.seq.bpm), len = chain.length * bar;
   const events: SeqEvent[] = [];
   for (let pass = 0; pass < 2; pass++) chain.forEach((p, k) => {
-    for (const h of barHits(lab.seq, p, Math.random)) events.push({ t: pass * len + k * bar + h.t, sound: noteSound(h.note, h.locks), velocity: h.vel });
+    for (const h of barHits(lab.seq, p, Math.random)) events.push({ t: pass * len + k * bar + h.t, sound: noteSound(h.note, h.locks, h.ghost), velocity: h.vel });
   });
   const out = off.renderEvents(lab.spec, events, lab.bus, lab.master, 2 * len);
   const peak = off.lastPeak; showPeak(peak);

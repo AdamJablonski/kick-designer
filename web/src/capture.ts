@@ -4,7 +4,7 @@
 import { PATTERNS, PATTERN_NAMES, Pattern, STEPS, Step, newPattern, newStep } from './seq';
 import { clamp } from './util';
 
-export interface Played { t: number; note: number; vel: number }
+export interface Played { t: number; note: number; vel: number; /** Played with Shift (ghost note). */ ghost?: boolean }
 
 /** A silence at least this long ends a phrase; capture uses the last phrase. */
 export const PHRASE_GAP = 2.5;
@@ -126,6 +126,7 @@ export function capture(played: Played[], o: CaptureOptions = {}): Captured | nu
     const st: Step = newStep(true);
     const loud = idx.reduce((a, b) => (ev[b].vel > ev[a].vel ? b : a), idx[0]);
     st.note = ev[loud].note;
+    st.ghost = ev[loud].ghost ? true : undefined; // the loudest hit decides, like note and nudge
     st.vel = +clamp(Math.max(...idx.map(i => ev[i].vel)), 0.05, 1).toFixed(2);
     st.ratchet = clamp(idx.length, 1, 4);
     st.nudge = o.feel ? +clamp(e[loud], -0.5, 0.5).toFixed(2) : 0; // timing of the loudest hit, like note and velocity
@@ -133,7 +134,7 @@ export function capture(played: Played[], o: CaptureOptions = {}): Captured | nu
   }
 
   // repeated bars share a pattern (same steps on, same notes, same ratchets)
-  const sig = (p: Pattern) => p.steps.map(s => (s.on ? `${s.note}:${s.ratchet}` : '-')).join(',');
+  const sig = (p: Pattern) => p.steps.map(s => (s.on ? `${s.note}:${s.ratchet}${s.ghost ? "g" : ""}` : "-")).join(',');
   const patterns: Pattern[] = [], chain: number[] = [], sigs: string[] = [], counts: number[] = [];
   for (const p of raw) {
     const j = sigs.indexOf(sig(p));

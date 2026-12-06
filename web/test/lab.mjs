@@ -180,6 +180,14 @@ if (Math.abs(bpmNow - 120) > 1) fail.push('captured tempo ' + bpmNow);
 if (capSteps !== '0,2,4,6,8,10,12,14') fail.push('captured steps ' + capSteps);
 if (noteRow[0] !== '0' || noteRow[2] !== '4' || !(velRow[2] < 0.8 && velRow[0] > 0.8)) fail.push(`captured notes / velocities ${noteRow.slice(0, 4)} ${velRow.slice(0, 4)}`);
 if ((await p.inputValue('#chain')) !== 'AA') fail.push('captured chain ' + await p.inputValue('#chain'));
+// Shift nuances are captured but hidden: the saved sequence marks the hats as ghosts, the grid has no extra control
+{
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+  const j = JSON.parse(fs.readFileSync(await d.path(), 'utf8'));
+  const st = j.seq.patterns[0].steps;
+  if (!(st[2].ghost === true && st[0].ghost !== true && st[4].ghost !== true)) fail.push('ghost flags in saved sequence: ' + JSON.stringify(st.slice(0, 5).map(x => x.ghost)));
+  if ((await p.locator('#seqgrid input').count()) !== 80 || /ghost/i.test(await p.locator('#seqgrid').innerText())) fail.push('ghost flag is visible in the grid');
+}
 
 // 6. results sheet
 await p.click('#analyse');

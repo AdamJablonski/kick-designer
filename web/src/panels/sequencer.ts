@@ -124,7 +124,7 @@ export function bindSequencer() {
       st.prob = i % 4 === 0 || r() < 0.7 ? 1 : +(0.4 + 0.5 * r()).toFixed(2);
       st.ratchet = r() < 0.08 ? 2 + Math.floor(r() * 3) : 1;
       st.nudge = r() < 0.15 ? +((r() - 0.5) * 0.3).toFixed(2) : 0;
-      st.locks = undefined;
+      st.locks = undefined; st.ghost = undefined;
     });
     renderSeq(); changed();
   };

@@ -7,7 +7,7 @@
 import { Bus, Patch, Sound, Spec, cloneSound, defaultBeater, defaultBus, emptyPatch } from './engine';
 import { Kit, PlayContext, resolveNote } from './kit';
 import { BeaterWheel, ModEntry, applyMods, applyWheel, emptyWheel } from './mods';
-import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks } from './notes';
+import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks, ghost } from './notes';
 import { Seq, newSeq } from './seq';
 
 export interface Preset {
@@ -67,7 +67,10 @@ export const playContext = (): PlayContext => ({
   spec: lab.spec, base: effectiveBase(), kit: lab.kit, kitOn: lab.kitOn, aphex: lab.aphex, pitchScale: lab.pitchScale,
 });
 /** What a note plays (kit slot or transposed / varied patch), with optional step locks. */
-export const noteSound = (note: number, locks?: Locks): Sound => resolveNote(playContext(), note, locks);
+export const noteSound = (note: number, locks?: Locks, ghosted = false): Sound => {
+  const s = resolveNote(playContext(), note, locks);
+  return ghosted ? ghost(lab.spec, s, note) : s;
+};
 
 /** The Sound the sound panels edit. */
 export function editing(): Sound {
@@ -96,7 +99,7 @@ export function previewSound(): Sound {
   if (e.kind === 'lock') {
     syncLocks();
     const st = lab.seq.patterns[e.pattern].steps[e.step];
-    return noteSound(st.note, st.locks);
+    return noteSound(st.note, st.locks, st.ghost);
   }
   return lab.aphex.on ? noteSound(lab.chord[0]) : effectiveBase();
 }
