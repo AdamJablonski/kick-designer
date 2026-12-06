@@ -17,6 +17,9 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
   **offline physical simulation rendered to samples** (§12.5) and played back at runtime.
 - **Attack and body may use different methods**: the engine is **modular**, with exciter /
   attack, body and output-shaping modules combined freely per voice.
+- **At most 10 elements per instrument**: each hit is built by dynamically combining
+  ≤ 10 synthesized elements with per-hit parameters (§12.6), instead of choosing among many
+  pre-rendered sample variants.
 
 Sections 1–11 survey all methods, including some that these constraints rule out.
 [Section 12](#12-target-platform--engine-design) applies the constraints.
@@ -1054,6 +1057,7 @@ Notes:
 - **Voice allocation**: 16 voices. Same-note re-strike reuses its voice (drum behavior).
   Stealing picks the quietest voice, with a 2–5 ms fade.
 - **Patch = module choices + parameters**. Instrument recipes in §10 become presets.
+- The ATTACK/BODY slots generalise to a list of up to 10 **elements** per voice (§12.6).
 
 ### 12.4 Method choices per instrument
 
@@ -1144,6 +1148,9 @@ class SimHandoff(Module):
 
 #### Render grid and memory
 
+> The grid below is the brute-force approach. **§12.6 replaces it**: the grid is still
+> rendered offline, but only to *fit* ≤ 10 elements; the renders themselves are not shipped.
+
 Dimensions: velocity × strike position × (pitch) × round-robin variants. Round robins are
 **genuine** variations: render with jittered strike point, mallet mass/stiffness and tiny
 grid perturbations, not copies.
@@ -1199,7 +1206,151 @@ preset (physical params, JSON) ─► renderer (FDTD / mesh, multi-thread or GPU
 - Large transpositions alter timbre and timing. Render more pitches rather than stretch.
 - Adds a second codebase (the renderer) and an asset build step.
 
-### 12.6 Assumptions
+### 12.6 Element-based voices (≤ 10 elements, combined per hit)
+
+Instead of storing many variants (velocity × position × round robin), each instrument is
+described by **at most 10 elements**. Every hit is a weighted, per-hit-parameterised mix of
+those elements. Variation comes from *how* the elements are combined, not from extra
+audio.
+
+#### Why it works
+
+In the linear regime a drum is a sum of modes, and the strike position only changes each
+mode's amplitude (§1.2). If elements are **groups of modes plus the non-modal parts**, then
+position changes are exactly representable as element gains. Velocity is mostly nonlinear
+(brightness, glide), so it maps to element *parameters* (exciter blend, pitch envelope
+depth, filter cutoff) rather than gains.
+
+#### Element definition
+
+An element is one source plus a small, fixed processing chain:
+
+```
+source ─► per-element envelope ─► SVF (cutoff/Q) ─► gain ─► (direct mix | excite other elements)
+   ▲ pitch / rate      ▲ decay scale       ▲ cutoff        ▲ gain       ▲ onset offset (0–3 ms)
+   └──────────── all set per hit from (velocity, position, stroke, random) ──────────────┘
+```
+
+| Source type | Typical use | Ops/sample |
+|-------------|-------------|-----------:|
+| Modal group (2–12 modes, real time) | membrane low/mid/high modes, shell, head-B pair | 20–100 |
+| Oscillator + pitch env (§3) | electronic kick body, sub | ~20 |
+| FM pair (§5) | metallic clicks, electronic toms | ~30 |
+| Noise burst + filter | slap crack, snap, rattle, air | ~25 |
+| Short sample (offline sim render, ≤ 100 ms) | contact transients that real-time models can't produce | ~25 |
+| Helmholtz / single resonator | darbuka body, bass strokes | ~10 |
+
+Rule: **sample elements only for short, non-tonal transients**. Tonal parts are real-time
+modal/osc elements, so one element set covers the whole pitch range and keeps re-strike,
+choke and glide control. Pitched instruments with a wide range (timpani) may need 2–3 pitch
+zones of transient elements.
+
+#### Per-hit parameter mapping
+
+Each element parameter is a function of the hit:
+
+```python
+# hit = (velocity v, position p, stroke s, random seed)
+class ParamMap:
+    table: float[NV][NP]     # e.g. 8 velocities x 5 positions, fitted offline (or hand-set)
+    spread: float            # std dev of per-hit random variation (fitted from variants)
+    def eval(self, hit, rng):
+        return bilinear(self.table, hit.v, hit.p) + self.spread * rng.gauss()
+
+class Element:
+    source; env; svf
+    maps: dict[str, ParamMap]   # gain, pitch, decay_scale, cutoff, onset_offset, excite_gain
+    def trigger(self, hit, rng):
+        prm = {k: m.eval(hit, rng) for k, m in self.maps.items()}
+        self.gain = prm['gain']
+        self.source.trigger(hit, pitch=prm['pitch'], decay_scale=prm['decay_scale'],
+                            delay=prm['onset_offset'])
+        self.svf.set_cutoff(prm['cutoff'])
+
+class ElementVoice(Module):           # replaces fixed ATTACK/BODY slots
+    elements: list[Element]           # len <= 10
+    def trigger(self, hit):
+        rng = Rng(hit.seed)
+        for e in self.elements: e.trigger(hit, rng)
+    def process(self, out, n):
+        out[:] = 0
+        for e in self.elements:       # exciter elements first (routing order fixed at load)
+            e.process(n)
+            out += e.direct_out
+            for target, g in e.routes: target.excite(e.out * g)
+        self.shaper.process(out, out, n)
+```
+
+- **Round robins without samples**: per-hit random offsets on gain, pitch (± a few cents),
+  decay, cutoff and onset offset (± 0.2–1 ms, which changes how elements phase-interact).
+  The size of the variation is the `spread` measured from simulated variants.
+- **Strokes** (open/slap/mute/bass, doum/tek/ka) are extra table dimensions or separate
+  table sets over the *same* elements.
+- Mapping tables are tiny: 10 elements × ~6 params × 40 grid points ≈ 2,400 floats per
+  instrument.
+
+#### Fitting elements to offline simulation
+
+Offline (desktop), using the §12.5 renderer:
+
+1. Render the full grid (velocities × positions × strokes × variants) as reference. These
+   renders are **not shipped**.
+2. Choose the ≤ 10 element definitions. Start from physics (mode groups from the modal
+   analysis, contact transients, noise components), refine by listening and fit error.
+3. For each grid point, fit element parameters to the reference:
+   - gains: linear least squares, given the other parameters;
+   - pitch, decay scale, cutoff, onset offset: nonlinear optimisation (Gauss–Newton, or
+     gradient descent with differentiable DSP versions of the elements);
+   - loss: multi-resolution STFT magnitude loss plus a waveform term over the first
+     ~20 ms, where phase matters for the attack.
+4. Smooth parameters across the grid; store tables. The spread across variants of the same
+   grid point becomes `spread`.
+5. Extract sample elements (transients) as the residual: reference minus fitted
+   real-time elements, over the first 20–100 ms, averaged or clustered to at most 2–3
+   transient elements.
+6. Validate: hold out grid points and variants, compare fit error and listen.
+
+Elements can also be set **by hand** without fitting (electronic kicks, quick prototypes).
+Fitting is what makes 10 elements match a detailed simulation.
+
+#### Example element sets
+
+| # | Taiko | Conga | 909-style kick |
+|---|-------|-------|----------------|
+| 1 | stick contact, hard (sample) | hand contact, soft palm (sample) | pulse click |
+| 2 | stick contact, soft (sample) | hand contact, slap fingers (sample) | HP noise burst |
+| 3 | low modes, head A (modal 2–3, glide) | low modes (modal 3) | osc body + pitch env |
+| 4 | low modes, head B, detuned (modal 2–3) | mid modes (modal 6) | sub sine |
+| 5 | mid modes (modal 8) | high modes (modal 8) | — |
+| 6 | high modes (modal 10) | shell resonance (modal 2) | — |
+| 7 | shell/body (modal 3) | slap crack (noise BP 2–5 kHz) | — |
+| 8 | *kara* rim/wood (modal 4, or sample) | bass-stroke air (single resonator) | — |
+| 9 | hide noise / rattle (noise) | — | — |
+| 10 | air/room tail (low-passed noise) | — | — |
+
+Position → weights of elements 3–6 (Bessel-like); velocity → blend of 1 vs 2, glide depth,
+high-mode cutoff; mute → decay scale on modal elements.
+
+#### Budget
+
+- **Memory**: a few transient sample elements of ≤ 100 ms per instrument (or per pitch zone)
+  ≈ 10–50 KB, plus mapping tables. A whole kit is well under 1 MB, versus 24–800 MB for the
+  sample grid.
+- **CPU**: cap total modes per voice at 64 (§12.1). Worst case ≈ 10 elements with filters
+  plus 64 modes plus OS drive ≈ 900–1,000 ops/sample per voice ≈ 0.75 GFLOP/s for 16 voices.
+  That is one Pi 4 core with NEON, or two to be safe. Typical patches (4–8 elements) are well
+  below this. Confirm in the step-1 benchmark.
+
+#### Limitations
+
+- Linear mixing cannot reproduce interactions between elements (e.g. mode coupling at ff)
+  except as far as per-element parameter maps imitate them.
+- Fit quality depends on the element choice. Some instruments may need all 10.
+- Needs fitting tooling (optimiser, loss, validation) on top of the renderer.
+- Very different strokes can pull the element set in different directions. If 10 shared
+  elements fit badly, allow per-stroke element sets that share the modal elements.
+
+### 12.7 Assumptions
 
 - No recorded audio. Mode tables come from analytical values, hand tuning, or offline
   simulation renders (§12.5). Recordings may still be useful as a listening reference.
@@ -1209,7 +1360,7 @@ preset (physical params, JSON) ─► renderer (FDTD / mesh, multi-thread or GPU
   requirements. The offline renderer can use the same language or Python/NumPy plus a
   compiled kernel.
 
-### 12.7 Roadmap
+### 12.8 Roadmap
 
 1. **Engine skeleton + benchmark**: ALSA/JACK host, voice allocator, module interface, a
    modal bank of 48 modes × 16 voices with OS drive on a Pi 4. Confirms the §12.1 budget
@@ -1223,9 +1374,12 @@ preset (physical params, JSON) ─► renderer (FDTD / mesh, multi-thread or GPU
    detuned head pairs, Helmholtz add-on, mini-modal attack. Conga/timpani/taiko/darbuka
    presets. Mode analysis tool (E).
 6. **#5 Physical modeling, real time**: Hertz `MalletModal` body, Karplus–Strong drum body.
-7. **#5 Physical modeling, offline**: desktop FDTD renderer (nonlinear membrane, mallet,
-   lumped air coupling) → bank builder → `SimHandoff` and simulated-transient modules on
+7. **Element voice** (§12.6): `ElementVoice` with ≤ 10 elements, parameter maps, per-hit
+   random spread. Hand-set element patches first (909 kick, conga).
+8. **#5 Physical modeling, offline**: desktop FDTD renderer (nonlinear membrane, mallet,
+   lumped air coupling) → element fitting tool → mapping tables and transient elements on
    the Pi. Start with one instrument (taiko or timpani, where simulation helps most).
+   `SimHandoff` / sample grid (§12.5) only if fitted elements fall short.
 
 ## 13. References
 
