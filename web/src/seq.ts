@@ -1,7 +1,7 @@
 // Sequencer model: four 16-step patterns (A-D), a chain, and the pure step -> hit expansion shared by the
 // live scheduler (main thread -> worklet) and the loop exporter. Times are in seconds from the bar start.
 import { Locks } from './notes';
-import { clamp } from './ui';
+import { clamp } from './util';
 
 export const STEPS = 16, PATTERNS = 4, PATTERN_NAMES = 'ABCD';
 

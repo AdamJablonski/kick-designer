@@ -1,7 +1,7 @@
 // Pure note-level transforms of a Sound: pitch, Aphex variation, parameter locks. No DOM, no lab state:
 // everything a note needs is passed in, so the live player, the sequencer and the exporters share it.
 import { BEATERS, Beater, Patch, Sound, Spec, cloneSound } from './engine';
-import { clamp, rng } from './ui';
+import { clamp, rng } from './util';
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = (st: number) => NOTE_NAMES[((st % 12) + 12) % 12];

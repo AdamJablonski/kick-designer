@@ -83,7 +83,11 @@ export class Offline {
   static async create(bytes: ArrayBuffer, sr: number): Promise<Offline> {
     const o = new Offline(sr);
     const { instance } = await WebAssembly.instantiate(bytes, {});
-    o.x = instance.exports as any; o.x.kd_init(sr); return o;
+    o.x = instance.exports as any; o.x.kd_init(sr);
+    // the layout is defined twice (here and crates/kd-wasm): fail loudly if they drift apart
+    if (o.x.kd_patch_len() !== ELEMENTS * STRIDE + GLOBALS)
+      throw new Error(`WASM patch layout mismatch: engine.ts packs ${ELEMENTS * STRIDE + GLOBALS} values, kd-wasm expects ${o.x.kd_patch_len()}`);
+    return o;
   }
   /** Peak-normalisation gains (expensive; main thread only). Cached per method+params. */
   private cache = new Map<string, number>();

@@ -1,16 +1,11 @@
-// Small DOM helpers shared by every panel. No lab state lives here.
+// Small DOM helpers shared by every panel. No lab state lives here. Pure helpers live in util.ts.
+import { clamp, num } from './util';
+export { clamp, num, rng } from './util';
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-export function num(v: string, fb: number) { const n = parseFloat(v); return Number.isFinite(n) ? n : fb; }
 export function cell(td: HTMLElement, el: HTMLElement) { td.appendChild(el); return td; }
 export const status = (s: string) => ($('status').textContent = s);
 
-/** Deterministic PRNG (mulberry32): same seed, same stream. */
-export function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 
 /** Drag vertically over a number input to change it (up = more; Shift = fine). A plain click still edits. */
 export function attachDrag(inp: HTMLInputElement, adjust: (v0: number, dy: number, fine: boolean) => number) {

@@ -2,10 +2,8 @@
 // side (Player, Transport, Offline). State lives in state.ts; panels in panels/*; pure models in
 // engine/notes/seq/kit/mods. This file only wires: it owns no data model of its own.
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
-import { Offline, SeqEvent, Sound, Stereo, defaultBeater, defaultReverb, defaults, emptyPatch } from './engine';
-import { kitFromJson, kitToJson } from './kit';
+import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch } from './engine';
 import { ClockTempo, connectMidi } from './midi';
-import { validMods, validWheel } from './mods';
 import { noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindKit, presetSound, renderKit } from './panels/kit';
@@ -14,7 +12,8 @@ import { bindResults } from './panels/results';
 import { bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
 import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
-import { PATTERN_NAMES, barDur, barHits, chainOf, normaliseSeq } from './seq';
+import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
+import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit } from './state';
 import { Transport } from './transport';
 import { $, attachDrag, clamp, download, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
@@ -248,30 +247,10 @@ $('paste').onclick = async () => {
   });
   renderSoundPanels(); changed();
 };
-/** File format v2: the top level (master, beater, reverb, voice, patch) is what kd-host reads; the rest is lab state. */
-$('save').onclick = () => downloadJson({
-  version: 2, name: lab.name, master: lab.master,
-  beater: lab.base.beater, reverb: lab.bus.reverb,
-  voice: { choke: lab.base.choke, steal: lab.bus.steal, duck: lab.bus.duck },
-  patch: lab.base.patch,
-  aphex: lab.aphex, pitch_scale: lab.pitchScale, seq: lab.seq,
-  kit: kitToJson(lab.kit), kit_on: lab.kitOn,
-  mods: { seed: lab.modSeed, entries: lab.mods }, wheel: lab.wheel,
-}, `${safeName(lab.name)}.json`);
+$('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.json`);
 $('load').onclick = () => pickJson(j => {
-  if (!Array.isArray(j.patch)) { status('not a patch file'); return; }
-  const patch = (j.patch as Sound['patch']).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
-  lab.base = { patch, beater: { ...defaultBeater(), ...(j.beater ?? {}) }, choke: +j.voice?.choke || 0 };
-  lab.bus = { reverb: { ...defaultReverb(), ...(j.reverb ?? {}) }, steal: j.voice?.steal === 'quietest' ? 'quietest' : 'oldest', duck: clamp(+j.voice?.duck || 0, 0, 1) };
-  if (Number.isFinite(j.master)) { lab.master = j.master; $<HTMLInputElement>('master').value = String(j.master); }
-  if (typeof j.name === 'string') lab.name = j.name;
-  if (j.aphex) Object.assign(lab.aphex, j.aphex);
-  if (Number.isFinite(j.pitch_scale)) lab.pitchScale = j.pitch_scale > 4 ? j.pitch_scale / 100 : j.pitch_scale; // v1 stored percent
-  lab.seq = normaliseSeq(j.seq) ?? lab.seq;
-  if (j.kit) lab.kit = kitFromJson(j.kit);
-  if (typeof j.kit_on === 'boolean') lab.kitOn = j.kit_on;
-  if (j.mods) { lab.mods = validMods(j.mods.entries, patch.length); lab.modSeed = j.mods.seed ?? 0; }
-  if (j.wheel) lab.wheel = validWheel(j.wheel);
+  if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
+  $<HTMLInputElement>('master').value = String(lab.master);
   showBus(); showNotes(); renderMods(); renderWheel(); renderSeq();
   setEdit({ kind: 'base' });
 });

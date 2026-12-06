@@ -386,5 +386,5 @@ All twelve are in, with these limits:
 | 12 | Results sheet in the lab | Simplified JS metrics, not the full kdeval set |
 
 Lab code layout (web/src): `state.ts` (all lab state, edit context, change hub) · `engine.ts` (types, WASM
-packing, offline renderer) · pure models `notes.ts`, `seq.ts`, `kit.ts`, `mods.ts`, `metrics.ts` · audio
+packing, offline renderer) · pure models `notes.ts`, `seq.ts`, `kit.ts`, `mods.ts`, `metrics.ts`, `patchfile.ts` (saved file schema), `util.ts` · audio
 `player.ts`, `transport.ts`, `midi.ts` · `panels/*` (DOM per panel) · `main.ts` (wiring only).

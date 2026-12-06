@@ -1,7 +1,7 @@
 // Mod table (big knob) and beater wheel: random tables that move parameters when a knob turns. Pure.
 import { BEATERS, Beater, Patch, Spec } from './engine';
 import { fromUnit, toUnit } from './notes';
-import { clamp, rng } from './ui';
+import { clamp, rng } from './util';
 
 export type Curve = 'lin' | 'sq' | 'sin' | 'step';
 export const CURVES: Curve[] = ['lin', 'sq', 'sin', 'step'];
