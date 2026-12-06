@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: [web/**, crates/**, spec/**, .github/workflows/pages.yml]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
