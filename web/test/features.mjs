@@ -54,6 +54,29 @@ if (!/D · \+2 st/.test(st)) fail.push(`key s status: ${st}`);
 await p.keyboard.press('x'); await p.keyboard.press('a'); await p.waitForTimeout(150);
 const st2 = await p.textContent('#status');
 if (!/C · \+12 st/.test(st2)) fail.push(`octave status: ${st2}`);
+// octave keys work right after using a dropdown and a number field (focus must not swallow them)
+await p.fill('#oct', '0'); await p.keyboard.press('Enter');
+await p.selectOption('#preset', '1'); await p.keyboard.press('z');
+if (await p.inputValue('#oct') !== '-1') fail.push('z after select: oct=' + await p.inputValue('#oct'));
+await p.click('#vel'); await p.keyboard.press('x');
+const vel = await p.inputValue('#vel');
+if (await p.inputValue('#oct') !== '0' || vel !== '0.9') fail.push(`x in number field: oct=${await p.inputValue('#oct')} vel=${vel}`);
+await p.keyboard.press('z'); await p.keyboard.press('s'); await p.waitForTimeout(100);
+const lastnote = await p.textContent('#lastnote');
+if (!/^D \(-10 st\)$/.test(lastnote)) fail.push('last note label: ' + lastnote);
+const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
+if (!/_D-10st\.wav$/.test(dl.suggestedFilename())) fail.push('export name: ' + dl.suggestedFilename());
+
+// beater wheel: randomize, turn, waveform changes and the table appears
+await p.selectOption('#preset', { label: 'Tom · felt mallet' }); await p.waitForTimeout(300);
+const bw0 = await p.evaluate(() => document.getElementById('wave').toDataURL());
+await p.click('#brnd');
+const brows = await p.locator('#bmodtable tr').count();
+await p.focus('#bknob'); for (let i = 0; i < 18; i++) await p.keyboard.press('ArrowUp');
+await p.waitForTimeout(500);
+const bw1 = await p.evaluate(() => document.getElementById('wave').toDataURL());
+const bv = await p.textContent('#bkval');
+if (brows < 4 || bw0 === bw1 || bv !== '0.90') fail.push(`beater wheel failed rows=${brows} changed=${bw0 !== bw1} val=${bv}`);
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

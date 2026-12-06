@@ -20,17 +20,18 @@ body.dragging,body.dragging *{user-select:none!important;cursor:ns-resize!import
 td input,td select{width:100%;border:0;background:transparent;text-align:right;padding:2px 6px}
 td.name{text-align:left;padding:2px 6px;color:var(--dim)}tr.sel td{background:var(--sel)}
 td.bar{width:90px;position:relative}td.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);opacity:.35}
-#modpanel{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.mbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:420px}
-#knob{touch-action:none;cursor:ns-resize;outline:none}.kb{fill:var(--cell);stroke:var(--line);stroke-width:2}#knob:focus .kb{stroke:var(--acc)}.kn{stroke:var(--acc);stroke-width:4;stroke-linecap:round}.kt{fill:var(--dim);font-size:11px}
+#modpanel,.modpanel{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.mbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:420px}
+#knob,#bknob{touch-action:none;cursor:ns-resize;outline:none}.kb{fill:var(--cell);stroke:var(--line);stroke-width:2}#knob:focus .kb,#bknob:focus .kb{stroke:var(--acc)}.kn{stroke:var(--acc);stroke-width:4;stroke-linecap:round}.kt{fill:var(--dim);font-size:11px}
 canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--line);display:block}
 #beaterrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#lastnote{color:var(--acc);margin:0 2px 0 8px}
 #status{color:var(--dim);margin-left:auto}
 </style></head>
 <body>
 <header><h1>KICK LAB</h1>
 <select id="preset" title="Presets"></select>
 <button class="go" id="hit">Hit (space)</button>
-<button id="wav" title="Download current sound, 24-bit">WAV</button><button id="aiff">AIFF</button>
+<span id="lastnote" title="The note the next export is rendered at (the last note you played)"></span><button id="wav" title="Download current sound, 24-bit">WAV</button><button id="aiff">AIFF</button>
 <label title="Peak-normalise exports to -1 dBFS"><input type="checkbox" id="norm"> norm</label>
 <label title="Keys A W S E D F T G Y H U J K O L play chromatically; Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
@@ -44,6 +45,15 @@ canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--lin
 <label title="0 = softer, longer contact · 1 = harder, shorter">hardness <input id="bhard" type="number" min="0" max="1" step="0.05" value="0.5" style="width:56px"></label>
 <label title="Level of the audible contact transient (tick, thud, swish)">tick <input id="blayer" type="number" min="0" max="4" step="0.05" value="0.25" style="width:56px"></label>
 <label title="How much the beater's tone filter dulls the whole sound">tone <input id="btone" type="number" min="0" max="1" step="0.05" value="1" style="width:56px"></label></div>
+<div id="bpanel" class="modpanel">
+<svg id="bknob" viewBox="-60 -60 120 120" width="120" height="120" tabindex="0" role="slider" aria-label="Beater wheel" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+<circle r="50" class="kb"/><line id="bkneedle" x1="0" y1="-12" x2="0" y2="-46" class="kn"/><text id="bkval" y="30" text-anchor="middle" class="kt">0.00</text></svg>
+<div class="mbtns"><button id="brnd" class="go" title="Pick random beaters for the wheel to sweep through, and random hardness/tick/tone movements">Randomize beater wheel</button>
+<label>beaters <input id="bnk" type="number" min="1" max="5" value="3" style="width:44px"></label>
+<label>depth <input id="bdepth" type="number" min="0.05" max="1" step="0.05" value="0.6" style="width:52px"></label>
+<button id="bzero">Wheel → 0</button><button id="bsave">Save</button><button id="bload">Load</button>
+<span id="bseed" style="color:var(--dim)"></span></div></div>
+<table id="bmodtable" style="margin-top:6px"></table>
 <h2 style="margin-top:10px">Elements (≤10 per voice)</h2><table id="elements"></table>
 <h2 style="margin-top:10px">Waveform (offline preview of one hit)</h2><canvas id="wave"></canvas>
 <h2 style="margin-top:10px">Spectrogram</h2><canvas id="spec"></canvas></section>

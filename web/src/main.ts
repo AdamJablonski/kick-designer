@@ -31,7 +31,6 @@ function randomizeMods(n: number, maxDepth: number, seed: number) {
   const r = rng(seed);
   const targets: { el: number; target: string }[] = [];
   patch.forEach((e, i) => { if (!e.enabled) return; targets.push({ el: i, target: 'gain' }, { el: i, target: 'attack_ms' }); spec.methods[e.method].forEach(p => targets.push({ el: i, target: p.name })); });
-  if (beater.kind !== 'none') for (const t of ['hardness', 'layer', 'tone']) targets.push({ el: -1, target: t });
   mods = [];
   for (let k = 0; k < n && targets.length; k++) {
     const t = targets.splice(Math.floor(r() * targets.length), 1)[0];
@@ -39,15 +38,36 @@ function randomizeMods(n: number, maxDepth: number, seed: number) {
     mods.push({ ...t, depth: +depth.toFixed(3), curve: CURVES[Math.floor(r() * CURVES.length)] });
   }
 }
+// Beater wheel: its own random table. The wheel sweeps through a random list of beaters (centre = the
+// beater you set) and moves hardness / tick / tone by random amounts.
+type BTarget = 'hardness' | 'layer' | 'tone';
+interface BEntry { target: BTarget; depth: number; curve: Curve }
+let bmods: { seed: number; kinds: string[]; entries: BEntry[] } = { seed: 0, kinds: [], entries: [] };
+let bknob = 0;
+function randomizeBeaterWheel(nKinds: number, maxDepth: number, seed: number) {
+  const r = rng(seed);
+  const pool = BEATERS.filter(k => k !== 'none');
+  const kinds: string[] = [];
+  while (kinds.length < Math.min(nKinds, pool.length)) {
+    const k = pool[Math.floor(r() * pool.length)];
+    if (!kinds.includes(k)) kinds.push(k);
+  }
+  const entries: BEntry[] = (['hardness', 'layer', 'tone'] as BTarget[]).map(target => ({
+    target, depth: +((r() * 2 - 1) * maxDepth).toFixed(3), curve: CURVES[Math.floor(r() * CURVES.length)],
+  }));
+  bmods = { seed, kinds, entries };
+}
 function effectiveBeater(): Beater {
-  if (!mods.length || knob === 0) return beater;
+  if (bknob === 0 || (!bmods.kinds.length && !bmods.entries.length)) return beater;
   const b = { ...beater };
-  for (const m of mods) {
-    if (m.el !== -1) continue;
-    const d = m.depth * curveFn(m.curve, knob);
+  if (bmods.kinds.length && Math.abs(bknob) > 0.05) {
+    b.kind = bmods.kinds[Math.min(bmods.kinds.length - 1, Math.floor(((bknob + 1) / 2) * bmods.kinds.length))];
+  }
+  for (const m of bmods.entries) {
+    const d = m.depth * curveFn(m.curve, bknob);
     if (m.target === 'hardness') b.hardness = clamp(b.hardness + d, 0, 1);
     else if (m.target === 'layer') b.layer = clamp(b.layer + d * 2, 0, 4);
-    else if (m.target === 'tone') b.tone = clamp(b.tone + d, 0, 1);
+    else b.tone = clamp(b.tone + d, 0, 1);
   }
   return b;
 }
@@ -206,7 +226,7 @@ function renderMods() {
   mods.forEach((m, i) => {
     const tr = t.insertRow();
     tr.insertCell().textContent = String(m.el); tr.cells[0].className = 'name';
-    tr.insertCell().textContent = m.el === -1 ? `beater.${m.target}` : `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
+    tr.insertCell().textContent = `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
     const d = document.createElement('input'); d.value = String(m.depth);
     d.onchange = () => { m.depth = Math.max(-1, Math.min(1, num(d.value, m.depth))); d.value = String(m.depth); changed(); };
     attachDrag(d, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), -1, 1).toFixed(3));
@@ -219,27 +239,33 @@ function renderMods() {
   });
   $('mseed').textContent = mods.length ? `seed ${modSeed} · ${mods.length} entries` : 'table empty: press Randomize';
 }
-function setKnob(v: number) {
-  knob = Math.max(-1, Math.min(1, v));
-  const kn = $('knob');
-  $('kneedle').setAttribute('transform', `rotate(${knob * 135})`);
-  $('kval').textContent = knob.toFixed(2); kn.setAttribute('aria-valuenow', knob.toFixed(2));
-  changed();
-}
-{
-  const kn = $('knob'); let drag: { y: number; v: number } | null = null;
-  kn.onpointerdown = e => { kn.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: knob }; kn.focus(); };
-  kn.onpointermove = e => { if (drag) setKnob(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 800 : 160)); };
+/** Big rotary control, -1..1: drag up/down, wheel, arrow keys (Shift = fine), double-click or Home = 0. */
+function makeKnob(svgId: string, needleId: string, valId: string, on: (v: number) => void) {
+  let v = 0;
+  const kn = $(svgId);
+  const set = (x: number) => {
+    v = clamp(x, -1, 1);
+    $(needleId).setAttribute('transform', `rotate(${v * 135})`);
+    $(valId).textContent = v.toFixed(2); kn.setAttribute('aria-valuenow', v.toFixed(2));
+    on(v);
+  };
+  let drag: { y: number; v: number } | null = null;
+  kn.onpointerdown = e => { kn.setPointerCapture(e.pointerId); drag = { y: e.clientY, v }; kn.focus(); };
+  kn.onpointermove = e => { if (drag) set(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 800 : 160)); };
   kn.onpointerup = () => (drag = null);
-  kn.ondblclick = () => setKnob(0);
-  kn.onwheel = e => { e.preventDefault(); setKnob(knob - Math.sign(e.deltaY) * (e.shiftKey ? 0.01 : 0.05)); };
+  kn.ondblclick = () => set(0);
+  kn.onwheel = e => { e.preventDefault(); set(v - Math.sign(e.deltaY) * (e.shiftKey ? 0.01 : 0.05)); };
   kn.onkeydown = e => {
     const st = e.shiftKey ? 0.01 : 0.05;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); setKnob(knob + st); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); setKnob(knob - st); }
-    else if (e.key === 'Home') setKnob(0);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); set(v + st); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); set(v - st); }
+    else if (e.key === 'Home') set(0);
   };
+  return { set, get: () => v };
 }
+const mainKnob = makeKnob('knob', 'kneedle', 'kval', v => { knob = v; changed(); });
+const setKnob = (v: number) => mainKnob.set(v);
+const beaterKnob = makeKnob('bknob', 'bkneedle', 'bkval', v => { bknob = v; changed(); });
 $('rnd').onclick = () => {
   modSeed = (Math.random() * 1e9) | 0;
   randomizeMods(+$<HTMLInputElement>('nmod').value, +$<HTMLInputElement>('dmod').value, modSeed);
@@ -255,7 +281,7 @@ $('mload').onclick = () => {
   const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
-    mods = (j.mods as ModEntry[]).filter(m => CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= -1 && m.el < patch.length && typeof m.target === 'string');
+    mods = (j.mods as ModEntry[]).filter(m => CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < patch.length && typeof m.target === 'string');
     modSeed = j.seed ?? 0; renderMods(); changed();
   };
   f.click();
@@ -275,6 +301,52 @@ for (const el of [bSel, bHard, bLayer, bTone]) el.onchange = readBeater;
 attachDrag(bHard, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 1).toFixed(3));
 attachDrag(bLayer, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 500 : 100), 0, 4).toFixed(3));
 attachDrag(bTone, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 1).toFixed(3));
+
+function renderBeaterMods() {
+  const t = $<HTMLTableElement>('bmodtable');
+  t.innerHTML = '<tr><th>wheel</th><th>value</th><th>curve</th></tr>';
+  if (bmods.kinds.length) {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = 'beaters (left → right)'; tr.cells[0].className = 'name';
+    const c = tr.insertCell(); c.colSpan = 2; c.className = 'name'; c.textContent = bmods.kinds.join(' → ');
+  }
+  bmods.entries.forEach(m => {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = m.target; tr.cells[0].className = 'name';
+    const d = document.createElement('input'); d.value = String(m.depth);
+    d.onchange = () => { m.depth = clamp(num(d.value, m.depth), -1, 1); d.value = String(m.depth); changed(); };
+    attachDrag(d, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), -1, 1).toFixed(3));
+    cell(tr.insertCell(), d);
+    const c = document.createElement('select'); CURVES.forEach(n => c.add(new Option(n, n, false, n === m.curve)));
+    c.onchange = () => { m.curve = c.value as Curve; changed(); };
+    cell(tr.insertCell(), c);
+  });
+  $('bseed').textContent = bmods.kinds.length ? `seed ${bmods.seed}` : 'press Randomize beater wheel';
+}
+$('brnd').onclick = () => {
+  const seed = (Math.random() * 1e9) | 0;
+  randomizeBeaterWheel(+$<HTMLInputElement>('bnk').value, +$<HTMLInputElement>('bdepth').value, seed);
+  renderBeaterMods(); changed();
+};
+$('bzero').onclick = () => beaterKnob.set(0);
+$('bsave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, type: 'beater-wheel', ...bmods }, null, 1)], { type: 'application/json' }));
+  a.download = 'beater-wheel.json'; a.click();
+};
+$('bload').onclick = () => {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
+  f.onchange = async () => {
+    const j = JSON.parse(await f.files![0].text());
+    bmods = {
+      seed: j.seed ?? 0,
+      kinds: (j.kinds ?? []).filter((k: string) => BEATERS.includes(k as (typeof BEATERS)[number])),
+      entries: (j.entries ?? []).filter((m: BEntry) => ['hardness', 'layer', 'tone'].includes(m.target) && CURVES.includes(m.curve) && Number.isFinite(m.depth)),
+    };
+    renderBeaterMods(); changed();
+  };
+  f.click();
+};
 
 // ---- TSV / JSON exchange --------------------------------------------------
 function toTSV(): string {
@@ -343,7 +415,13 @@ function sendPatch(semitones: number) {
   node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : [], effectiveBeater()) });
   node.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+let lastSemi = 0;
+const noteName = (st: number) => NOTE_NAMES[((st % 12) + 12) % 12];
+const noteLabel = (st: number) => `${noteName(st)} (${st >= 0 ? '+' : ''}${st} st)`;
+function showLastNote() { $('lastnote').textContent = noteLabel(lastSemi); }
 async function hit(semitones = 0) {
+  lastSemi = semitones; showLastNote();
   const n = await audio(); await ctx!.resume();
   if (semitones) sendPatch(semitones); else sync();
   n.port.postMessage({ type: 'trigger', velocity: +$<HTMLInputElement>('vel').value });
@@ -351,23 +429,38 @@ async function hit(semitones = 0) {
 $('hit').onclick = () => hit();
 // Ableton-style layout: a w s e d f t g y h u j k o l = C C# D D# E F F# G G# A A# B C C# D
 const KEYS = 'awsedftgyhujkol';
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const octInput = $<HTMLInputElement>('oct');
+/** Only real text entry swallows the play keys; number fields, selects and buttons let them through. */
+const isTextEntry = (t: EventTarget | null) =>
+  t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && ['text', 'search', 'email', 'url', 'tel', 'password'].includes(t.type));
+function setOctave(o: number) {
+  octInput.value = String(clamp(o, -3, 3));
+  status(`octave ${+octInput.value >= 0 ? '+' : ''}${octInput.value}`);
+}
 addEventListener('keydown', e => {
-  const t = e.target;
-  const typing = (t instanceof HTMLInputElement && t.type !== 'checkbox') || t instanceof HTMLSelectElement;
-  if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Space') { e.preventDefault(); hit(); return; }
-  const k = KEYS.indexOf(e.key.toLowerCase());
+  if (isTextEntry(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hit(); return; }
+  if (key === 'z' || key === 'x') {            // octave down / up (Ableton)
+    e.preventDefault();
+    setOctave((Math.round(+octInput.value) || 0) + (key === 'x' ? 1 : -1));
+    return;
+  }
+  const k = KEYS.indexOf(key);
   if (k >= 0) {
     e.preventDefault();
-    const semi = k + 12 * (+octInput.value || 0);
-    status(`${NOTES[k % 12]} · ${semi >= 0 ? '+' : ''}${semi} st`);
+    if (e.repeat) return;
+    const semi = k + 12 * (Math.round(+octInput.value) || 0);
+    status(`${NOTE_NAMES[k % 12]} · ${semi >= 0 ? '+' : ''}${semi} st`);
     hit(semi);
-  } else if (e.key === 'z' || e.key === 'x') {
-    octInput.value = String(clamp((+octInput.value || 0) + (e.key === 'x' ? 1 : -1), -3, 3));
-    status(`octave ${octInput.value}`);
   }
+});
+// A focused button would otherwise also "click" on Space release (e.g. re-download a file).
+addEventListener('keyup', e => { if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault(); });
+// Leave fields after committing so the play keys always reach the keyboard handler.
+addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.target.blur(); });
+addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === 'Escape') && e.target instanceof HTMLInputElement) e.target.blur();
 });
 attachDrag(octInput, (v0, dy) => clamp(Math.round(v0 + dy / 25), -3, 3));
 
@@ -378,7 +471,7 @@ let currentName = 'kick';
 async function exportAudio(kind: 'wav' | 'aiff') {
   status('rendering…');
   exporter ??= await Offline.create(wasmBytes, EXPORT_SR);
-  let s = trimTail(exporter.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR, effectiveBeater()), EXPORT_SR);
+  let s = trimTail(exporter.render(spec, transposed(effective(), lastSemi), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR, effectiveBeater()), EXPORT_SR);
   if ($<HTMLInputElement>('norm').checked) {
     let pk = 0; for (const v of s) pk = Math.max(pk, Math.abs(v));
     if (pk > 0) { const g = 0.891 / pk; s = s.map(v => v * g); }
@@ -386,9 +479,9 @@ async function exportAudio(kind: 'wav' | 'aiff') {
   const blob = kind === 'wav' ? encodeWav(s, EXPORT_SR) : encodeAiff(s, EXPORT_SR);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${currentName.replace(/[^\w.-]+/g, '_')}.${kind}`;
+  a.download = `${currentName.replace(/[^\w.-]+/g, '_')}${lastSemi ? '_' + noteName(lastSemi).replace('#', 's') + (lastSemi > 0 ? '+' : '') + lastSemi + 'st' : ''}.${kind}`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  status(`exported ${a.download} · ${(s.length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz mono`);
+  status(`exported ${a.download} · ${(s.length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz mono · note ${noteLabel(lastSemi)}`);
 }
 $('wav').onclick = () => exportAudio('wav');
 $('aiff').onclick = () => exportAudio('aiff');
@@ -399,4 +492,4 @@ attachDrag($<HTMLInputElement>('master'), (v0, dy, fine) => +clamp(v0 + dy / (fi
 attachDrag($<HTMLInputElement>('nmod'), (v0, dy) => clamp(Math.round(v0 + dy / 8), 1, 60));
 attachDrag($<HTMLInputElement>('dmod'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 1).toFixed(2));
 
-showBeater(); renderAll(); preview();
+showBeater(); showLastNote(); renderAll(); renderBeaterMods(); preview();
