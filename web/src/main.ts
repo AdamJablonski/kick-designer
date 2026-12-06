@@ -11,6 +11,47 @@ const methodNames = Object.keys(spec.methods);
 const PREVIEW_SR = 24000;
 
 let patch: Patch = emptyPatch(spec);
+
+// ---- mod table + big knob ------------------------------------------------------
+type Curve = 'lin' | 'sq' | 'sin' | 'step';
+interface ModEntry { el: number; target: string; depth: number; curve: Curve }
+let mods: ModEntry[] = [];
+let modSeed = 0;
+let knob = 0; // -1..1, 0 = patch as edited
+const CURVES: Curve[] = ['lin', 'sq', 'sin', 'step'];
+const curveFn = (c: Curve, k: number) =>
+  c === 'lin' ? k : c === 'sq' ? Math.sign(k) * k * k : c === 'sin' ? Math.sin(Math.PI * k) : Math.round(k * 3) / 3;
+function rng(seed: number) { // mulberry32
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function randomizeMods(n: number, maxDepth: number, seed: number) {
+  const r = rng(seed);
+  const targets: { el: number; target: string }[] = [];
+  patch.forEach((e, i) => { if (!e.enabled) return; targets.push({ el: i, target: 'gain' }); spec.methods[e.method].forEach(p => targets.push({ el: i, target: p.name })); });
+  mods = [];
+  for (let k = 0; k < n && targets.length; k++) {
+    const t = targets.splice(Math.floor(r() * targets.length), 1)[0];
+    const depth = (r() * 2 - 1) * maxDepth;
+    mods.push({ ...t, depth: +depth.toFixed(3), curve: CURVES[Math.floor(r() * CURVES.length)] });
+  }
+}
+function effective(): Patch {
+  if (!mods.length || knob === 0) return patch;
+  const eff: Patch = patch.map(e => ({ ...e, params: [...e.params] }));
+  for (const m of mods) {
+    const e = eff[m.el]; if (!e) continue;
+    const d = m.depth * curveFn(m.curve, knob);
+    if (m.target === 'gain') { e.gain *= Math.pow(2, 2 * d); continue; }
+    const k = spec.methods[e.method].findIndex(p => p.name === m.target); if (k < 0) continue;
+    const p = spec.methods[e.method][k];
+    const v = Math.min(p.hi, Math.max(p.lo, e.params[k]));
+    const n = p.scale === 'log' ? Math.log(v / p.lo) / Math.log(p.hi / p.lo) : (v - p.lo) / (p.hi - p.lo);
+    const n2 = Math.min(1, Math.max(0, n + d));
+    e.params[k] = p.scale === 'log' ? p.lo * Math.pow(p.hi / p.lo, n2) : p.lo + n2 * (p.hi - p.lo);
+  }
+  return eff;
+}
 let sel = 0;
 const offline = await Offline.create(wasmBytes, PREVIEW_SR);
 
@@ -27,7 +68,7 @@ async function audio() {
   return node;
 }
 function sync() {
-  node?.port.postMessage({ type: 'patch', data: pack(spec, patch) });
+  node?.port.postMessage({ type: 'patch', data: pack(spec, effective()) });
   node?.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 
@@ -39,7 +80,7 @@ function changed() {
 }
 function preview() {
   const t0 = performance.now();
-  const out = offline.render(spec, patch, +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR);
+  const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR);
   drawWave($('wave'), out); drawSpec($('spec'), out, PREVIEW_SR);
   status(`preview ${(performance.now() - t0).toFixed(1)} ms · 0.4 s @ ${PREVIEW_SR} Hz`);
 }
@@ -103,7 +144,67 @@ function renderParams() {
   });
 }
 
-function renderAll() { renderElements(); renderParams(); }
+function renderMods() {
+  const t = $<HTMLTableElement>('modtable');
+  t.innerHTML = '<tr><th>el</th><th>target</th><th>depth</th><th>curve</th><th></th></tr>';
+  mods.forEach((m, i) => {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = String(m.el); tr.cells[0].className = 'name';
+    tr.insertCell().textContent = `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
+    const d = document.createElement('input'); d.value = String(m.depth);
+    d.onchange = () => { m.depth = Math.max(-1, Math.min(1, num(d.value, m.depth))); d.value = String(m.depth); changed(); };
+    cell(tr.insertCell(), d);
+    const c = document.createElement('select'); CURVES.forEach(n => c.add(new Option(n, n, false, n === m.curve)));
+    c.onchange = () => { m.curve = c.value as Curve; changed(); };
+    cell(tr.insertCell(), c);
+    const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { mods.splice(i, 1); renderMods(); changed(); };
+    cell(tr.insertCell(), x);
+  });
+  $('mseed').textContent = mods.length ? `seed ${modSeed} · ${mods.length} entries` : 'table empty: press Randomize';
+}
+function setKnob(v: number) {
+  knob = Math.max(-1, Math.min(1, v));
+  const kn = $('knob');
+  $('kneedle').setAttribute('transform', `rotate(${knob * 135})`);
+  $('kval').textContent = knob.toFixed(2); kn.setAttribute('aria-valuenow', knob.toFixed(2));
+  changed();
+}
+{
+  const kn = $('knob'); let drag: { y: number; v: number } | null = null;
+  kn.onpointerdown = e => { kn.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: knob }; kn.focus(); };
+  kn.onpointermove = e => { if (drag) setKnob(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 800 : 160)); };
+  kn.onpointerup = () => (drag = null);
+  kn.ondblclick = () => setKnob(0);
+  kn.onwheel = e => { e.preventDefault(); setKnob(knob - Math.sign(e.deltaY) * (e.shiftKey ? 0.01 : 0.05)); };
+  kn.onkeydown = e => {
+    const st = e.shiftKey ? 0.01 : 0.05;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); setKnob(knob + st); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); setKnob(knob - st); }
+    else if (e.key === 'Home') setKnob(0);
+  };
+}
+$('rnd').onclick = () => {
+  modSeed = (Math.random() * 1e9) | 0;
+  randomizeMods(+$<HTMLInputElement>('nmod').value, +$<HTMLInputElement>('dmod').value, modSeed);
+  renderMods(); changed();
+};
+$('mzero').onclick = () => setKnob(0);
+$('msave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, seed: modSeed, mods }, null, 1)], { type: 'application/json' }));
+  a.download = 'modtable.json'; a.click();
+};
+$('mload').onclick = () => {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
+  f.onchange = async () => {
+    const j = JSON.parse(await f.files![0].text());
+    mods = (j.mods as ModEntry[]).filter(m => CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < patch.length && typeof m.target === 'string');
+    modSeed = j.seed ?? 0; renderMods(); changed();
+  };
+  f.click();
+};
+
+function renderAll() { renderElements(); renderParams(); renderMods(); }
 
 // ---- TSV / JSON exchange --------------------------------------------------
 function toTSV(): string {

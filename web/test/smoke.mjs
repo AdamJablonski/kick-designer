@@ -14,6 +14,15 @@ await p.selectOption('#elements tr:nth-child(3) select', 'modal');
 await p.check('#elements tr:nth-child(3) input[type=checkbox]');
 await p.waitForTimeout(600);
 const stat = await p.textContent('#status');
+await p.selectOption('#preset', '0'); await p.waitForTimeout(300);
+const w0 = await p.evaluate(() => document.getElementById('wave').toDataURL());
+await p.click('#rnd');
+const rows = await p.locator('#modtable tr').count();
+await p.focus('#knob'); for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowUp');
+await p.waitForTimeout(500);
+const w1 = await p.evaluate(() => document.getElementById('wave').toDataURL());
+const kv = await p.textContent('#kval');
+if (rows < 2 || w0 === w1 || kv !== '0.50') { errs.push(`knob test failed rows=${rows} changed=${w0 !== w1} kval=${kv}`); }
 await p.click('#hit'); await p.waitForTimeout(300);
 if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
 await b.close(); srv.kill();
