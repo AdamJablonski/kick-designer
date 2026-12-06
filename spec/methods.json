@@ -582,6 +582,74 @@
     "hi": 1.0,
     "scale": "lin"
    }
+  ],
+  "fm": [
+   {
+    "name": "f_end",
+    "lo": 28,
+    "hi": 1200,
+    "scale": "log"
+   },
+   {
+    "name": "ratio",
+    "lo": 1.0,
+    "hi": 8.0,
+    "scale": "log"
+   },
+   {
+    "name": "tau_ms",
+    "lo": 2,
+    "hi": 80,
+    "scale": "log"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "mod_ratio",
+    "lo": 0.25,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "index",
+    "lo": 0.0,
+    "hi": 12.0,
+    "scale": "lin"
+   },
+   {
+    "name": "index_ms",
+    "lo": 1,
+    "hi": 400,
+    "scale": "log"
+   },
+   {
+    "name": "fb",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
   ]
  }
 }

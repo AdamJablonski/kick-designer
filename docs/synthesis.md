@@ -2085,3 +2085,25 @@ mix 0.04 = slight)** and plate (2 s). The wet signal is normalised so a mix valu
 time. Measured RT60 matches the setting within 8 % with damping off (`crates/kd-dsp/tests/reverb.rs`); damping
 shortens the high-frequency tail. The tail keeps ringing after the voices end, and WAV/AIFF exports run long enough
 to include it.
+
+### 16.2 FM drum method (`fm`)
+
+Two operators (`crates/kd-dsp/src/methods.rs`, Python reference `experiments/kdeval/synth/fm.py`): a carrier with
+the same exponential pitch drop as `osc` (`f_end`, `ratio`, `tau_ms`, `t60`) and a sine modulator at
+`mod_ratio` × the carrier frequency. The modulation index starts at `index` and decays with time constant
+`index_ms`; `fb` feeds the modulator's previous output back into its own phase (0 = pure sine, 1 = noisy). With
+`index = 0` the method is exactly the `osc` kick (a Python test checks this).
+
+- 1 : 1 ratio, index 1–3, slow index decay: bass-guitar plucks (DX-style bass).
+- Irrational ratios (1.41, 2.41, 2.76, 3.17) and high index: clanks, metal toms, gongs. This is the "FM-altered"
+  minimal-techno palette (Christian Vogel style).
+- High feedback (≈ 1) and index (≈ 12) on a high carrier: noise-like hats.
+
+Cost: two `sin` per sample, about the same as `osc` plus one oscillator. Rust matches Python to 5e-10.
+
+### 16.3 Master compressor
+
+A gentle feed-forward limiting compressor sits after the master gain and before the `tanh` safety stage:
+threshold −3 dBFS, 6 dB soft knee, 8 : 1, attack 0.5 ms, release 150 ms. A single hit below the knee passes
+bit-for-bit unchanged. Stacked voices (chords, sequences, Aphex mode) are pulled down smoothly instead of being
+squashed by `tanh` alone.

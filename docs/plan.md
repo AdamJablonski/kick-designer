@@ -322,3 +322,42 @@ Known open items:
 3. **App name and scope**: keep "kick-designer lab" and the v1 scope in B.1?
 4. **JS-first engine** for the web app (recommended) versus waiting for the Rust/WASM core.
 5. **Merge to `main`**: this plan and the WIP `experiments/` are only on my branch.
+
+## E. Lab features and overall complexity
+
+### E.1 What the lab has now
+
+| Area | Features | Size / cost |
+|------|----------|-------------|
+| Synthesis | 7 methods: osc, Duffing, dispersion, cycle, modal, resonator bank, **FM (2-op + feedback)**; ≤ 10 elements per voice; attack 0–5 ms | Rust `no_std`, Python parity ≤ 5e-10 |
+| Strike | 5 beaters (felt, metal ball, plastic, wood stick, brush), hardness / tick / tone | per voice |
+| Master | FDN reverb (room / hall / plate), **gentle limiting compressor**, tanh safety, clip meter | one instance |
+| Playing | Chromatic keys (Z/X octave), chords, **pitch scaling** (100 % = 12 notes per octave), **Aphex mode** (every note its own variation, reroll / adopt) | main thread |
+| Sequencer | **16 steps**: note, velocity, BPM, swing, random pattern, shift-click = last note, sample-accurate in the worklet, **seamless 1-bar loop WAV** | main thread + worklet |
+| Variation | Mod knob + random mod table (save / load), beater wheel | main thread |
+| Presets | 91 in 12 groups, incl. 10 bass guitar, 10 deep drums, 10 minimal / FM-altered, 8 multi-method stacks | `make_presets.py` |
+| Export | WAV / AIFF 24-bit 48 kHz, note or chord, loop | main thread |
+
+Tests: cargo (parity, engine, reverb, compressor), pytest (30), WASM golden + presets (Node), three Playwright
+suites (smoke, features, sequencer/Aphex/pitch).
+
+### E.2 Suggested next features (complexity S < 1 day, M 1–3 days, L ≥ 1 week)
+
+| # | Feature | Why | Complexity | Pi 4 cost |
+|---|---------|-----|-----------|-----------|
+| 1 | Per-step parameter locks (Elektron-style): any param per step | Makes the sequencer expressive without Aphex randomness | M | none (patch per trigger already) |
+| 2 | Per-note editing in Aphex mode: pin / edit / save a note's variation | Turn happy accidents into a kit | M | none |
+| 3 | Kit mode: map presets to keys (one drum per key) and save as a kit | Direct drum-machine use | S–M | none |
+| 4 | Pattern chain (A/B/C/D, 64 steps), step probability, ratchets / rolls | Live-performance basics | M | none |
+| 5 | Shaper per element (wavefolder, bitcrush, sample-rate reduce, asym drive) | Harder minimal / industrial sounds | M | low |
+| 6 | 3- or 4-operator FM with algorithms; FM from one element into another (cross-mod matrix) | Wider Vogel / DX palette | L | medium (×2 per op) |
+| 7 | Choke groups, voice stealing policy, per-step micro-timing | Realistic hats / tight grooves | S | none |
+| 8 | MIDI in (Web MIDI) and MIDI clock sync | Play from hardware, sync to a DAW | S–M | none |
+| 9 | Stereo: per-element pan, stereo reverb | Width | M | 2× reverb |
+| 10 | Multiband / sidechain from the kick to the reverb (ducking) | Clean low end with long tails | S | low |
+| 11 | Pi target: same patch format over OSC/MIDI, 16-voice CPU profile with FM + reverb | The real hardware goal | L | measure |
+| 12 | Results sheet: metrics (centroid, T60, pitch glide) per preset in the browser | Research side of the lab | M | none |
+
+Recommended order: 3 → 1 → 7 → 8 → 5 → 2 → 4, then 6 and 11. Items 1–4 and 7–8 are UI and scheduling only (the
+engine already keeps a patch per voice). Items 5, 6 and 9 need Rust DSP, Python references and parity tests like
+every method so far.

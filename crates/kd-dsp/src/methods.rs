@@ -1,4 +1,4 @@
-//! The five synthesis methods under evaluation, as streaming per-sample sources.
+//! The synthesis methods (five under evaluation, plus the resonator bank and FM), as streaming per-sample sources.
 //!
 //! Parameters are a flat `&[f64]` of *physical* values in the order of the Python `Spec`
 //! (see `spec/golden.json`). Methods whose Python reference peak-normalises over the first
@@ -25,15 +25,17 @@ pub enum Method {
     Cycle = 3,
     Modal = 4,
     Reson = 5,
+    Fm = 6,
 }
 
-pub const METHODS: [Method; 6] = [
+pub const METHODS: [Method; 7] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
     Method::Cycle,
     Method::Modal,
     Method::Reson,
+    Method::Fm,
 ];
 
 impl Method {
@@ -41,10 +43,18 @@ impl Method {
         METHODS.get(i).copied()
     }
     pub fn name(self) -> &'static str {
-        ["osc", "duffing", "dispersion", "cycle", "modal", "reson"][self as usize]
+        [
+            "osc",
+            "duffing",
+            "dispersion",
+            "cycle",
+            "modal",
+            "reson",
+            "fm",
+        ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 24][self as usize]
+        [8, 7, 9, 25, 22, 24, 11][self as usize]
     }
 }
 
@@ -417,6 +427,61 @@ impl Reson {
     }
 }
 
+// ------------------------------------------------------------------------------ fm
+/// 2-operator FM drum: carrier with an exponential pitch drop (as `osc`), modulator at
+/// `mod_ratio` x the carrier with self-feedback, and a decaying modulation index.
+/// Params: f_end, ratio, tau_ms, t60, mod_ratio, index, index_ms, fb, click, click_ms, drive.
+#[derive(Clone)]
+struct Fm {
+    sr: f64,
+    pc: f64,
+    pm: f64,
+    m: f64,
+    f_end: f64,
+    ratio_m1: f64,
+    mod_ratio: f64,
+    fb: f64,
+    env: f64,
+    env_mul: f64,
+    idx: f64,
+    idx_mul: f64,
+    amp: f64,
+    amp_mul: f64,
+}
+
+impl Fm {
+    fn new(p: &[f64], sr: f64) -> Self {
+        Fm {
+            sr,
+            pc: 0.0,
+            pm: 0.0,
+            m: 0.0,
+            f_end: p[0],
+            ratio_m1: p[1] - 1.0,
+            mod_ratio: p[4],
+            fb: p[7],
+            env: 1.0,
+            env_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            idx: p[5],
+            idx_mul: exp(-1.0 / (p[6] * 1e-3 * sr)),
+            amp: 1.0,
+            amp_mul: decay_mul(p[3], sr),
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let f = self.f_end * (1.0 + self.ratio_m1 * self.env);
+        self.pc += f / self.sr;
+        self.pm += f * self.mod_ratio / self.sr;
+        self.m = sin(TAU * self.pm + self.fb * self.m);
+        let y = sin(TAU * self.pc + self.idx * self.m) * self.amp;
+        self.env *= self.env_mul;
+        self.idx *= self.idx_mul;
+        self.amp *= self.amp_mul;
+        y
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -428,6 +493,7 @@ enum Src {
     Cycle(Cycle),
     Modal(Modal),
     Reson(Reson),
+    Fm(Fm),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -454,7 +520,7 @@ impl Hit {
             Method::Duffing => Duffing::norm(p, sr),
             Method::Dispersion => Dispersion::norm(p, sr),
             Method::Modal => Modal::norm(p, sr),
-            Method::Osc | Method::Cycle | Method::Reson => 1.0,
+            Method::Osc | Method::Cycle | Method::Reson | Method::Fm => 1.0,
         }
     }
 
@@ -489,6 +555,11 @@ impl Hit {
             ),
             // drive 0 = pass-through: a resonator's level follows its excitation
             Method::Reson => (Src::Reson(Reson::new(p, sr)), Click::off(), 0.0),
+            Method::Fm => (
+                Src::Fm(Fm::new(p, sr)),
+                Click::new(p[8], p[9], 3000.0, sr, seed),
+                p[10],
+            ),
         };
         Hit {
             src,
@@ -513,6 +584,7 @@ impl Hit {
             Src::Cycle(s) => s.tick(),
             Src::Modal(s) => s.tick(),
             Src::Reson(s) => s.tick(exc),
+            Src::Fm(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();

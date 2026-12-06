@@ -27,8 +27,14 @@ def modal(f0, ratios, t60s, gains, **kw):
 KINDS = ["none", "felt", "metal ball", "plastic", "wood stick", "brush"]
 MEMB = [1.59, 2.14, 2.30, 2.65, 2.92]   # circular membrane (Bessel) mode ratios
 P = []
+GROUP = ["Electronic kicks"]
+def group(g):
+    GROUP[0] = g
+
 def add(name, why, *els, master=0.7, beater=None, reverb=None):
-    d = dict(name=name, inspiration=why, master=master, patch=list(els))
+    assert 1 <= len(els) <= 10, name
+    assert name not in {x["name"] for x in P}, name
+    d = dict(name=name, group=GROUP[0], inspiration=why, master=master, patch=list(els))
     if reverb:
         d["reverb"] = reverb
     if beater:
@@ -60,6 +66,7 @@ add("Clicky tiny", "Click-dominated micro kick", el("osc", f_end=90, ratio=3.0, 
 add("Pitch dive", "Big ratio, laser-like dive", el("osc", f_end=40, ratio=8.0, tau_ms=45, t60=0.7, click=0.1, drive=1.5))
 
 # ---- layered (attack method != body method) -------------------------------------
+group("Layered")
 add("Layer: dispersion attack + osc body", "Chirpy allpass-chain beater over sine body",
     el("dispersion", gain=0.8, dur=120, pulse_ms=0.4, sections=70, t60=0.15, tail_level=0.2, drive=2.0),
     el("osc", gain=1.0, delay=2, f_end=50, ratio=2.5, tau_ms=14, t60=0.8, click=0.0))
@@ -78,22 +85,26 @@ add("Layer: delayed sub", "Sub arrives 15 ms late: tight punch first",
     el("osc", gain=1.0, delay=15, attack=3.0, f_end=36, ratio=1.5, tau_ms=20, t60=1.2, click=0.0))
 
 # ---- Duffing (nonlinear spring) ------------------------------------------------
+group("Duffing")
 add("Duffing soft", "Weak nonlinearity, subtle glide", el("duffing", f0=55, zeta=0.03, nl=8, click=0.1, drive=1.2))
 add("Duffing stiff", "Strong hardening: big pitch glide down", el("duffing", f0=48, zeta=0.04, nl=60, click=0.15, drive=1.8))
 add("Duffing ringing", "Low damping, long glide", el("duffing", f0=65, zeta=0.008, nl=35, dur=900, drive=1.2))
 add("Duffing damped thud", "Heavy damping, dead-skin feel", el("duffing", f0=80, zeta=0.2, nl=20, click=0.2, drive=2.0))
 
 # ---- Dispersion (allpass-chain chirp) --------------------------------------------
+group("Dispersion")
 add("Dispersion zap", "Short pulse through steep chirp", el("dispersion", pulse_ms=0.3, sections=120, a0=-0.9, a1=-0.5, t60=0.25, tail_f=50, tail_level=0.6, drive=2.0))
 add("Dispersion boing", "Slow chirp, long sections", el("dispersion", pulse_ms=1.5, sections=140, a0=-0.95, a1=-0.8, t60=0.6, tail_f=60, tail_level=0.5, drive=1.5))
 add("Dispersion thump", "Short chain, mostly tail sine", el("dispersion", pulse_ms=0.8, sections=40, a0=-0.6, a1=-0.4, t60=0.2, tail_f=52, tail_t60=0.7, tail_level=1.2, drive=2.0))
 
 # ---- Cycle-by-cycle (per-harmonic shaping) ----------------------------------------
+group("Cycle-by-cycle")
 add("Cycle sweep", "Cycle-wise frequency glide", el("cycle", f_start=250, f_end=50, tau_cycles=6, t60=0.7, click=0.2, drive=1.5))
 add("Cycle slow dive", "Long dive, harmonic mix drifting", el("cycle", f_start=500, f_end=42, tau_cycles=12, t60=1.0, m0=0.3, click=0.1, drive=1.5))
 add("Cycle bent harmonics", "Phase offsets on harmonics for odd timbre", el("cycle", f_start=200, f_end=55, tau_cycles=5, t60=0.6, kc=12, dp1=0.1, dp2=-0.1, dp3=0.12, da1=3.0, da2=-3.0, da3=4.0, drive=2.5))
 
 # ---- Modal / membranes --------------------------------------------------------------
+group("Modal / membranes")
 add("Floor tom", "Circular membrane modes, medium decay", el("modal", dur=900, **modal(90, MEMB, [0.5, 0.35, 0.3, 0.25, 0.2, 0.15], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.1, glide_ms=60, click=0.3)))
 add("Conga open", "Higher pitch, short glide, bright modes", el("modal", dur=700, **modal(250, MEMB, [0.4, 0.3, 0.25, 0.2, 0.15, 0.1], [1, 0.7, 0.5, 0.4, 0.3, 0.2], glide=0.04, glide_ms=30, click=0.4)))
 add("Taiko", "Large drum: very low, long modes", el("modal", attack=1.5, dur=1400, **modal(60, MEMB, [1.2, 0.8, 0.7, 0.5, 0.4, 0.3], [1, 0.7, 0.6, 0.4, 0.3, 0.2], glide=0.12, glide_ms=90, click=0.35)))
@@ -102,6 +113,7 @@ add("Wood block box", "Inharmonic stiff box, short", el("modal", dur=300, **moda
 add("Metal plate kick", "Dense inharmonic ratios", el("modal", dur=800, **modal(70, [1.5, 2.3, 3.7, 4.4, 5.0], [0.9, 0.7, 0.6, 0.5, 0.4, 0.3], [1, 0.7, 0.6, 0.5, 0.4, 0.3], glide=0.05, click=0.3)))
 
 # ---- Hybrids / weird ---------------------------------------------------------------
+group("Hybrids")
 add("Kick + tom", "Electronic body with drum-skin ring",
     el("osc", f_end=50, ratio=3.0, tau_ms=12, t60=0.6, click=0.25, drive=2.0),
     el("modal", gain=0.35, delay=3, dur=500, **modal(120, MEMB, [0.3, 0.25, 0.2, 0.15, 0.1, 0.08], [0.7, 0.5, 0.4, 0.3, 0.2, 0.1], glide=0.1, click=0.0)))
@@ -117,6 +129,7 @@ add("Sub only", "Pure low sine for reference (dry)", el("osc", attack=1.0, f_end
 add("Click only", "Pure transient for reference (dry)", el("osc", f_end=420, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=3000, click_ms=3, drive=1.0), reverb=dict(kind="off"))
 
 # ---- beaters (applied to every element) ---------------------------------------------
+group("Beaters")
 def tom_with(beater, name, why, gain_shell=0.5):
     add(name, why,
         el("modal", dur=900, **modal(95, MEMB, [0.5, 0.35, 0.3, 0.25, 0.2, 0.15], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.1, glide_ms=60, click=0.0)),
@@ -133,6 +146,7 @@ add("Kick · plastic beater", "Hard plastic beater: modern kick click", el("osc"
 add("Kick · metal ball beater", "Needle-sharp transient on top of a round body", el("osc", f_end=50, ratio=3.2, tau_ms=12, t60=0.6, click=0.0, drive=1.5), beater=("metal ball", 0.5, 0.7, 1.0))
 
 # ---- hit resonances (resonator bank driven by the beater) ---------------------------
+group("Hit resonances")
 add("Shell resonance kick", "808 body plus a ringing shell excited by the hit", el("osc", f_end=48, ratio=3.0, tau_ms=14, t60=0.7, click=0.1, drive=1.3), el("reson", gain=0.6, dur=500, **SHELL), beater=("plastic", 0.5, 0.2, 1.0))
 add("Cavity boom", "Tube/Helmholtz-like low cavity ringing after the hit", el("reson", dur=1400, **reson(62, [2.0, 3.1, 4.2, 5.3, 6.4, 7.5, 8.6], [0.9, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1, 0.08], [1.0, 0.5, 0.35, 0.25, 0.15, 0.1, 0.08, 0.05])), beater=("felt", 0.5, 0.1, 1.0), master=0.6)
 add("Snare-like shell", "Dense mid-high shell ring, short", el("reson", dur=600, **reson(220, [1.5, 2.1, 2.9, 3.7, 4.6, 5.8, 7.2], [0.28, 0.22, 0.2, 0.17, 0.14, 0.12, 0.1, 0.08], [0.8, 0.6, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])), beater=("wood stick", 0.6, 0.5, 1.0))
@@ -140,6 +154,169 @@ add("Rim ring tom", "Tom with a high rim resonance that rings on", el("modal", d
 add("Sympathetic strings", "Harmonic series ringing like sympathetic strings", el("reson", gain=0.8, dur=1800, **reson(165, [2, 3, 4, 5, 6, 7, 8], [1.6, 1.5, 1.4, 1.2, 1.0, 0.9, 0.8, 0.7], [1.0, 0.7, 0.55, 0.4, 0.3, 0.25, 0.2, 0.15])), beater=("felt", 0.4, 0.15, 0.6))
 add("Metal ball on plate", "Inharmonic plate ringing under a hard ball strike", el("reson", gain=0.8, dur=1500, **reson(520, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [1.4, 1.2, 1.0, 0.9, 0.7, 0.5, 0.4, 0.3], [1.0, 0.8, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])), beater=("metal ball", 0.5, 0.5, 1.0), master=0.5)
 add("Brush swell", "Slow brush wash exciting a low drum body", el("modal", dur=1100, **modal(80, MEMB, [0.9, 0.6, 0.5, 0.4, 0.3, 0.2], [1, 0.8, 0.6, 0.5, 0.4, 0.3], glide=0.05, click=0.0)), beater=("brush", 0.1, 0.8, 1.0))
+
+# ---- bass guitar (FM ratio 1:1 is the classic bass spectrum; keys play it chromatically) -----
+group("Bass guitar")
+E1, A1 = 41.2, 55.0
+DRY = dict(kind="off")
+STRING = lambda f0, t=1.2: reson(f0, [2, 3, 4, 5, 6, 7, 8], [t, t * 0.8, t * 0.65, t * 0.5, t * 0.4, t * 0.32, t * 0.25, t * 0.2], [0.6, 0.45, 0.35, 0.25, 0.2, 0.14, 0.1, 0.07])
+add("Bass · fingered", "Round finger pluck: 1:1 FM with a slowly closing index",
+    el("fm", dur=1800, attack=0.8, f_end=E1, ratio=1.0, tau_ms=10, t60=1.6, mod_ratio=1.0, index=1.8, index_ms=180, fb=0.15, drive=1.5),
+    beater=("felt", 0.45, 0.15, 0.9), reverb=DRY)
+add("Bass · picked", "Plectrum attack, brighter index, faint string ring",
+    el("fm", dur=1600, f_end=E1, ratio=1.0, tau_ms=10, t60=1.4, mod_ratio=1.0, index=3.0, index_ms=90, fb=0.3, drive=2.0),
+    el("reson", gain=0.25, dur=1200, **STRING(E1, 0.9)), beater=("plastic", 0.6, 0.5, 1.0), reverb=DRY)
+add("Bass · slap", "Thumb slap: fast bright index burst plus a popped harmonic",
+    el("fm", dur=1400, f_end=E1, ratio=1.02, tau_ms=6, t60=1.1, mod_ratio=1.0, index=6.0, index_ms=25, fb=0.4, drive=2.5),
+    el("fm", gain=0.35, dur=120, f_end=330, ratio=1.0, tau_ms=2, t60=0.12, mod_ratio=2.0, index=3.0, index_ms=10, fb=0.0, drive=1.5),
+    beater=("wood stick", 0.7, 0.8, 1.0), reverb=DRY)
+add("Bass · fretless", "Soft attack, slide-in pitch, long singing index",
+    el("fm", dur=2000, attack=4.0, f_end=E1, ratio=1.0, tau_ms=10, t60=1.8, mod_ratio=1.0, index=1.2, index_ms=400, fb=0.1, drive=1.3),
+    el("osc", gain=0.45, dur=1600, attack=4.0, f_end=E1, ratio=1.06, tau_ms=60, t60=1.5, click=0.0, drive=1.0),
+    beater=("felt", 0.3, 0.05, 0.8), reverb=DRY)
+add("Bass · palm muted", "Short damped notes for driving lines",
+    el("fm", dur=450, f_end=E1, ratio=1.0, tau_ms=8, t60=0.25, mod_ratio=1.0, index=2.5, index_ms=40, fb=0.2, drive=2.0),
+    beater=("plastic", 0.5, 0.35, 0.7), reverb=DRY)
+add("Bass · upright", "Harmonic string resonances excited by a finger, woody body",
+    el("osc", dur=1600, attack=1.0, f_end=E1, ratio=1.01, tau_ms=15, t60=1.0, click=0.0, drive=1.2),
+    el("reson", gain=0.7, dur=1600, **STRING(E1, 1.1)),
+    el("modal", gain=0.2, dur=300, **modal(110, [1.9, 3.1, 4.2, 4.8, 5.0], [0.12, 0.09, 0.07, 0.05, 0.04, 0.03], [1, 0.8, 0.6, 0.5, 0.3, 0.2], glide=0.0, click=0.0)),
+    beater=("felt", 0.55, 0.3, 0.9), reverb=dict(kind="room", time=0.8, mix=0.04, damp=0.5))
+add("Bass · harmonics", "12th-fret / 5th-fret harmonics: soft, glassy upper partials",
+    el("fm", dur=1800, attack=1.5, f_end=4 * E1, ratio=1.0, tau_ms=5, t60=1.6, mod_ratio=1.0, index=0.6, index_ms=300, fb=0.0, drive=1.0),
+    el("fm", gain=0.4, dur=1800, attack=1.5, f_end=2 * E1, ratio=1.0, tau_ms=5, t60=1.4, mod_ratio=2.0, index=0.3, index_ms=300, fb=0.0, drive=1.0),
+    beater=("plastic", 0.3, 0.1, 1.0), reverb=dict(kind="plate", time=2.0, mix=0.05, damp=0.4))
+add("Bass · overdriven", "Saturated rock bass: driven FM plus a clean sub",
+    el("fm", dur=1600, f_end=E1, ratio=1.0, tau_ms=8, t60=1.3, mod_ratio=1.0, index=2.5, index_ms=150, fb=0.45, drive=6.0),
+    el("osc", gain=0.6, dur=1600, f_end=E1, ratio=1.0, tau_ms=8, t60=1.3, click=0.0, drive=0.8),
+    beater=("plastic", 0.6, 0.4, 0.8), reverb=DRY, master=0.6)
+add("Bass · chorused", "Two slightly detuned FM strings: wide, moving",
+    el("fm", gain=0.7, dur=1800, f_end=A1, ratio=1.0, tau_ms=10, t60=1.5, mod_ratio=1.0, index=2.0, index_ms=160, fb=0.2, drive=1.6),
+    el("fm", gain=0.7, dur=1800, delay=3, f_end=A1 * 1.006, ratio=1.0, tau_ms=10, t60=1.5, mod_ratio=2.0, index=1.0, index_ms=200, fb=0.1, drive=1.6),
+    beater=("felt", 0.5, 0.2, 0.9), reverb=DRY)
+add("Bass · sub pluck", "Electronic pluck bass: tiny pitch drop, driven sine, 2:1 FM edge",
+    el("osc", dur=1400, f_end=A1, ratio=1.15, tau_ms=6, t60=1.2, click=0.05, drive=2.5),
+    el("fm", gain=0.35, dur=600, f_end=A1, ratio=1.0, tau_ms=5, t60=0.4, mod_ratio=2.0, index=3.0, index_ms=30, fb=0.0, drive=1.5),
+    reverb=DRY)
+
+# ---- deep drums ---------------------------------------------------------------------------------
+group("Deep drums")
+HALL = lambda mix, t=4.0, damp=0.45: dict(kind="hall", time=t, mix=mix, damp=damp)
+TIMP = [1.5, 1.98, 2.44, 2.9, 3.4]     # air-loaded kettle drum: near-harmonic modes
+add("Deep · sub cannon", "Huge slow sweep with a skin layer, very long",
+    el("osc", dur=2000, f_end=30, ratio=3.5, tau_ms=25, t60=1.8, click=0.05, drive=1.6),
+    el("modal", gain=0.25, dur=900, **modal(70, MEMB, [0.6, 0.4, 0.3, 0.25, 0.2, 0.15], [1, 0.6, 0.4, 0.3, 0.2, 0.1], glide=0.15, glide_ms=80, click=0.0)),
+    beater=("felt", 0.5, 0.2, 1.0), reverb=HALL(0.06))
+add("Deep · timpani", "Kettle drum: near-harmonic modes, slight glide, long ring",
+    el("modal", dur=2000, **modal(65, TIMP, [1.8, 1.5, 1.2, 0.9, 0.7, 0.5], [1, 0.8, 0.6, 0.45, 0.3, 0.2], glide=0.03, glide_ms=60, click=0.0)),
+    beater=("felt", 0.55, 0.25, 0.9), reverb=HALL(0.1))
+add("Deep · surdo", "Samba bass drum: membrane modes on a long sub",
+    el("modal", dur=1500, **modal(55, MEMB, [1.4, 0.9, 0.7, 0.5, 0.4, 0.3], [1, 0.7, 0.5, 0.4, 0.3, 0.2], glide=0.08, glide_ms=90, click=0.0)),
+    el("osc", gain=0.6, dur=1500, f_end=52, ratio=1.4, tau_ms=20, t60=1.4, click=0.0, drive=1.0),
+    beater=("felt", 0.6, 0.4, 1.0), reverb=HALL(0.05))
+add("Deep · taiko hall", "Big taiko in a big room: low modes plus shell",
+    el("modal", attack=1.5, dur=1800, **modal(50, MEMB, [1.5, 1.0, 0.8, 0.6, 0.45, 0.35], [1, 0.7, 0.6, 0.4, 0.3, 0.2], glide=0.12, glide_ms=100, click=0.0)),
+    el("reson", gain=0.3, dur=900, **reson(120, [1.7, 2.5, 3.3, 4.4, 5.6, 6.9, 8.2], [0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.08], [0.6, 0.45, 0.35, 0.25, 0.2, 0.12, 0.08, 0.05])),
+    beater=("wood stick", 0.4, 0.4, 0.8), reverb=HALL(0.12, 4.5))
+add("Deep · frame drum", "Loose hand-held frame drum: big glide, soft palm",
+    el("modal", attack=2.0, dur=1400, **modal(70, [1.4, 1.9, 2.2, 2.6, 3.1], [0.9, 0.6, 0.5, 0.4, 0.3, 0.2], [1, 0.9, 0.7, 0.5, 0.4, 0.3], glide=0.22, glide_ms=150, click=0.0)),
+    el("reson", gain=0.35, dur=1200, **reson(48, [2.0, 3.1, 4.2, 5.3, 6.4, 7.5, 8.6], [0.8, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.08], [1.0, 0.4, 0.3, 0.2, 0.12, 0.08, 0.05, 0.04])),
+    beater=("felt", 0.25, 0.2, 0.7), reverb=HALL(0.06))
+add("Deep · FM boom", "Sub-octave modulator thickens a deep dive",
+    el("fm", dur=2000, f_end=34, ratio=4.0, tau_ms=20, t60=1.8, mod_ratio=0.5, index=2.5, index_ms=60, fb=0.0, click=0.05, drive=2.0),
+    reverb=HALL(0.05))
+add("Deep · duffing bloom", "Ringing nonlinear spring blooming over a sub",
+    el("duffing", dur=2000, f0=38, zeta=0.006, nl=45, click=0.05, drive=1.3),
+    el("osc", gain=0.5, dur=1800, delay=6, attack=3.0, f_end=34, ratio=1.3, tau_ms=30, t60=1.6, click=0.0, drive=0.8),
+    reverb=HALL(0.05))
+add("Deep · cavern", "Helmholtz cavity ringing in a long dark hall",
+    el("osc", dur=1500, f_end=40, ratio=2.5, tau_ms=18, t60=1.0, click=0.0, drive=1.4),
+    el("reson", gain=0.6, dur=2000, **reson(45, [2.0, 2.9, 4.1, 5.2, 6.3, 7.6, 8.8], [1.6, 0.9, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1], [1.0, 0.45, 0.3, 0.2, 0.12, 0.08, 0.05, 0.03])),
+    beater=("felt", 0.4, 0.1, 0.6), reverb=dict(kind="hall", time=6.0, mix=0.15, damp=0.75), master=0.6)
+add("Deep · dub kick", "Long round kick sent into a plate",
+    el("osc", dur=1800, attack=1.0, f_end=42, ratio=2.2, tau_ms=22, t60=1.3, click=0.05, drive=1.3),
+    reverb=dict(kind="plate", time=2.5, mix=0.1, damp=0.5))
+add("Deep · gong kick", "Sub kick with an inharmonic FM gong shimmer",
+    el("osc", dur=1800, f_end=38, ratio=3.0, tau_ms=16, t60=1.4, click=0.05, drive=1.5),
+    el("fm", gain=0.3, dur=2000, delay=4, attack=3.0, f_end=90, ratio=1.05, tau_ms=40, t60=1.8, mod_ratio=1.41, index=4.0, index_ms=300, fb=0.1, drive=1.2),
+    el("reson", gain=0.2, dur=1800, **reson(180, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [1.6, 1.4, 1.2, 1.0, 0.8, 0.6, 0.5, 0.4], [0.8, 0.6, 0.5, 0.4, 0.35, 0.3, 0.2, 0.15])),
+    beater=("felt", 0.5, 0.15, 0.9), reverb=HALL(0.08))
+
+# ---- minimal techno / FM-altered drums (in the spirit of Christian Vogel) -------------------------
+group("Minimal / FM altered")
+add("Minimal · tick kick", "Short dry kick with a tiny FM click on top",
+    el("osc", dur=350, f_end=55, ratio=4.0, tau_ms=5, t60=0.22, click=0.15, click_ms=2, drive=2.0),
+    el("fm", gain=0.3, dur=60, f_end=900, ratio=1.0, tau_ms=2, t60=0.05, mod_ratio=3.5, index=5.0, index_ms=4, fb=0.0, drive=1.5),
+    reverb=dict(kind="off"))
+add("Vogel · FM grind kick", "Kick whose body is torn by an irrational-ratio modulator and drive",
+    el("fm", dur=600, f_end=50, ratio=5.0, tau_ms=8, t60=0.45, mod_ratio=1.41, index=7.0, index_ms=30, fb=0.5, click=0.1, drive=4.0),
+    master=0.6)
+add("Vogel · clank", "Metallic FM clank: inharmonic 3.17 ratio, metal ball strike",
+    el("fm", dur=500, f_end=310, ratio=1.3, tau_ms=3, t60=0.3, mod_ratio=3.17, index=9.0, index_ms=60, fb=0.3, drive=2.5),
+    beater=("metal ball", 0.6, 0.4, 1.0))
+add("Vogel · feedback hat", "Operator feedback at maximum turns FM into noise: a hi-hat",
+    el("fm", dur=150, f_end=1200, ratio=1.0, tau_ms=2, t60=0.08, mod_ratio=7.3, index=12.0, index_ms=200, fb=1.0, drive=3.0),
+    master=0.5, reverb=dict(kind="off"))
+add("Minimal · rim shot", "Short FM tick plus a high rim resonance",
+    el("fm", dur=120, f_end=520, ratio=1.5, tau_ms=2, t60=0.06, mod_ratio=2.76, index=6.0, index_ms=8, fb=0.0, drive=2.0),
+    el("reson", gain=0.4, dur=300, **reson(1650, [1.5, 2.1, 2.7, 3.3, 4.1, 5.2, 6.4], [0.12, 0.1, 0.08, 0.07, 0.06, 0.05, 0.04, 0.03], [1.0, 0.6, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1])),
+    beater=("wood stick", 0.7, 0.6, 1.0))
+add("Vogel · warped conga", "Conga skin bent by a sub-octave modulator",
+    el("fm", dur=600, f_end=180, ratio=1.8, tau_ms=15, t60=0.35, mod_ratio=0.5, index=3.0, index_ms=80, fb=0.2, drive=1.8),
+    el("modal", gain=0.3, dur=500, **modal(240, MEMB, [0.3, 0.25, 0.2, 0.15, 0.12, 0.1], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.05, glide_ms=30, click=0.0)),
+    beater=("plastic", 0.5, 0.3, 1.0))
+add("Minimal · clave", "Dry woody FM clave for off-beats",
+    el("fm", dur=120, f_end=900, ratio=1.0, tau_ms=2, t60=0.07, mod_ratio=1.0, index=1.5, index_ms=10, fb=0.0, drive=1.2),
+    beater=("wood stick", 0.6, 0.3, 1.0), reverb=dict(kind="room", time=0.8, mix=0.05, damp=0.4))
+add("Vogel · metal tom", "Tom with a 2.41 modulator and a plate resonance underneath",
+    el("fm", dur=900, f_end=140, ratio=2.5, tau_ms=20, t60=0.6, mod_ratio=2.41, index=5.0, index_ms=120, fb=0.15, drive=2.0),
+    el("reson", gain=0.25, dur=900, **reson(420, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [0.7, 0.6, 0.5, 0.45, 0.35, 0.25, 0.2, 0.15], [1.0, 0.8, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])),
+    beater=("metal ball", 0.4, 0.3, 1.0))
+add("Minimal · dub perc", "Soft FM blip thrown into a plate (Basic-Channel-ish chord-perc)",
+    el("fm", dur=400, f_end=260, ratio=1.2, tau_ms=6, t60=0.2, mod_ratio=1.5, index=2.0, index_ms=30, fb=0.0, drive=1.2),
+    reverb=dict(kind="plate", time=2.0, mix=0.12, damp=0.45))
+add("Vogel · glitch zap", "Laser dive through maximal index and feedback, plus a dispersion chirp",
+    el("fm", dur=400, f_end=70, ratio=8.0, tau_ms=4, t60=0.25, mod_ratio=11.0, index=12.0, index_ms=3, fb=0.8, drive=5.0),
+    el("dispersion", gain=0.4, dur=150, pulse_ms=0.3, sections=110, a0=-0.9, a1=-0.5, t60=0.15, tail_level=0.0, drive=2.0),
+    master=0.55)
+
+# ---- hybrid stacks: several methods in one voice ----------------------------------------------
+group("Hybrid stacks")
+add("Stack · FM skin + Duffing body", "FM attack, nonlinear spring body, shell ring",
+    el("fm", gain=0.5, dur=150, f_end=200, ratio=2.0, tau_ms=4, t60=0.1, mod_ratio=2.76, index=5.0, index_ms=12, fb=0.2, drive=1.8),
+    el("duffing", dur=700, f0=55, zeta=0.03, nl=30, drive=1.5),
+    el("reson", gain=0.3, dur=500, **SHELL), beater=("plastic", 0.5, 0.3, 1.0))
+add("Stack · chirp + skin + sub", "Dispersion chirp, membrane modes and a late sub",
+    el("dispersion", gain=0.6, dur=150, pulse_ms=0.4, sections=80, t60=0.15, tail_level=0.0, drive=2.0),
+    el("modal", gain=0.5, dur=600, **modal(100, MEMB, [0.4, 0.3, 0.25, 0.2, 0.15, 0.1], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.1, click=0.0)),
+    el("osc", gain=0.9, delay=6, attack=2.0, f_end=42, ratio=1.6, tau_ms=20, t60=1.0, click=0.0, drive=1.0))
+add("Stack · cycle body + FM ring", "Harmonic-shaped dive with a bell ring after it",
+    el("cycle", dur=700, f_start=320, f_end=48, tau_cycles=7, t60=0.6, click=0.15, drive=2.0),
+    el("fm", gain=0.25, delay=10, attack=3.0, dur=1200, f_end=380, ratio=1.0, tau_ms=10, t60=1.2, mod_ratio=3.5, index=2.0, index_ms=250, fb=0.0, drive=1.0))
+add("Stack · four-way", "Click osc, Duffing thump, membrane, FM grit: one of each",
+    el("osc", gain=0.4, dur=40, f_end=300, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=4000),
+    el("duffing", gain=0.8, delay=1, dur=500, f0=65, zeta=0.05, nl=20, drive=1.8),
+    el("modal", gain=0.35, delay=1, dur=500, **modal(130, MEMB, [0.3, 0.25, 0.2, 0.15, 0.1, 0.08], [0.7, 0.5, 0.4, 0.3, 0.2, 0.1], glide=0.06, click=0.0)),
+    el("fm", gain=0.3, delay=2, dur=300, f_end=55, ratio=3.0, tau_ms=8, t60=0.3, mod_ratio=0.5, index=4.0, index_ms=40, fb=0.3, drive=3.0))
+add("Stack · resonant FM tom", "FM tom whose strike also rings a resonator bank and skin",
+    el("fm", dur=800, f_end=120, ratio=2.0, tau_ms=18, t60=0.6, mod_ratio=1.0, index=1.5, index_ms=60, fb=0.0, drive=1.5),
+    el("modal", gain=0.4, dur=700, **modal(120, MEMB, [0.5, 0.35, 0.3, 0.25, 0.2, 0.15], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.1, click=0.0)),
+    el("reson", gain=0.3, dur=600, **SHELL), beater=("wood stick", 0.5, 0.4, 1.0))
+add("Stack · chirp-in Duffing", "Allpass chirp leads into a Duffing glide inside a cavity",
+    el("dispersion", gain=0.7, dur=200, pulse_ms=1.0, sections=130, a0=-0.95, a1=-0.7, t60=0.2, tail_level=0.0, drive=1.5),
+    el("duffing", delay=3, dur=900, f0=48, zeta=0.02, nl=50, drive=1.4),
+    el("reson", gain=0.4, dur=1200, **reson(60, [2.0, 3.1, 4.2, 5.3, 6.4, 7.5, 8.6], [0.9, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1, 0.08], [1.0, 0.5, 0.35, 0.25, 0.15, 0.1, 0.08, 0.05])),
+    beater=("felt", 0.5, 0.1, 1.0), master=0.6)
+add("Stack · industrial", "Gabber body, FM noise layer and a struck metal plate",
+    el("osc", dur=700, f_end=48, ratio=4.5, tau_ms=12, t60=0.6, click=0.2, drive=6.0),
+    el("fm", gain=0.25, dur=250, f_end=800, ratio=1.0, tau_ms=2, t60=0.2, mod_ratio=7.3, index=12.0, index_ms=200, fb=1.0, drive=3.0),
+    el("reson", gain=0.3, dur=900, **reson(520, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25, 0.2], [1.0, 0.8, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])),
+    beater=("metal ball", 0.6, 0.3, 1.0), master=0.5)
+add("Stack · wood + bell + sub", "Wood block knock, FM bell partials, sub underneath",
+    el("modal", dur=300, **modal(180, [1.9, 3.1, 4.2, 4.8, 5.0], [0.12, 0.09, 0.07, 0.05, 0.04, 0.03], [1, 0.8, 0.6, 0.5, 0.3, 0.2], glide=0.0, click=0.0)),
+    el("fm", gain=0.3, dur=1500, f_end=360, ratio=1.0, tau_ms=5, t60=1.4, mod_ratio=3.5, index=2.5, index_ms=400, fb=0.0, drive=1.0),
+    el("osc", gain=0.7, dur=1000, f_end=45, ratio=2.0, tau_ms=15, t60=0.8, click=0.0, drive=1.0),
+    beater=("wood stick", 0.5, 0.3, 1.0))
 
 out = root / "web/public/presets.json"
 out.write_text(json.dumps(dict(version=1, presets=P), indent=1))

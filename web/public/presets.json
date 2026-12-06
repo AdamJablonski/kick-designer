@@ -3,6 +3,7 @@
  "presets": [
   {
    "name": "808 classic",
+   "group": "Electronic kicks",
    "inspiration": "Long sine sweep, slow decay",
    "master": 0.7,
    "patch": [
@@ -28,6 +29,7 @@
   },
   {
    "name": "808 short",
+   "group": "Electronic kicks",
    "inspiration": "Tight 808 for fast patterns",
    "master": 0.7,
    "patch": [
@@ -53,6 +55,7 @@
   },
   {
    "name": "808 sub boom",
+   "group": "Electronic kicks",
    "inspiration": "Very low, long tail",
    "master": 0.7,
    "patch": [
@@ -78,6 +81,7 @@
   },
   {
    "name": "909 punch",
+   "group": "Electronic kicks",
    "inspiration": "Fast sweep, heavy click, saturation",
    "master": 0.7,
    "patch": [
@@ -103,6 +107,7 @@
   },
   {
    "name": "909 long",
+   "group": "Electronic kicks",
    "inspiration": "909 with extended body",
    "master": 0.7,
    "patch": [
@@ -128,6 +133,7 @@
   },
   {
    "name": "Hard techno",
+   "group": "Electronic kicks",
    "inspiration": "Distorted, short, high drive",
    "master": 0.7,
    "patch": [
@@ -153,6 +159,7 @@
   },
   {
    "name": "Gabber",
+   "group": "Electronic kicks",
    "inspiration": "Extreme drive, long body",
    "master": 0.7,
    "patch": [
@@ -178,6 +185,7 @@
   },
   {
    "name": "Soft house",
+   "group": "Electronic kicks",
    "inspiration": "Round, low click",
    "master": 0.7,
    "patch": [
@@ -203,6 +211,7 @@
   },
   {
    "name": "Clicky tiny",
+   "group": "Electronic kicks",
    "inspiration": "Click-dominated micro kick",
    "master": 0.7,
    "patch": [
@@ -228,6 +237,7 @@
   },
   {
    "name": "Pitch dive",
+   "group": "Electronic kicks",
    "inspiration": "Big ratio, laser-like dive",
    "master": 0.7,
    "patch": [
@@ -253,6 +263,7 @@
   },
   {
    "name": "Layer: dispersion attack + osc body",
+   "group": "Layered",
    "inspiration": "Chirpy allpass-chain beater over sine body",
    "master": 0.7,
    "patch": [
@@ -297,6 +308,7 @@
   },
   {
    "name": "Layer: noisy click + duffing body",
+   "group": "Layered",
    "inspiration": "Transient plus nonlinear spring body",
    "master": 0.7,
    "patch": [
@@ -339,6 +351,7 @@
   },
   {
    "name": "Layer: modal skin + sub sine",
+   "group": "Layered",
    "inspiration": "Drum skin over 808 sub",
    "master": 0.7,
    "patch": [
@@ -396,6 +409,7 @@
   },
   {
    "name": "Layer: three-stage",
+   "group": "Layered",
    "inspiration": "Click, thump, sub on staggered onsets",
    "master": 0.7,
    "patch": [
@@ -456,6 +470,7 @@
   },
   {
    "name": "Layer: delayed sub",
+   "group": "Layered",
    "inspiration": "Sub arrives 15 ms late: tight punch first",
    "master": 0.7,
    "patch": [
@@ -499,6 +514,7 @@
   },
   {
    "name": "Duffing soft",
+   "group": "Duffing",
    "inspiration": "Weak nonlinearity, subtle glide",
    "master": 0.7,
    "patch": [
@@ -523,6 +539,7 @@
   },
   {
    "name": "Duffing stiff",
+   "group": "Duffing",
    "inspiration": "Strong hardening: big pitch glide down",
    "master": 0.7,
    "patch": [
@@ -547,6 +564,7 @@
   },
   {
    "name": "Duffing ringing",
+   "group": "Duffing",
    "inspiration": "Low damping, long glide",
    "master": 0.7,
    "patch": [
@@ -571,6 +589,7 @@
   },
   {
    "name": "Duffing damped thud",
+   "group": "Duffing",
    "inspiration": "Heavy damping, dead-skin feel",
    "master": 0.7,
    "patch": [
@@ -595,6 +614,7 @@
   },
   {
    "name": "Dispersion zap",
+   "group": "Dispersion",
    "inspiration": "Short pulse through steep chirp",
    "master": 0.7,
    "patch": [
@@ -621,6 +641,7 @@
   },
   {
    "name": "Dispersion boing",
+   "group": "Dispersion",
    "inspiration": "Slow chirp, long sections",
    "master": 0.7,
    "patch": [
@@ -647,6 +668,7 @@
   },
   {
    "name": "Dispersion thump",
+   "group": "Dispersion",
    "inspiration": "Short chain, mostly tail sine",
    "master": 0.7,
    "patch": [
@@ -673,6 +695,7 @@
   },
   {
    "name": "Cycle sweep",
+   "group": "Cycle-by-cycle",
    "inspiration": "Cycle-wise frequency glide",
    "master": 0.7,
    "patch": [
@@ -715,6 +738,7 @@
   },
   {
    "name": "Cycle slow dive",
+   "group": "Cycle-by-cycle",
    "inspiration": "Long dive, harmonic mix drifting",
    "master": 0.7,
    "patch": [
@@ -757,6 +781,7 @@
   },
   {
    "name": "Cycle bent harmonics",
+   "group": "Cycle-by-cycle",
    "inspiration": "Phase offsets on harmonics for odd timbre",
    "master": 0.7,
    "patch": [
@@ -799,6 +824,7 @@
   },
   {
    "name": "Floor tom",
+   "group": "Modal / membranes",
    "inspiration": "Circular membrane modes, medium decay",
    "master": 0.7,
    "patch": [
@@ -838,6 +864,7 @@
   },
   {
    "name": "Conga open",
+   "group": "Modal / membranes",
    "inspiration": "Higher pitch, short glide, bright modes",
    "master": 0.7,
    "patch": [
@@ -877,6 +904,7 @@
   },
   {
    "name": "Taiko",
+   "group": "Modal / membranes",
    "inspiration": "Large drum: very low, long modes",
    "master": 0.7,
    "patch": [
@@ -916,6 +944,7 @@
   },
   {
    "name": "Loose skin boom",
+   "group": "Modal / membranes",
    "inspiration": "Slack head: big glide, rich low modes, low level",
    "master": 0.7,
    "patch": [
@@ -955,6 +984,7 @@
   },
   {
    "name": "Wood block box",
+   "group": "Modal / membranes",
    "inspiration": "Inharmonic stiff box, short",
    "master": 0.7,
    "patch": [
@@ -994,6 +1024,7 @@
   },
   {
    "name": "Metal plate kick",
+   "group": "Modal / membranes",
    "inspiration": "Dense inharmonic ratios",
    "master": 0.7,
    "patch": [
@@ -1033,6 +1064,7 @@
   },
   {
    "name": "Kick + tom",
+   "group": "Hybrids",
    "inspiration": "Electronic body with drum-skin ring",
    "master": 0.7,
    "patch": [
@@ -1090,6 +1122,7 @@
   },
   {
    "name": "Rubber band",
+   "group": "Hybrids",
    "inspiration": "Duffing wobble plus dispersion zap",
    "master": 0.7,
    "patch": [
@@ -1133,6 +1166,7 @@
   },
   {
    "name": "Cycle + modal fusion",
+   "group": "Hybrids",
    "inspiration": "Harmonic-shaped dive layered with skin",
    "master": 0.7,
    "patch": [
@@ -1207,6 +1241,7 @@
   },
   {
    "name": "Ten-element stack",
+   "group": "Hybrids",
    "inspiration": "Stress test: all 10 element slots used",
    "master": 0.5,
    "patch": [
@@ -1394,6 +1429,7 @@
   },
   {
    "name": "Sub only",
+   "group": "Hybrids",
    "inspiration": "Pure low sine for reference (dry)",
    "master": 0.7,
    "patch": [
@@ -1422,6 +1458,7 @@
   },
   {
    "name": "Click only",
+   "group": "Hybrids",
    "inspiration": "Pure transient for reference (dry)",
    "master": 0.7,
    "patch": [
@@ -1450,6 +1487,7 @@
   },
   {
    "name": "Tom \u00b7 felt mallet",
+   "group": "Beaters",
    "inspiration": "Long soft contact: warm, few high resonances",
    "master": 0.7,
    "patch": [
@@ -1529,6 +1567,7 @@
   },
   {
    "name": "Tom \u00b7 metal ball",
+   "group": "Beaters",
    "inspiration": "Very short hard contact: bright ping, every resonance excited",
    "master": 0.7,
    "patch": [
@@ -1608,6 +1647,7 @@
   },
   {
    "name": "Tom \u00b7 plastic tip",
+   "group": "Beaters",
    "inspiration": "Medium-hard contact: clear but not harsh",
    "master": 0.7,
    "patch": [
@@ -1687,6 +1727,7 @@
   },
   {
    "name": "Tom \u00b7 wood stick",
+   "group": "Beaters",
    "inspiration": "Hard contact with a small bounce 9 ms later",
    "master": 0.7,
    "patch": [
@@ -1766,6 +1807,7 @@
   },
   {
    "name": "Tom \u00b7 brush",
+   "group": "Beaters",
    "inspiration": "Noise-like swell, dulled; resonators ring softly",
    "master": 0.7,
    "patch": [
@@ -1845,6 +1887,7 @@
   },
   {
    "name": "Kick \u00b7 felt beater",
+   "group": "Beaters",
    "inspiration": "Soft beater on a bass drum: thud, no click",
    "master": 0.7,
    "patch": [
@@ -1910,6 +1953,7 @@
   },
   {
    "name": "Kick \u00b7 wood beater",
+   "group": "Beaters",
    "inspiration": "Wooden beater: defined click and a double tap",
    "master": 0.7,
    "patch": [
@@ -1975,6 +2019,7 @@
   },
   {
    "name": "Kick \u00b7 plastic beater",
+   "group": "Beaters",
    "inspiration": "Hard plastic beater: modern kick click",
    "master": 0.7,
    "patch": [
@@ -2006,6 +2051,7 @@
   },
   {
    "name": "Kick \u00b7 metal ball beater",
+   "group": "Beaters",
    "inspiration": "Needle-sharp transient on top of a round body",
    "master": 0.7,
    "patch": [
@@ -2037,6 +2083,7 @@
   },
   {
    "name": "Shell resonance kick",
+   "group": "Hit resonances",
    "inspiration": "808 body plus a ringing shell excited by the hit",
    "master": 0.7,
    "patch": [
@@ -2102,6 +2149,7 @@
   },
   {
    "name": "Cavity boom",
+   "group": "Hit resonances",
    "inspiration": "Tube/Helmholtz-like low cavity ringing after the hit",
    "master": 0.6,
    "patch": [
@@ -2149,6 +2197,7 @@
   },
   {
    "name": "Snare-like shell",
+   "group": "Hit resonances",
    "inspiration": "Dense mid-high shell ring, short",
    "master": 0.7,
    "patch": [
@@ -2196,6 +2245,7 @@
   },
   {
    "name": "Rim ring tom",
+   "group": "Hit resonances",
    "inspiration": "Tom with a high rim resonance that rings on",
    "master": 0.7,
    "patch": [
@@ -2275,6 +2325,7 @@
   },
   {
    "name": "Sympathetic strings",
+   "group": "Hit resonances",
    "inspiration": "Harmonic series ringing like sympathetic strings",
    "master": 0.7,
    "patch": [
@@ -2322,6 +2373,7 @@
   },
   {
    "name": "Metal ball on plate",
+   "group": "Hit resonances",
    "inspiration": "Inharmonic plate ringing under a hard ball strike",
    "master": 0.5,
    "patch": [
@@ -2369,6 +2421,7 @@
   },
   {
    "name": "Brush swell",
+   "group": "Hit resonances",
    "inspiration": "Slow brush wash exciting a low drum body",
    "master": 0.7,
    "patch": [
@@ -2409,6 +2462,2400 @@
     "kind": "brush",
     "hardness": 0.1,
     "layer": 0.8,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Bass \u00b7 fingered",
+   "group": "Bass guitar",
+   "inspiration": "Round finger pluck: 1:1 FM with a slowly closing index",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.8,
+     "params": [
+      41.2,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.8,
+      180,
+      0.15,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.45,
+    "layer": 0.15,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Bass \u00b7 picked",
+   "group": "Bass guitar",
+   "inspiration": "Plectrum attack, brighter index, faint string ring",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      1.0,
+      10,
+      1.4,
+      1.0,
+      3.0,
+      90,
+      0.3,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      0.9,
+      0.7200000000000001,
+      0.5850000000000001,
+      0.45,
+      0.36000000000000004,
+      0.28800000000000003,
+      0.225,
+      0.18000000000000002,
+      0.6,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.14,
+      0.1,
+      0.07
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.6,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Bass \u00b7 slap",
+   "group": "Bass guitar",
+   "inspiration": "Thumb slap: fast bright index burst plus a popped harmonic",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      1.02,
+      6,
+      1.1,
+      1.0,
+      6.0,
+      25,
+      0.4,
+      0.3,
+      4.47213595499958,
+      2.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      330,
+      1.0,
+      2,
+      0.12,
+      2.0,
+      3.0,
+      10,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.7,
+    "layer": 0.8,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Bass \u00b7 fretless",
+   "group": "Bass guitar",
+   "inspiration": "Soft attack, slide-in pitch, long singing index",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 4.0,
+     "params": [
+      41.2,
+      1.0,
+      10,
+      1.8,
+      1.0,
+      1.2,
+      400,
+      0.1,
+      0.3,
+      4.47213595499958,
+      1.3
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.45,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 4.0,
+     "params": [
+      41.2,
+      1.06,
+      60,
+      1.5,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.3,
+    "layer": 0.05,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Bass \u00b7 palm muted",
+   "group": "Bass guitar",
+   "inspiration": "Short damped notes for driving lines",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      1.0,
+      8,
+      0.25,
+      1.0,
+      2.5,
+      40,
+      0.2,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.35,
+    "tone": 0.7
+   }
+  },
+  {
+   "name": "Bass \u00b7 upright",
+   "group": "Bass guitar",
+   "inspiration": "Harmonic string resonances excited by a finger, woody body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 1.0,
+     "params": [
+      41.2,
+      1.01,
+      15,
+      1.0,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      1.1,
+      0.8800000000000001,
+      0.7150000000000001,
+      0.55,
+      0.44000000000000006,
+      0.35200000000000004,
+      0.275,
+      0.22000000000000003,
+      0.6,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.14,
+      0.1,
+      0.07
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.2,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      110,
+      0.0,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.9,
+      3.1,
+      4.2,
+      4.8,
+      5.0,
+      0.12,
+      0.09,
+      0.07,
+      0.05,
+      0.04,
+      0.03,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.04,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.55,
+    "layer": 0.3,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Bass \u00b7 harmonics",
+   "group": "Bass guitar",
+   "inspiration": "12th-fret / 5th-fret harmonics: soft, glassy upper partials",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 1.5,
+     "params": [
+      164.8,
+      1.0,
+      5,
+      1.6,
+      1.0,
+      0.6,
+      300,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 1.5,
+     "params": [
+      82.4,
+      1.0,
+      5,
+      1.4,
+      2.0,
+      0.3,
+      300,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.0,
+    "mix": 0.05,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.3,
+    "layer": 0.1,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Bass \u00b7 overdriven",
+   "group": "Bass guitar",
+   "inspiration": "Saturated rock bass: driven FM plus a clean sub",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      1.0,
+      8,
+      1.3,
+      1.0,
+      2.5,
+      150,
+      0.45,
+      0.3,
+      4.47213595499958,
+      6
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      41.2,
+      1.0,
+      8,
+      1.3,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.6,
+    "layer": 0.4,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Bass \u00b7 chorused",
+   "group": "Bass guitar",
+   "inspiration": "Two slightly detuned FM strings: wide, moving",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      55.0,
+      1.0,
+      10,
+      1.5,
+      1.0,
+      2.0,
+      160,
+      0.2,
+      0.3,
+      4.47213595499958,
+      1.6
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.7,
+     "delay_ms": 3,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      55.33,
+      1.0,
+      10,
+      1.5,
+      2.0,
+      1.0,
+      200,
+      0.1,
+      0.3,
+      4.47213595499958,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.2,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Bass \u00b7 sub pluck",
+   "group": "Bass guitar",
+   "inspiration": "Electronic pluck bass: tiny pitch drop, driven sine, 2:1 FM edge",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      55.0,
+      1.15,
+      6,
+      1.2,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      2.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      55.0,
+      1.0,
+      5,
+      0.4,
+      2.0,
+      3.0,
+      30,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Deep \u00b7 sub cannon",
+   "group": "Deep drums",
+   "inspiration": "Huge slow sweep with a skin layer, very long",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      30,
+      3.5,
+      25,
+      1.8,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.6
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      70,
+      0.15,
+      80,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.6,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.06,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.2,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Deep \u00b7 timpani",
+   "group": "Deep drums",
+   "inspiration": "Kettle drum: near-harmonic modes, slight glide, long ring",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      65,
+      0.03,
+      60,
+      0.0,
+      4.47213595499958,
+      1.5,
+      1.98,
+      2.44,
+      2.9,
+      3.4,
+      1.8,
+      1.5,
+      1.2,
+      0.9,
+      0.7,
+      0.5,
+      1.0,
+      0.8,
+      0.6,
+      0.45,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.1,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.55,
+    "layer": 0.25,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Deep \u00b7 surdo",
+   "group": "Deep drums",
+   "inspiration": "Samba bass drum: membrane modes on a long sub",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      0.08,
+      90,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      1.4,
+      0.9,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      1.0,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      52,
+      1.4,
+      20,
+      1.4,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.05,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.6,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Deep \u00b7 taiko hall",
+   "group": "Deep drums",
+   "inspiration": "Big taiko in a big room: low modes plus shell",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 1.5,
+     "params": [
+      50,
+      0.12,
+      100,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      1.5,
+      1.0,
+      0.8,
+      0.6,
+      0.45,
+      0.35,
+      1.0,
+      0.7,
+      0.6,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      120,
+      1.7,
+      2.5,
+      3.3,
+      4.4,
+      5.6,
+      6.9,
+      8.2,
+      0.5,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      0.6,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08,
+      0.05
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.5,
+    "mix": 0.12,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.4,
+    "layer": 0.4,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Deep \u00b7 frame drum",
+   "group": "Deep drums",
+   "inspiration": "Loose hand-held frame drum: big glide, soft palm",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 2.0,
+     "params": [
+      70,
+      0.22,
+      150,
+      0.0,
+      4.47213595499958,
+      1.4,
+      1.9,
+      2.2,
+      2.6,
+      3.1,
+      0.9,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      1.0,
+      0.9,
+      0.7,
+      0.5,
+      0.4,
+      0.3
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      48,
+      2.0,
+      3.1,
+      4.2,
+      5.3,
+      6.4,
+      7.5,
+      8.6,
+      0.8,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      1.0,
+      0.4,
+      0.3,
+      0.2,
+      0.12,
+      0.08,
+      0.05,
+      0.04
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.06,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.25,
+    "layer": 0.2,
+    "tone": 0.7
+   }
+  },
+  {
+   "name": "Deep \u00b7 FM boom",
+   "group": "Deep drums",
+   "inspiration": "Sub-octave modulator thickens a deep dive",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      34,
+      4.0,
+      20,
+      1.8,
+      0.5,
+      2.5,
+      60,
+      0.0,
+      0.05,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.05,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Deep \u00b7 duffing bloom",
+   "group": "Deep drums",
+   "inspiration": "Ringing nonlinear spring blooming over a sub",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      38,
+      0.006,
+      45,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.3
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.5,
+     "delay_ms": 6,
+     "dur_ms": 1800,
+     "attack_ms": 3.0,
+     "params": [
+      34,
+      1.3,
+      30,
+      1.6,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.05,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Deep \u00b7 cavern",
+   "group": "Deep drums",
+   "inspiration": "Helmholtz cavity ringing in a long dark hall",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      40,
+      2.5,
+      18,
+      1.0,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.4
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      45,
+      2.0,
+      2.9,
+      4.1,
+      5.2,
+      6.3,
+      7.6,
+      8.8,
+      1.6,
+      0.9,
+      0.6,
+      0.4,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      1.0,
+      0.45,
+      0.3,
+      0.2,
+      0.12,
+      0.08,
+      0.05,
+      0.03
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 6.0,
+    "mix": 0.15,
+    "damp": 0.75
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.4,
+    "layer": 0.1,
+    "tone": 0.6
+   }
+  },
+  {
+   "name": "Deep \u00b7 dub kick",
+   "group": "Deep drums",
+   "inspiration": "Long round kick sent into a plate",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 1.0,
+     "params": [
+      42,
+      2.2,
+      22,
+      1.3,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.3
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.5,
+    "mix": 0.1,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Deep \u00b7 gong kick",
+   "group": "Deep drums",
+   "inspiration": "Sub kick with an inharmonic FM gong shimmer",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      38,
+      3.0,
+      16,
+      1.4,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 4,
+     "dur_ms": 2000,
+     "attack_ms": 3.0,
+     "params": [
+      90,
+      1.05,
+      40,
+      1.8,
+      1.41,
+      4.0,
+      300,
+      0.1,
+      0.3,
+      4.47213595499958,
+      1.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.2,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      180,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      1.6,
+      1.4,
+      1.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      0.35,
+      0.3,
+      0.2,
+      0.15
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.08,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.15,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Minimal \u00b7 tick kick",
+   "group": "Minimal / FM altered",
+   "inspiration": "Short dry kick with a tiny FM click on top",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      4.0,
+      5,
+      0.22,
+      0.15,
+      2828.42712474619,
+      2,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 60,
+     "attack_ms": 0.0,
+     "params": [
+      900,
+      1.0,
+      2,
+      0.05,
+      3.5,
+      5.0,
+      4,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Vogel \u00b7 FM grind kick",
+   "group": "Minimal / FM altered",
+   "inspiration": "Kick whose body is torn by an irrational-ratio modulator and drive",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      50,
+      5.0,
+      8,
+      0.45,
+      1.41,
+      7.0,
+      30,
+      0.5,
+      0.1,
+      4.47213595499958,
+      4.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Vogel \u00b7 clank",
+   "group": "Minimal / FM altered",
+   "inspiration": "Metallic FM clank: inharmonic 3.17 ratio, metal ball strike",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      310,
+      1.3,
+      3,
+      0.3,
+      3.17,
+      9.0,
+      60,
+      0.3,
+      0.3,
+      4.47213595499958,
+      2.5
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.6,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Vogel \u00b7 feedback hat",
+   "group": "Minimal / FM altered",
+   "inspiration": "Operator feedback at maximum turns FM into noise: a hi-hat",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 150,
+     "attack_ms": 0.0,
+     "params": [
+      1200,
+      1.0,
+      2,
+      0.08,
+      7.3,
+      12.0,
+      200,
+      1.0,
+      0.3,
+      4.47213595499958,
+      3.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Minimal \u00b7 rim shot",
+   "group": "Minimal / FM altered",
+   "inspiration": "Short FM tick plus a high rim resonance",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      520,
+      1.5,
+      2,
+      0.06,
+      2.76,
+      6.0,
+      8,
+      0.0,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      1650,
+      1.5,
+      2.1,
+      2.7,
+      3.3,
+      4.1,
+      5.2,
+      6.4,
+      0.12,
+      0.1,
+      0.08,
+      0.07,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.7,
+    "layer": 0.6,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Vogel \u00b7 warped conga",
+   "group": "Minimal / FM altered",
+   "inspiration": "Conga skin bent by a sub-octave modulator",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      180,
+      1.8,
+      15,
+      0.35,
+      0.5,
+      3.0,
+      80,
+      0.2,
+      0.3,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      240,
+      0.05,
+      30,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Minimal \u00b7 clave",
+   "group": "Minimal / FM altered",
+   "inspiration": "Dry woody FM clave for off-beats",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      900,
+      1.0,
+      2,
+      0.07,
+      1.0,
+      1.5,
+      10,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.05,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.6,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Vogel \u00b7 metal tom",
+   "group": "Minimal / FM altered",
+   "inspiration": "Tom with a 2.41 modulator and a plate resonance underneath",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      140,
+      2.5,
+      20,
+      0.6,
+      2.41,
+      5.0,
+      120,
+      0.15,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      0.7,
+      0.6,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.45,
+      0.35,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.4,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Minimal \u00b7 dub perc",
+   "group": "Minimal / FM altered",
+   "inspiration": "Soft FM blip thrown into a plate (Basic-Channel-ish chord-perc)",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      260,
+      1.2,
+      6,
+      0.2,
+      1.5,
+      2.0,
+      30,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.0,
+    "mix": 0.12,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Vogel \u00b7 glitch zap",
+   "group": "Minimal / FM altered",
+   "inspiration": "Laser dive through maximal index and feedback, plus a dispersion chirp",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      70,
+      8.0,
+      4,
+      0.25,
+      11.0,
+      12.0,
+      3,
+      0.8,
+      0.3,
+      4.47213595499958,
+      5.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 150,
+     "attack_ms": 0.0,
+     "params": [
+      0.3,
+      110,
+      -0.9,
+      -0.5,
+      0.15,
+      108.44353369380767,
+      0.2738612787525831,
+      0.0,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stack \u00b7 FM skin + Duffing body",
+   "group": "Hybrid stacks",
+   "inspiration": "FM attack, nonlinear spring body, shell ring",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 150,
+     "attack_ms": 0.0,
+     "params": [
+      200,
+      2.0,
+      4,
+      0.1,
+      2.76,
+      5.0,
+      12,
+      0.2,
+      0.3,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      0.03,
+      30,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Stack \u00b7 chirp + skin + sub",
+   "group": "Hybrid stacks",
+   "inspiration": "Dispersion chirp, membrane modes and a late sub",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 150,
+     "attack_ms": 0.0,
+     "params": [
+      0.4,
+      80,
+      -0.64,
+      -0.64,
+      0.15,
+      108.44353369380767,
+      0.2738612787525831,
+      0.0,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      100,
+      0.1,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.9,
+     "delay_ms": 6,
+     "dur_ms": 400.0,
+     "attack_ms": 2.0,
+     "params": [
+      42,
+      1.6,
+      20,
+      1.0,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stack \u00b7 cycle body + FM ring",
+   "group": "Hybrid stacks",
+   "inspiration": "Harmonic-shaped dive with a bell ring after it",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      320,
+      48,
+      7,
+      0.6,
+      0.5,
+      5.0,
+      0.15,
+      4.47213595499958,
+      2.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.25,
+     "delay_ms": 10,
+     "dur_ms": 1200,
+     "attack_ms": 3.0,
+     "params": [
+      380,
+      1.0,
+      10,
+      1.2,
+      3.5,
+      2.0,
+      250,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stack \u00b7 four-way",
+   "group": "Hybrid stacks",
+   "inspiration": "Click osc, Duffing thump, membrane, FM grit: one of each",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 40,
+     "attack_ms": 0.0,
+     "params": [
+      300,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      4000,
+      4.47213595499958,
+      1.7320508075688772
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.8,
+     "delay_ms": 1,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      65,
+      0.05,
+      20,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.35,
+     "delay_ms": 1,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      130,
+      0.06,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 2,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      3.0,
+      8,
+      0.3,
+      0.5,
+      4.0,
+      40,
+      0.3,
+      0.3,
+      4.47213595499958,
+      3.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stack \u00b7 resonant FM tom",
+   "group": "Hybrid stacks",
+   "inspiration": "FM tom whose strike also rings a resonator bank and skin",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "attack_ms": 0.0,
+     "params": [
+      120,
+      2.0,
+      18,
+      0.6,
+      1.0,
+      1.5,
+      60,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      120,
+      0.1,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.5,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Stack \u00b7 chirp-in Duffing",
+   "group": "Hybrid stacks",
+   "inspiration": "Allpass chirp leads into a Duffing glide inside a cavity",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "dispersion",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      1.0,
+      130,
+      -0.95,
+      -0.7,
+      0.2,
+      108.44353369380767,
+      0.2738612787525831,
+      0.0,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 3,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      48,
+      0.02,
+      50,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      1.4
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      60,
+      2.0,
+      3.1,
+      4.2,
+      5.3,
+      6.4,
+      7.5,
+      8.6,
+      0.9,
+      0.6,
+      0.45,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      1.0,
+      0.5,
+      0.35,
+      0.25,
+      0.15,
+      0.1,
+      0.08,
+      0.05
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.1,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Stack \u00b7 industrial",
+   "group": "Hybrid stacks",
+   "inspiration": "Gabber body, FM noise layer and a struck metal plate",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      48,
+      4.5,
+      12,
+      0.6,
+      0.2,
+      2828.42712474619,
+      4.47213595499958,
+      6
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 250,
+     "attack_ms": 0.0,
+     "params": [
+      800,
+      1.0,
+      2,
+      0.2,
+      7.3,
+      12.0,
+      200,
+      1.0,
+      0.3,
+      4.47213595499958,
+      3.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      520,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.45,
+      0.35,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.6,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Stack \u00b7 wood + bell + sub",
+   "group": "Hybrid stacks",
+   "inspiration": "Wood block knock, FM bell partials, sub underneath",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      180,
+      0.0,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.9,
+      3.1,
+      4.2,
+      4.8,
+      5.0,
+      0.12,
+      0.09,
+      0.07,
+      0.05,
+      0.04,
+      0.03,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      360,
+      1.0,
+      5,
+      1.4,
+      3.5,
+      2.5,
+      400,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1000,
+     "attack_ms": 0.0,
+     "params": [
+      45,
+      2.0,
+      15,
+      0.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.5,
+    "layer": 0.3,
     "tone": 1.0
    }
   }

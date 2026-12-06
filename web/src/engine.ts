@@ -46,6 +46,8 @@ export function pack(spec: Spec, patch: Patch, norms: number[] = [], beater: Bea
   return a;
 }
 
+export interface SeqEvent { t: number; patch: Patch; velocity: number; beater: Beater }
+
 /** Main-thread engine instance used for offline previews (the worklet owns a separate one). */
 export class Offline {
   private x!: WebAssembly.Exports & Record<string, any>;
@@ -78,22 +80,31 @@ export class Offline {
   render(spec: Spec, patch: Patch, master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
     return this.renderMany(spec, [patch], master, velocity, seconds, sr, beater, reverb);
   }
-  /** Trigger every patch together (a chord: one transposed patch per note) and render the mix. */
-  renderMany(spec: Spec, patches: Patch[], master: number, velocity: number, seconds: number, sr: number, beater: Beater = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
+  /** Trigger every patch together (a chord: one patch per note, each with its own beater if an array) and render the mix. */
+  renderMany(spec: Spec, patches: Patch[], master: number, velocity: number, seconds: number, sr: number, beater: Beater | Beater[] = defaultBeater(), reverb: Reverb = defaultReverb()): Float32Array {
+    return this.renderEvents(spec, patches.map((patch, i) => ({ t: 0, patch, velocity, beater: Array.isArray(beater) ? beater[i] ?? defaultBeater() : beater })), master, seconds, sr, reverb);
+  }
+  /** Render timed triggers (a sequence): each event commits its patch + beater and triggers at time `t` (s). */
+  renderEvents(spec: Spec, events: SeqEvent[], master: number, seconds: number, sr: number, reverb: Reverb = defaultReverb()): Float32Array {
     const x = this.x;
     x.kd_set_master(master);
     for (let k = 0; k < 64 && x.kd_active_voices(); k++) x.kd_process(4096); // flush earlier tails
     x.kd_reset_reverb(); x.kd_take_peak();
-    for (const patch of patches) {
-      new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, patch, [], beater, reverb));
-      x.kd_commit_patch();
-      x.kd_trigger(velocity); // each voice keeps the patch it was triggered with
-    }
+    const ev = [...events].sort((a, b) => a.t - b.t);
     const out = new Float32Array(Math.floor(seconds * sr));
-    for (let i = 0; i < out.length; i += 4096) {
-      const n = Math.min(4096, out.length - i);
+    let i = 0, e = 0;
+    while (i < out.length) {
+      while (e < ev.length && Math.round(ev[e].t * sr) <= i) {
+        new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, ev[e].patch, [], ev[e].beater, reverb));
+        x.kd_commit_patch();
+        x.kd_trigger(ev[e].velocity); // each voice keeps the patch it was triggered with
+        e++;
+      }
+      let n = Math.min(4096, out.length - i);
+      if (e < ev.length) n = Math.max(1, Math.min(n, Math.round(ev[e].t * sr) - i));
       x.kd_process(n);
       out.set(new Float32Array(x.memory.buffer, x.kd_out_ptr(), n), i);
+      i += n;
     }
     this.lastPeak = x.kd_take_peak();
     return out;
