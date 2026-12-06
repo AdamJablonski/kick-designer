@@ -34,3 +34,22 @@ def test_finite_and_bounded():
         x = render_fm(p)
         # soft_drive normalises by tanh(drive), so the ceiling is 1 / tanh(drive)
         assert np.all(np.isfinite(x)) and np.max(np.abs(x)) <= 1.0 / np.tanh(p["drive"]) + 1e-9
+
+
+def test_fm4_without_modulation_is_the_osc_kick():
+    from kdeval.synth.fm import FM4, render_fm4
+    p = FM4.decode(np.full(FM4.dim, 0.5))
+    p.update(algo=3.0, i2=0.0, i3=0.0, i4=0.0, click=0.0)  # one carrier, no modulators
+    o = {k: p[k] for k in ("f_end", "ratio", "tau_ms", "t60", "drive")} | {"click": 0.0, "click_hp": 3000, "click_ms": 5}
+    assert np.allclose(render_fm4(p, n=4000), render_osc(o)[:4000], atol=1e-12)
+
+
+def test_fm4_every_algorithm_is_finite_and_distinct():
+    from kdeval.synth.fm import FM4, render_fm4
+    base = FM4.decode(np.full(FM4.dim, 0.5))
+    base.update(click=0.0, i2=4.0, i3=4.0, i4=4.0)
+    outs = [render_fm4(base | {"algo": float(a)}, n=3000) for a in range(8)]
+    assert all(np.all(np.isfinite(x)) for x in outs)
+    for a in range(8):
+        for b in range(a + 1, 8):
+            assert not np.allclose(outs[a], outs[b]), (a, b)

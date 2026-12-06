@@ -6,7 +6,8 @@
     "name": "f_end",
     "lo": 28,
     "hi": 420,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "ratio",
@@ -56,7 +57,8 @@
     "name": "f0",
     "lo": 28,
     "hi": 420,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "zeta",
@@ -130,7 +132,8 @@
     "name": "tail_f",
     "lo": 28,
     "hi": 420,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "tail_t60",
@@ -156,13 +159,15 @@
     "name": "f_start",
     "lo": 50,
     "hi": 900,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "f_end",
     "lo": 28,
     "hi": 420,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "tau_cycles",
@@ -308,7 +313,8 @@
     "name": "f0",
     "lo": 40,
     "hi": 400,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "glide",
@@ -442,7 +448,8 @@
     "name": "f0",
     "lo": 40,
     "hi": 4000,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "r1",
@@ -588,7 +595,8 @@
     "name": "f_end",
     "lo": 28,
     "hi": 1200,
-    "scale": "log"
+    "scale": "log",
+    "pitch": true
    },
    {
     "name": "ratio",
@@ -624,6 +632,117 @@
     "name": "index_ms",
     "lo": 1,
     "hi": 400,
+    "scale": "log"
+   },
+   {
+    "name": "fb",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "fm4": [
+   {
+    "name": "f_end",
+    "lo": 28,
+    "hi": 1200,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "ratio",
+    "lo": 1.0,
+    "hi": 8.0,
+    "scale": "log"
+   },
+   {
+    "name": "tau_ms",
+    "lo": 2,
+    "hi": 80,
+    "scale": "log"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "algo",
+    "lo": 0.0,
+    "hi": 7.0,
+    "scale": "lin"
+   },
+   {
+    "name": "r2",
+    "lo": 0.25,
+    "hi": 16.0,
+    "scale": "log"
+   },
+   {
+    "name": "r3",
+    "lo": 0.25,
+    "hi": 16.0,
+    "scale": "log"
+   },
+   {
+    "name": "r4",
+    "lo": 0.25,
+    "hi": 16.0,
+    "scale": "log"
+   },
+   {
+    "name": "i2",
+    "lo": 0.0,
+    "hi": 12.0,
+    "scale": "lin"
+   },
+   {
+    "name": "i3",
+    "lo": 0.0,
+    "hi": 12.0,
+    "scale": "lin"
+   },
+   {
+    "name": "i4",
+    "lo": 0.0,
+    "hi": 12.0,
+    "scale": "lin"
+   },
+   {
+    "name": "d2",
+    "lo": 1,
+    "hi": 1000,
+    "scale": "log"
+   },
+   {
+    "name": "d3",
+    "lo": 1,
+    "hi": 1000,
+    "scale": "log"
+   },
+   {
+    "name": "d4",
+    "lo": 1,
+    "hi": 1000,
     "scale": "log"
    },
    {

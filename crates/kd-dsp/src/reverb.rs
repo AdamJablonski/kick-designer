@@ -221,8 +221,19 @@ impl Reverb {
     /// One sample of normalised wet signal for input `x`.
     #[inline]
     pub fn tick(&mut self, x: f64) -> f64 {
+        self.tick_mid_side(x).0
+    }
+
+    /// Stereo wet output `(left, right)`. `(left + right) / 2` equals [`Reverb::tick`]'s mono
+    /// output; the side signal is a second, orthogonal combination of the delay lines.
+    pub fn tick_stereo(&mut self, x: f64) -> (f64, f64) {
+        let (m, s) = self.tick_mid_side(x);
+        (m + s, m - s)
+    }
+
+    fn tick_mid_side(&mut self, x: f64) -> (f64, f64) {
         if self.kind == ReverbKind::Off {
-            return 0.0;
+            return (0.0, 0.0);
         }
         // pre-delay
         let mut v = x;
@@ -258,6 +269,12 @@ impl Reverb {
             .enumerate()
             .map(|(i, x)| if i % 2 == 0 { *x } else { -*x })
             .sum();
+        // side: sign pattern + + - - + + - -, orthogonal to the mid pattern + - + - ...
+        let side: f64 = r
+            .iter()
+            .enumerate()
+            .map(|(i, x)| if (i / 2) % 2 == 0 { *x } else { -*x })
+            .sum();
         // 8-point Walsh-Hadamard (orthonormal)
         let mut step = 1;
         while step < LINES {
@@ -279,6 +296,6 @@ impl Reverb {
                 self.pos[i] = 0;
             }
         }
-        out * self.wet_scale
+        (out * self.wet_scale, side * self.wet_scale)
     }
 }
