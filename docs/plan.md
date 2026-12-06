@@ -425,3 +425,38 @@ control side (cached per note, kit keys and -12..24 at start).
 
 As a service: run it from a systemd unit with `StandardInput=null` (it keeps playing from MIDI / OSC when
 stdin closes) and `Nice=-10` or an rtprio limit for the audio thread.
+
+### E.5 Planned: morph steps (Aphex mode)
+
+In Aphex mode every note number already maps to its own deterministic variation of the patch (all parameters
+of all elements, Aphex depth). A **morph step** turns a run of steps into a glide from one such variation to
+another instead of a jump.
+
+- **Marking.** A step's note cell accepts `M` instead of a number. A morph step has no note of its own: the
+  nearest note step before it is the start (A) and the nearest note step after it (wrapping through the chain)
+  is the target (B). `5 M M M 9` therefore glides from note 5's values to note 9's over three steps; every step
+  between plays, and the last `M` is one step short of B (B itself plays on its own step). One or many `M`
+  in a row; an `M` with no note before or after it plays as a normal step of the nearest note.
+- **Interpolation.** For the step at fraction `f = (k + 1) / (n + 1)` of a run of `n` morph steps, every numeric
+  field (params, gain, delay, duration, attack, pan, shape amount, beater and the pitch scale of the note) is
+  `A + f (B - A)`. Parameters on a log scale (frequencies, times) interpolate in the log domain so a sweep is
+  musically even; discrete fields (method, shape kind, enabled, beater kind) switch at `f = 0.5`. Method
+  mismatches between A and B are therefore allowed but only the shared numeric fields glide.
+- **Where it lives.** `notes.ts` already derives a note's variation (`aphexVary`) and `fields.ts` lists every
+  numeric field with its range and scale, so a pure `morph(a, b, f)` over the field registry is the only new
+  model code. `Step.note` becomes `number | 'M'` (saved as `"M"`), the grid cell parses it (typing `m`
+  works, as does Shift-click on the step button), and `transport.fire` resolves a morph step to a sound before
+  playing. P-locks on a morph step apply on top of the morphed values. Outside Aphex mode the `M` marker is
+  disabled (no per-note variation to morph between); the cell shows a hint.
+- **Capture and export.** Rhythm capture never produces `M`. Loop WAV and Results use the same resolver, so
+  exports match playback.
+- **Host.** `kd-host` gets the same resolver: `SoundJson` for the two notes, field-wise interpolation using
+  the field table already shared by the p-lock keys in `seq.rs::apply_locks`, and an `"M"` step note in
+  `StepJson`. The lab-vs-host parity test gets a morph pattern.
+- **Tests.** Unit: interpolation endpoints (`f` = 0 and 1 equal A and B), log-scale midpoint, discrete switch
+  at 0.5, runs wrapping the chain, `M` without neighbours. Browser: type `M` into the grid, play, and check
+  that the rendered steps' spectral centroid moves monotonically between A and B. Parity: lab loop equals
+  `kd-render --loop`.
+- **Cost.** M (1-3 days): no engine change (it only prepares one sound per step, as p-locks already do).
+  Open question: whether the morph should also run *within* a long step (a per-voice parameter ramp in the
+  engine) for smoother glides; that would be an engine feature (L) and is not part of this item.
