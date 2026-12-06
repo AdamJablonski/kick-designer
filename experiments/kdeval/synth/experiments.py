@@ -14,7 +14,7 @@ from .common import Spec, noise_click, soft_drive, t_axis
 
 # -------------------------------------------------------------------- osc
 OSC = Spec([
-    ("f_end", 28, 140, "log"), ("ratio", 1.0, 8.0, "log"), ("tau_ms", 2, 80, "log"),
+    ("f_end", 28, 420, "log"), ("ratio", 1.0, 8.0, "log"), ("tau_ms", 2, 80, "log"),
     ("t60", 0.05, 1.8, "log"), ("click", 0.0, 0.6, "lin"), ("click_hp", 1000, 8000, "log"),
     ("click_ms", 1, 20, "log"), ("drive", 0.5, 6, "log"),
 ])
@@ -30,7 +30,7 @@ def render_osc(p):
 
 # ---------------------------------------------------------------- duffing
 DUFFING = Spec([
-    ("f0", 28, 160, "log"), ("zeta", 0.004, 0.25, "log"), ("nl", 0.0, 80.0, "lin"),
+    ("f0", 28, 420, "log"), ("zeta", 0.004, 0.25, "log"), ("nl", 0.0, 80.0, "lin"),
     ("click", 0.0, 0.6, "lin"), ("click_hp", 1000, 8000, "log"), ("click_ms", 1, 20, "log"),
     ("drive", 0.5, 6, "log"),
 ])
@@ -60,7 +60,7 @@ def render_duffing(p, oversample=2):
 # ------------------------------------------------------------- dispersion
 DISP = Spec([
     ("pulse_ms", 0.1, 3.0, "log"), ("sections", 20, 150, "lin"), ("a0", -0.98, -0.3, "lin"),
-    ("a1", -0.98, -0.3, "lin"), ("t60", 0.05, 1.5, "log"), ("tail_f", 28, 160, "log"),
+    ("a1", -0.98, -0.3, "lin"), ("t60", 0.05, 1.5, "log"), ("tail_f", 28, 420, "log"),
     ("tail_t60", 0.05, 1.5, "log"), ("tail_level", 0.0, 1.5, "lin"), ("drive", 0.5, 6, "log"),
 ])
 
@@ -83,7 +83,7 @@ def render_dispersion(p):
 # ------------------------------------------------------------------ cycle
 K_FREE = 8   # first cycles get individual period and amplitude offsets
 CYCLE = Spec(
-    [("f_start", 50, 500, "log"), ("f_end", 28, 110, "log"), ("tau_cycles", 1, 20, "log"),
+    [("f_start", 50, 900, "log"), ("f_end", 28, 420, "log"), ("tau_cycles", 1, 20, "log"),
      ("t60", 0.05, 1.8, "log"), ("m0", 0.0, 1.0, "lin"), ("kc", 1, 25, "log"),
      ("click", 0.0, 0.6, "lin"), ("click_ms", 1, 20, "log"), ("drive", 0.5, 6, "log")]
     + [(f"dp{i}", -0.15, 0.15, "lin") for i in range(K_FREE)]
