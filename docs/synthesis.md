@@ -14,7 +14,8 @@ Related issues: #1 (this research), #2 subtractive, #3 FM, #4 spectral/modal res
 - **Target**: Raspberry Pi 4 or better (ARM Cortex-A72 or newer, 64-bit Linux, NEON SIMD).
 - **Polyphony**: 16 simultaneous voices.
 - **Fully synthesized**: no recorded audio. Sound comes from real-time synthesis, or from
-  **offline physical simulation rendered to samples** (§12.5) and played back at runtime.
+  physical simulation **rendered in place on the Pi** (outside the audio thread) and played
+  back at runtime (§12.5, §12.6). No desktop rendering step.
 - **Attack and body may use different methods**: the engine is **modular**, with exciter /
   attack, body and output-shaping modules combined freely per voice.
 - **At most 10 elements per instrument**: each hit is built by dynamically combining
@@ -564,7 +565,7 @@ recording, then resynthesize with the Method D resonator bank. This yields reali
 instruments without sample memory and keeps modal expressivity (re-strike, damping,
 position, pitch shift without time stretch).
 
-### 7.1 Analysis pipeline (offline, desktop)
+### 7.1 Analysis pipeline (non-real-time)
 
 ```python
 def analyse_hit(x, fs, max_modes=40):
@@ -617,7 +618,8 @@ drums, modal tables are preferred. SMS is useful as an analysis step.
 - Requires good, dry recordings (room reverb looks like extra slow modes).
 - Pitch glide in the recording smears peaks. Analyse the post-glide region, then model the
   glide parametrically.
-- Analysis tooling is desktop-only, but the output tables run anywhere Method D does.
+- Analysis is non-real-time (desktop, or a background thread on the Pi as in §12.6); the
+  output tables run anywhere Method D does.
 
 ---
 
@@ -962,11 +964,11 @@ Consequences for method choice:
 |--------|-----------------------------|
 | A Subtractive, B pinged resonator, C FM | ✔ trivial |
 | D Modal, up to ~64 modes/voice | ✔ |
-| E Analysis tooling | ✔ offline (runs on the Pi or desktop); runtime = D |
+| E Analysis tooling | ✔ runs on the Pi, outside the audio thread; runtime = D |
 | F Karplus–Strong drum, Hertz mallet, glide approximation | ✔ |
 | F Waveguide mesh / FDTD membrane, real time | ✘ for 16 voices. A 24×24 FDTD grid is already ~0.4 GFLOP/s per voice |
-| F Waveguide mesh / FDTD membrane, **offline-rendered** | ✔ any model size; playback is ~10–20 ops/sample (§12.5) |
-| G Hybrids with samples | ✔ when the samples are offline simulation renders; ✘ recordings |
+| F Waveguide mesh / FDTD membrane, **rendered in place** | ✔ 2D membranes up to ~64×64 + lumped air, rendered on spare cores; playback ~10–20 ops/sample (§12.5–12.6) |
+| G Hybrids with samples | ✔ when the samples are simulation renders made on the Pi; ✘ recordings |
 
 ### 12.2 Real-time setup on the Pi
 
@@ -975,6 +977,9 @@ Consequences for method choice:
   (1.3–2.7 ms buffer).
 - Real-time hygiene: `SCHED_FIFO` audio thread, CPU governor `performance`, optionally
   `isolcpus` to pin the audio thread to a dedicated core, PREEMPT_RT kernel if xruns appear.
+- Core plan: core 0 = audio thread; cores 1–3 = element renderer and analysis (§12.6) at
+  normal priority, plus UI/MIDI/control. Rendering never blocks or allocates in the audio
+  thread.
 - No allocation, locks or I/O in the audio thread. Parameter changes go through lock-free
   queues. Voices are preallocated (16 + a few for release/steal tails).
 - Enable flush-to-zero (FZ bit in AArch64 `FPCR`) to avoid denormal slowdowns in long
@@ -1015,7 +1020,7 @@ Module catalogue:
 | ATTACK | FM burst (high index, fast decay) | §5 | metallic/stick clicks |
 | ATTACK | Hertz mallet / hand | §8.4 | needs body displacement feedback (modal only) |
 | ATTACK | Mini modal (3–6 high modes) | §6 | wood/rim/shell clicks (taiko *kara*, darbuka tek) |
-| ATTACK | Simulated transient (sample) | §12.5 | offline FDTD render of the first 30–100 ms |
+| ATTACK | Simulated transient (rendered buffer) | §12.5 | FDTD render of the first 30–100 ms, rendered on the Pi |
 | BODY | Analog oscillator + pitch env | §3 | 909, modern kicks, 808 bass |
 | BODY | Pinged resonator | §4 | 808 kick/toms |
 | BODY | FM 2-op (+feedback) | §5 | toms, electronic congas |
@@ -1073,16 +1078,16 @@ Notes:
 | Darbuka | pulse; tek: pulse + mini-modal shell + noise snap | modal 10–20 + Helmholtz | doum/tek/ka presets |
 
 For acoustic instruments (conga, timpani, taiko, darbuka, acoustic kick), any modal
-ATTACK + BODY pair above can be swapped for `SimHandoff` once the offline renderer exists
+ATTACK + BODY pair above can be swapped for `SimHandoff` once the in-place renderer exists
 (§12.5). Electronic kicks gain little from it.
 
-### 12.5 Offline simulation rendered to samples
+### 12.5 Simulation rendered to samples (non-real-time)
 
 Run the expensive physical models (§8.2–8.4: FDTD membrane with nonlinear tension,
-air/kettle/shell coupling, second head, Hertz mallet) **offline** on a desktop or GPU,
-render the results to audio, and play them back on the Pi. This gets the realism of
-physical modeling, which is impossible in real time for 16 voices, while playback costs
-almost nothing.
+air/kettle/shell coupling, second head, Hertz mallet) **outside the audio thread**, render
+the results to audio, and play them back. Rendering happens on the Pi itself (§12.6); no
+desktop is required. This gets the realism of physical modeling, which is impossible in
+real time for 16 voices, while playback costs almost nothing.
 
 #### What to render
 
@@ -1148,8 +1153,8 @@ class SimHandoff(Module):
 
 #### Render grid and memory
 
-> The grid below is the brute-force approach. **§12.6 replaces it**: the grid is still
-> rendered offline, but only to *fit* ≤ 10 elements; the renders themselves are not shipped.
+> The grid below is the brute-force approach and is **not used**. §12.6 replaces it with
+> ≤ 10 elements rendered in place on the Pi. It is kept here for comparison.
 
 Dimensions: velocity × strike position × (pitch) × round-robin variants. Round robins are
 **genuine** variations: render with jittered strike point, mallet mass/stiffness and tiny
@@ -1179,32 +1184,30 @@ Sample playback with cubic interpolation is ~10–20 ops/sample, plus the modal 
 (≤ 64 modes). This is cheaper than a full real-time modal voice, since the onset needs no
 attack module.
 
-#### Offline renderer (desktop tool)
+#### Renderer
+
+The renderer is part of the engine and runs on the Pi (§12.6 has the details):
 
 ```
-preset (physical params, JSON) ─► renderer (FDTD / mesh, multi-thread or GPU)
-                               ─► mode analysis at t_h (Method E)
-                               ─► bank: FLAC/WAV onsets + mode tables + manifest
+preset (physical params, JSON) ─► renderer (FDTD / mesh, NEON, spare cores)
+                               ─► mode analysis (Method E)
+                               ─► rendered buffers + mode tables, cached on disk
 ```
 
-- The manifest stores renderer version, physical parameters and random seeds. A bank is
-  then **reproducible** from presets, and the repository can store presets rather than
-  audio.
-- Render time is not critical: thousands of short renders parallelise across cores and run
-  in hours. A 3D timpani model with an air box (Bilbao & Webb) needs a GPU; 2D membranes with
-  lumped air coupling run fine on a CPU.
+- Presets are the source of truth; renders are a cache keyed by a hash of physical
+  parameters, seeds and renderer version, so results are **reproducible** and the
+  repository stores presets, not audio.
+- 2D membranes with lumped air/kettle coupling are feasible on the Pi. A full 3D air-box
+  model (Bilbao & Webb) is not; use a lumped kettle/shell model instead.
 - The renderer also produces mode tables for the plain modal body (no recordings needed) and
-  body IRs for commuted synthesis (§9.3). It doubles as a ground-truth reference for tuning
-  the cheaper real-time models.
+  body IRs for commuted synthesis (§9.3).
 
 #### Limitations
 
-- Physical parameters can't be tweaked live; changing tension or mallet means re-rendering
-  (iterate on the desktop).
-- Discrete grid: very fine control of position/velocity relies on crossfades.
+- Physical parameters can't change *during* a hit; changing tension or mallet means a
+  re-render, which takes seconds in the background (§12.6).
 - Nonlinear interaction between overlapping hits during the onset window is lost.
-- Large transpositions alter timbre and timing. Render more pitches rather than stretch.
-- Adds a second codebase (the renderer) and an asset build step.
+- Large transpositions alter timbre and timing; render a new pitch zone rather than stretch.
 
 ### 12.6 Element-based voices (≤ 10 elements, combined per hit)
 
@@ -1237,7 +1240,7 @@ source ─► per-element envelope ─► SVF (cutoff/Q) ─► gain ─► (dir
 | Oscillator + pitch env (§3) | electronic kick body, sub | ~20 |
 | FM pair (§5) | metallic clicks, electronic toms | ~30 |
 | Noise burst + filter | slap crack, snap, rattle, air | ~25 |
-| Short sample (offline sim render, ≤ 100 ms) | contact transients that real-time models can't produce | ~25 |
+| Rendered buffer (simulated on the Pi, §12.6) | contact transients; optionally any element frozen to audio | ~25 |
 | Helmholtz / single resonator | darbuka body, bass strokes | ~10 |
 
 Rule: **sample elements only for short, non-tonal transients**. Tonal parts are real-time
@@ -1252,7 +1255,7 @@ Each element parameter is a function of the hit:
 ```python
 # hit = (velocity v, position p, stroke s, random seed)
 class ParamMap:
-    table: float[NV][NP]     # e.g. 8 velocities x 5 positions, fitted offline (or hand-set)
+    table: float[NV][NP]     # e.g. 8 velocities x 5 positions: analytical, hand-set, or fitted on the Pi
     spread: float            # std dev of per-hit random variation (fitted from variants)
     def eval(self, hit, rng):
         return bilinear(self.table, hit.v, hit.p) + self.spread * rng.gauss()
@@ -1289,12 +1292,77 @@ class ElementVoice(Module):           # replaces fixed ATTACK/BODY slots
 - Mapping tables are tiny: 10 elements × ~6 params × 40 grid points ≈ 2,400 floats per
   instrument.
 
-#### Fitting elements to offline simulation
+#### Rendering elements in place (on the Pi)
 
-Offline (desktop), using the §12.5 renderer:
+Only ≤ 10 elements per instrument exist, and most are short, so the Pi can render them
+itself in the background on cores 1–3 (§12.2). No desktop tool and no asset build step.
 
-1. Render the full grid (velocities × positions × strokes × variants) as reference. These
-   renders are **not shipped**.
+Each element has a mode:
+
+- **live**: synthesized per sample in the audio thread (modal group, oscillator, FM, noise).
+  Keeps re-strike, choke and glide control.
+- **rendered**: simulated once (FDTD membrane + mallet, or any live element "frozen" with
+  expensive settings such as 200 modes or 8× oversampled drive) into a buffer, then played
+  back. Cheapest at runtime and allows models too heavy for real time.
+
+```python
+class ElementRenderer:                 # runs on worker threads, never in the audio thread
+    def request(self, instrument, element, params):
+        key = hash(params, element.seed, RENDERER_VERSION)
+        if cache.has(key):
+            return publish(element, cache.load(key))
+        job_queue.push(Job(key, element, params))   # newest request wins (edits in flight)
+
+    def worker(self):
+        while job := job_queue.pop():
+            buf = simulate(job.element, job.params)  # FDTD / frozen live chain, float32
+            buf = trim_and_fade(buf, threshold_db=-90)
+            cache.store(job.key, buf)                # SD/SSD, survives reboots
+            publish(job.element, buf)
+
+def publish(element, buf):
+    element.pending_buffer.store(buf)   # atomic pointer swap; audio thread picks it up
+                                        # at the next hit; old buffer freed by a worker
+```
+
+- While a render is pending, the element keeps playing its previous buffer, or a live
+  approximation (e.g. its modal group). Editing is never silent.
+- Renders are cached, so boot and patch load read buffers from disk instead of simulating.
+
+Render-time estimate (Pi 4, to be benchmarked): a 64×64 FDTD membrane is ~60k ops per
+sample ≈ 3 GFLOP per second of audio. At an assumed 2–4 GFLOP/s per A72 core with NEON,
+that is roughly 1 s of compute per second of audio per core.
+
+| Job | Audio rendered | Time on 3 cores (est.) |
+|-----|----------------|------------------------|
+| 10 transient elements × 100 ms | 1 s | ≈ 0.3–0.5 s |
+| 10 elements × 2 s (everything rendered) | 20 s | ≈ 5–10 s |
+| Reduced fitting grid, 3 × 3 hits × 0.3 s | 2.7 s | ≈ 1 s (+ optimisation) |
+
+Memory, float32: worst case 10 elements × 2 s ≈ 3.8 MB per instrument. A 16-instrument kit
+stays under ~60 MB, and typical (mostly transient) sets are well under 1 MB.
+
+#### Mapping tables without a big render grid
+
+Because elements are rendered in place, the parameter maps should mostly come from rules
+rather than a large fit:
+
+- **Position** → mode-group gains from Bessel weights (§1.2), computed directly.
+- **Velocity** → exciter contact time / mallet stiffness, glide depth, cutoff: from the
+  physical model's own parameters (render 2–3 velocity variants of transient elements and
+  crossfade between them).
+- **Random spread** → physically motivated jitter (strike point, contact time, a few cents).
+
+An optional **on-device fit** refines the tables against a small reference grid
+(e.g. 3 velocities × 3 positions of full-model renders) in a few seconds. The procedure
+is the same as below.
+
+#### Fitting elements to simulation (optional, on the Pi)
+
+Using the in-place renderer, with a small grid:
+
+1. Render a reduced grid (e.g. 3 velocities × 3 positions × strokes) of the full physical
+   model as reference. These renders are temporary.
 2. Choose the ≤ 10 element definitions. Start from physics (mode groups from the modal
    analysis, contact transients, noise components), refine by listening and fit error.
 3. For each grid point, fit element parameters to the reference:
@@ -1333,9 +1401,9 @@ high-mode cutoff; mute → decay scale on modal elements.
 
 #### Budget
 
-- **Memory**: a few transient sample elements of ≤ 100 ms per instrument (or per pitch zone)
-  ≈ 10–50 KB, plus mapping tables. A whole kit is well under 1 MB, versus 24–800 MB for the
-  sample grid.
+- **Memory**: a few transient buffers of ≤ 100 ms per instrument (or per pitch zone)
+  ≈ 20–100 KB float32, plus mapping tables. Fully rendered element sets: see above
+  (≤ 3.8 MB per instrument).
 - **CPU**: cap total modes per voice at 64 (§12.1). Worst case ≈ 10 elements with filters
   plus 64 modes plus OS drive ≈ 900–1,000 ops/sample per voice ≈ 0.75 GFLOP/s for 16 voices.
   That is one Pi 4 core with NEON, or two to be safe. Typical patches (4–8 elements) are well
@@ -1346,19 +1414,21 @@ high-mode cutoff; mute → decay scale on modal elements.
 - Linear mixing cannot reproduce interactions between elements (e.g. mode coupling at ff)
   except as far as per-element parameter maps imitate them.
 - Fit quality depends on the element choice. Some instruments may need all 10.
-- Needs fitting tooling (optimiser, loss, validation) on top of the renderer.
+- Fitting (optional) needs an optimiser, loss and validation in the engine; keep it small
+  enough to run on the Pi in seconds, or rely on rule-based maps.
 - Very different strokes can pull the element set in different directions. If 10 shared
   elements fit badly, allow per-stroke element sets that share the modal elements.
 
 ### 12.7 Assumptions
 
-- No recorded audio. Mode tables come from analytical values, hand tuning, or offline
-  simulation renders (§12.5). Recordings may still be useful as a listening reference.
+- No recorded audio. Mode tables come from analytical values, hand tuning, or simulation
+  renders made on the Pi (§12.5–12.6). Recordings may still be useful as a listening
+  reference.
+- Everything runs on the Pi: synthesis, rendering, analysis and optional fitting.
 - Sample rate 48 kHz. Banks are rendered at 48 kHz; other rates need resampled banks or
   playback-rate compensation, and coefficients are recomputed at `prepare()`.
 - Implementation language not yet chosen. C++ or Rust both suit the real-time and NEON
-  requirements. The offline renderer can use the same language or Python/NumPy plus a
-  compiled kernel.
+  requirements. The renderer lives in the same codebase.
 
 ### 12.8 Roadmap
 
@@ -1376,10 +1446,12 @@ high-mode cutoff; mute → decay scale on modal elements.
 6. **#5 Physical modeling, real time**: Hertz `MalletModal` body, Karplus–Strong drum body.
 7. **Element voice** (§12.6): `ElementVoice` with ≤ 10 elements, parameter maps, per-hit
    random spread. Hand-set element patches first (909 kick, conga).
-8. **#5 Physical modeling, offline**: desktop FDTD renderer (nonlinear membrane, mallet,
-   lumped air coupling) → element fitting tool → mapping tables and transient elements on
-   the Pi. Start with one instrument (taiko or timpani, where simulation helps most).
-   `SimHandoff` / sample grid (§12.5) only if fitted elements fall short.
+8. **#5 Physical modeling, rendered in place**: background renderer with job queue, cache
+   and atomic buffer swap; FDTD membrane (nonlinear tension, mallet, lumped air) on cores
+   1–3; "freeze" for live elements. Benchmark render times on a Pi 4. Start with one
+   instrument (taiko or timpani, where simulation helps most).
+9. **Optional on-device fitting** of mapping tables against a small reference grid.
+   `SimHandoff` (§12.5) only if elements fall short.
 
 ## 13. References
 
