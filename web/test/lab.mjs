@@ -141,6 +141,15 @@ for (const [ks, want] of [[['c'], '-1.00'], [['/'], '1.00'], [['m'], '0.14'], [[
   if (got !== want) fail.push(`mod keys ${ks.join('+')}: knob ${got}, want ${want}`);
 }
 if (await p.textContent('#lastnote') !== note0) fail.push('mod keys played a note');
+// Shift + note key = ghost note at 75 % velocity; a plain key is not
+await p.waitForTimeout(300); // let the preview from the knob moves finish (it writes the status line)
+const v = +(await p.inputValue('#vel'));
+await p.keyboard.press('Shift+S'); await p.waitForTimeout(80);
+const gs = await p.textContent('#status');
+if (!gs.includes(`ghost (Shift): vel ${(0.75 * v).toFixed(2)}`)) fail.push('shift ghost status: ' + gs);
+if (!/^D /.test(await p.textContent('#lastnote'))) fail.push('shift note not tracked: ' + await p.textContent('#lastnote'));
+await p.keyboard.press('s'); await p.waitForTimeout(80);
+if ((await p.textContent('#status')).includes('ghost')) fail.push('plain key played a ghost');
 
 // 6. results sheet
 await p.click('#analyse');

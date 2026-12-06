@@ -4,7 +4,7 @@
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
 import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch } from './engine';
 import { ClockTempo, connectMidi } from './midi';
-import { noteLabel, noteName } from './notes';
+import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindKit, presetSound, renderKit } from './panels/kit';
 import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
@@ -122,10 +122,12 @@ function trackNote(note: number, id: string) {
   } else lab.chord = [note];
   lastOnset = now; held.add(id); showLastNote();
 }
-function playKey(note: number, velocity = lab.vel) {
+/** Play a note; `shift` = ghost note (75 % velocity, slightly varied sound). */
+function playKey(note: number, velocity = lab.vel, shift = false) {
   const slot = lab.kitOn ? lab.kit[note] : undefined;
-  status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}`);
-  audition(noteSound(note), velocity);
+  const vel = shift ? velocity * GHOST_VEL : velocity;
+  status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}${shift ? ` · ghost (Shift): vel ${vel.toFixed(2)}` : ''}`);
+  audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
   if (lab.aphex.on || slot) schedulePreview(60, true);
 }
 /** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step). */
@@ -173,7 +175,7 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (e.repeat) return;
   const note = k + 12 * (Math.round(+oct.value) || 0);
-  trackNote(note, e.code); playKey(note);
+  trackNote(note, e.code); playKey(note, lab.vel, e.shiftKey);
 });
 // A focused button would otherwise also "click" on Space release.
 addEventListener('keyup', e => {

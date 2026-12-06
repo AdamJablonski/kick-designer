@@ -44,7 +44,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <button class="go" id="hit">Hit (space)</button>
 <span id="lastnote" title="The note the next export is rendered at (the last note you played)"></span><button id="wav" title="Download current sound, 24-bit">WAV</button><button id="aiff">AIFF</button>
 <label title="Peak-normalise exports to -1 dBFS"><input type="checkbox" id="norm"> norm</label>
-<label title="Keys A W S E D F T G Y H U J K O L play chromatically; Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
+<label title="Keys A W S E D F T G Y H U J K O L play chromatically (with Shift: ghost note, 75 % velocity, slightly varied); Z/X change octave">oct <input id="oct" type="number" min="-3" max="3" step="1" value="0" style="width:44px"></label>
 <label title="Pitch scaling for keys and sequencer notes: 100 % = 12 notes per octave, 50 % = quarter tones, 0 % = all keys same pitch, negative = inverted">pitch <input id="pscale" type="number" min="-400" max="400" step="1" value="100" style="width:52px">%</label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
 <label>master <input id="master" type="number" min="0.05" max="2" step="0.05" value="0.7" style="width:56px"></label>

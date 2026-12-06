@@ -52,6 +52,16 @@ export function aphexVary(spec: Spec, s: Sound, note: number, a: AphexSettings):
   });
   return { ...s, patch, beater: a.beaters ? varyBeater(s.beater, rng(noteSeed(a.seed, note) ^ 0x5bd1e995), d) : s.beater };
 }
+// ---- Shift-played ("ghost") notes -------------------------------------------------------------
+export const GHOST_VEL = 0.75, GHOST_DEPTH = 0.06;
+/** A note played with Shift: the caller plays it at GHOST_VEL x velocity; the sound gets a slight,
+ *  repeatable variation (about half the parameters move by up to 6 % of their range, gain and attack
+ *  wobble a little) and a softer strike. The same note always gives the same ghost. */
+export function ghost(spec: Spec, s: Sound, note: number): Sound {
+  const v = aphexVary(spec, s, note, { on: true, seed: 0x6057, depth: GHOST_DEPTH, beaters: false });
+  return { ...v, beater: { ...v.beater, hardness: clamp(v.beater.hardness - 0.1, 0, 1) } };
+}
+
 function varyBeater(b: Beater, r: () => number, d: number): Beater {
   const k = r(), h = r(), l = r(), t = r();
   const pool = BEATERS.filter(x => x !== 'none');
