@@ -24,10 +24,26 @@ def modal(f0, ratios, t60s, gains, **kw):
     kw.update({f"g{i}": g for i, g in enumerate(gains)})
     return kw | {"f0": f0}
 
+KINDS = ["none", "felt", "metal ball", "plastic", "wood stick", "brush"]
 MEMB = [1.59, 2.14, 2.30, 2.65, 2.92]   # circular membrane (Bessel) mode ratios
 P = []
-def add(name, why, *els, master=0.7):
-    P.append(dict(name=name, inspiration=why, master=master, patch=list(els)))
+def add(name, why, *els, master=0.7, beater=None):
+    d = dict(name=name, inspiration=why, master=master, patch=list(els))
+    if beater:
+        assert beater[0] in KINDS, beater[0]
+        d["beater"] = dict(kind=beater[0], hardness=beater[1], layer=beater[2], tone=beater[3])
+    P.append(d)
+
+
+def reson(f0, ratios, t60s, gains, **kw):
+    """Resonator bank: 7 ratios (modes 2..8), 8 decay times, 8 gains."""
+    kw.update({f"r{i+1}": r for i, r in enumerate(ratios)})
+    kw.update({f"t{i}": t for i, t in enumerate(t60s)})
+    kw.update({f"g{i}": g for i, g in enumerate(gains)})
+    return kw | {"f0": f0}
+
+
+SHELL = reson(190, [1.9, 2.7, 3.6, 4.4, 5.8, 7.1], [0.35, 0.25, 0.2, 0.15, 0.12, 0.1, 0.08, 0.06], [0.7, 0.5, 0.45, 0.35, 0.25, 0.2, 0.15, 0.1])
 
 # ---- electronic kicks -------------------------------------------------------
 add("808 classic", "Long sine sweep, slow decay", el("osc", f_end=48, ratio=3.2, tau_ms=18, t60=1.1, click=0.1, drive=1.2))
@@ -97,6 +113,31 @@ add("Ten-element stack", "Stress test: all 10 element slots used",
     *[el("osc", gain=0.25, delay=i * 2.0, dur=250 + 60 * i, f_end=40 + 9 * i, ratio=2.0 + 0.4 * i, tau_ms=8 + 2 * i, t60=0.3 + 0.1 * i, click=0.05, drive=1.5) for i in range(10)], master=0.5)
 add("Sub only", "Pure low sine for reference", el("osc", attack=1.0, f_end=45, ratio=1.0, tau_ms=10, t60=0.9, click=0.0, drive=0.5))
 add("Click only", "Pure transient for reference", el("osc", f_end=420, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=3000, click_ms=3, drive=1.0))
+
+# ---- beaters (applied to every element) ---------------------------------------------
+def tom_with(beater, name, why, gain_shell=0.5):
+    add(name, why,
+        el("modal", dur=900, **modal(95, MEMB, [0.5, 0.35, 0.3, 0.25, 0.2, 0.15], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.1, glide_ms=60, click=0.0)),
+        el("reson", gain=gain_shell, dur=500, **SHELL), beater=beater)
+
+tom_with(("felt", 0.5, 0.35, 1.0), "Tom · felt mallet", "Long soft contact: warm, few high resonances")
+tom_with(("metal ball", 0.5, 0.4, 1.0), "Tom · metal ball", "Very short hard contact: bright ping, every resonance excited")
+tom_with(("plastic", 0.5, 0.3, 1.0), "Tom · plastic tip", "Medium-hard contact: clear but not harsh")
+tom_with(("wood stick", 0.5, 0.4, 1.0), "Tom · wood stick", "Hard contact with a small bounce 9 ms later")
+tom_with(("brush", 0.3, 0.6, 1.0), "Tom · brush", "Noise-like swell, dulled; resonators ring softly")
+add("Kick · felt beater", "Soft beater on a bass drum: thud, no click", el("osc", f_end=52, ratio=2.4, tau_ms=14, t60=0.6, click=0.0, drive=1.2), el("reson", gain=0.4, dur=400, **reson(120, [1.8, 2.6, 3.9, 5.0, 6.1, 7.3], [0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.08, 0.06], [0.6, 0.4, 0.3, 0.2, 0.2, 0.1, 0.1, 0.05])), beater=("felt", 0.4, 0.4, 1.0))
+add("Kick · wood beater", "Wooden beater: defined click and a double tap", el("osc", f_end=54, ratio=3.0, tau_ms=11, t60=0.5, click=0.0, drive=1.5), el("reson", gain=0.4, dur=300, **SHELL), beater=("wood stick", 0.5, 0.5, 1.0))
+add("Kick · plastic beater", "Hard plastic beater: modern kick click", el("osc", f_end=55, ratio=4.0, tau_ms=9, t60=0.45, click=0.0, drive=2.2), beater=("plastic", 0.6, 0.6, 1.0))
+add("Kick · metal ball beater", "Needle-sharp transient on top of a round body", el("osc", f_end=50, ratio=3.2, tau_ms=12, t60=0.6, click=0.0, drive=1.5), beater=("metal ball", 0.5, 0.7, 1.0))
+
+# ---- hit resonances (resonator bank driven by the beater) ---------------------------
+add("Shell resonance kick", "808 body plus a ringing shell excited by the hit", el("osc", f_end=48, ratio=3.0, tau_ms=14, t60=0.7, click=0.1, drive=1.3), el("reson", gain=0.6, dur=500, **SHELL), beater=("plastic", 0.5, 0.2, 1.0))
+add("Cavity boom", "Tube/Helmholtz-like low cavity ringing after the hit", el("reson", dur=1400, **reson(62, [2.0, 3.1, 4.2, 5.3, 6.4, 7.5, 8.6], [0.9, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1, 0.08], [1.0, 0.5, 0.35, 0.25, 0.15, 0.1, 0.08, 0.05])), beater=("felt", 0.5, 0.1, 1.0), master=0.6)
+add("Snare-like shell", "Dense mid-high shell ring, short", el("reson", dur=600, **reson(220, [1.5, 2.1, 2.9, 3.7, 4.6, 5.8, 7.2], [0.28, 0.22, 0.2, 0.17, 0.14, 0.12, 0.1, 0.08], [0.8, 0.6, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])), beater=("wood stick", 0.6, 0.5, 1.0))
+add("Rim ring tom", "Tom with a high rim resonance that rings on", el("modal", dur=800, **modal(110, MEMB, [0.45, 0.3, 0.25, 0.2, 0.15, 0.12], [1, 0.6, 0.5, 0.4, 0.3, 0.2], glide=0.08, click=0.0)), el("reson", gain=0.35, dur=1200, **reson(1480, [1.02, 1.5, 2.02, 2.5, 3.1, 3.8, 4.5], [0.7, 0.6, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15], [1.0, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.1])), beater=("wood stick", 0.5, 0.4, 1.0))
+add("Sympathetic strings", "Harmonic series ringing like sympathetic strings", el("reson", gain=0.8, dur=1800, **reson(165, [2, 3, 4, 5, 6, 7, 8], [1.6, 1.5, 1.4, 1.2, 1.0, 0.9, 0.8, 0.7], [1.0, 0.7, 0.55, 0.4, 0.3, 0.25, 0.2, 0.15])), beater=("felt", 0.4, 0.15, 0.6))
+add("Metal ball on plate", "Inharmonic plate ringing under a hard ball strike", el("reson", gain=0.8, dur=1500, **reson(520, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [1.4, 1.2, 1.0, 0.9, 0.7, 0.5, 0.4, 0.3], [1.0, 0.8, 0.6, 0.5, 0.45, 0.35, 0.3, 0.2])), beater=("metal ball", 0.5, 0.5, 1.0), master=0.5)
+add("Brush swell", "Slow brush wash exciting a low drum body", el("modal", dur=1100, **modal(80, MEMB, [0.9, 0.6, 0.5, 0.4, 0.3, 0.2], [1, 0.8, 0.6, 0.5, 0.4, 0.3], glide=0.05, click=0.0)), beater=("brush", 0.1, 0.8, 1.0))
 
 out = root / "web/public/presets.json"
 out.write_text(json.dumps(dict(version=1, presets=P), indent=1))

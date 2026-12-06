@@ -8,7 +8,7 @@
 
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
-use kd_dsp::{Hit, Method, MAX_PARAMS};
+use kd_dsp::{BeaterKind, Contact, Hit, Method, ToneFilter, MAX_PARAMS};
 use libm::{cos, tanh};
 
 pub const MAX_ELEMENTS: usize = 10;
@@ -43,6 +43,27 @@ impl Element {
     };
 }
 
+/// The thing that strikes the instrument; applies to every element (see `kd_dsp::beater`).
+#[derive(Clone, Copy)]
+pub struct Beater {
+    pub kind: BeaterKind,
+    /// 0 (softer/longer contact) .. 1 (harder/shorter), 0.5 = the beater's nominal hardness.
+    pub hardness: f64,
+    /// Level of the audible contact transient (the tick/thud/swish of the beater itself).
+    pub layer: f64,
+    /// Wet amount of the beater's tone filter (0 = off).
+    pub tone: f64,
+}
+
+impl Beater {
+    pub const NONE: Beater = Beater {
+        kind: BeaterKind::None,
+        hardness: 0.5,
+        layer: 0.25,
+        tone: 1.0,
+    };
+}
+
 const NO_HIT: Option<Hit> = None;
 
 struct Voice {
@@ -54,6 +75,9 @@ struct Voice {
     attack: [usize; MAX_ELEMENTS],
     gain: [f64; MAX_ELEMENTS],
     hits: [Option<Hit>; MAX_ELEMENTS],
+    contact: Contact,
+    tone: ToneFilter,
+    layer: f64,
 }
 
 // A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
@@ -67,12 +91,16 @@ const IDLE: Voice = Voice {
     attack: [0; MAX_ELEMENTS],
     gain: [0.0; MAX_ELEMENTS],
     hits: [NO_HIT; MAX_ELEMENTS],
+    contact: Contact::IDLE,
+    tone: ToneFilter::OFF,
+    layer: 0.0,
 };
 
 pub struct Engine {
     sr: f64,
     pub master: f64,
     pub patch: [Element; MAX_ELEMENTS],
+    pub beater: Beater,
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
@@ -85,6 +113,7 @@ impl Engine {
             sr: 48000.0,
             master: 0.7,
             patch: [Element::OFF; MAX_ELEMENTS],
+            beater: Beater::NONE,
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
@@ -120,6 +149,18 @@ impl Engine {
         self.clock += 1;
         let sr = self.sr;
         let (patch, voice) = (&self.patch, &mut self.voices[idx]);
+        let b = self.beater;
+        self.seed = self
+            .seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        voice.contact = Contact::new(b.kind, b.hardness, velocity, sr, self.seed >> 11);
+        voice.tone = ToneFilter::new(b.kind, b.hardness, velocity, b.tone, sr);
+        voice.layer = if b.kind == BeaterKind::None {
+            0.0
+        } else {
+            b.layer * velocity
+        };
         voice.active = true;
         voice.started = self.clock;
         voice.age = 0;
@@ -156,6 +197,7 @@ impl Engine {
             let mut any = false;
             for (i, o) in out.iter_mut().enumerate() {
                 let age = v.age + i;
+                let (force, layer) = v.contact.tick();
                 let mut acc = 0.0;
                 for e in 0..MAX_ELEMENTS {
                     if let Some(h) = v.hits[e].as_mut() {
@@ -168,7 +210,7 @@ impl Engine {
                             continue;
                         }
                         any = true;
-                        let mut y = h.tick() * v.gain[e];
+                        let mut y = h.tick_with(force) * v.gain[e];
                         if a < v.attack[e] {
                             // raised-cosine fade-in over the first attack_ms
                             y *= 0.5 * (1.0 - cos(PI * a as f64 / v.attack[e] as f64));
@@ -181,6 +223,7 @@ impl Engine {
                         acc += y;
                     }
                 }
+                let acc = v.tone.tick(acc) + v.layer * layer;
                 *o += acc as f32;
             }
             v.age += out.len();
@@ -292,6 +335,10 @@ mod tests {
                     80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2,
                     0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
                 ],
+                Method::Reson => &[
+                    150.0, 2.0, 3.1, 4.7, 6.3, 7.9, 9.4, 11.0, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2, 0.15,
+                    0.1, 1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
+                ],
             };
             p[..set.len()].copy_from_slice(set);
             e.patch[i] = Element {
@@ -374,5 +421,114 @@ mod tests {
             "first 2.5 ms should be much quieter: {soft} vs {hard}"
         );
         assert!(p5 > 0.3 * p0, "the sound must still arrive after the fade");
+    }
+
+    /// High-frequency share of the signal: energy of the first difference over total energy.
+    fn brightness(x: &[f32]) -> f64 {
+        let total: f64 = x.iter().map(|v| (*v as f64).powi(2)).sum();
+        let diff: f64 = x.windows(2).map(|w| ((w[1] - w[0]) as f64).powi(2)).sum();
+        diff / total.max(1e-18)
+    }
+
+    fn reson_patch(e: &mut Engine) {
+        let mut p = [0.0; MAX_PARAMS];
+        p[..24].copy_from_slice(&[
+            150.0, 2.0, 3.1, 4.7, 6.3, 7.9, 9.4, 11.0, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2, 0.15, 0.1,
+            1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
+        ]);
+        e.patch[0] = Element {
+            enabled: true,
+            method: Method::Reson,
+            gain: 1.0,
+            delay_ms: 0.0,
+            dur_ms: 500.0,
+            attack_ms: 0.0,
+            params: p,
+            norm: 0.0,
+        };
+    }
+
+    #[test]
+    fn harder_beaters_excite_brighter_resonances() {
+        let mut b = std::vec::Vec::new();
+        for kind in [
+            BeaterKind::Felt,
+            BeaterKind::Wood,
+            BeaterKind::Plastic,
+            BeaterKind::MetalBall,
+        ] {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            e.master = 0.2;
+            e.beater = Beater {
+                kind,
+                hardness: 0.5,
+                layer: 0.0,
+                tone: 0.0,
+            };
+            reson_patch(&mut e);
+            e.trigger(1.0);
+            let out = render(&mut e, 12000);
+            assert!(out.iter().all(|v| v.is_finite()));
+            b.push(brightness(&out));
+        }
+        assert!(
+            b.windows(2).all(|w| w[0] < w[1]),
+            "felt < wood < plastic < metal ball: {b:?}"
+        );
+    }
+
+    #[test]
+    fn hardness_and_velocity_brighten_the_hit() {
+        let run = |h: f64, vel: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            e.master = 0.2;
+            e.beater = Beater {
+                kind: BeaterKind::Felt,
+                hardness: h,
+                layer: 0.0,
+                tone: 0.0,
+            };
+            reson_patch(&mut e);
+            e.trigger(vel);
+            brightness(&render(&mut e, 12000))
+        };
+        assert!(run(0.9, 1.0) > run(0.1, 1.0));
+        assert!(run(0.5, 1.0) > run(0.5, 0.2));
+    }
+
+    #[test]
+    fn tone_filter_dulls_every_method_and_brush_is_audible() {
+        let run = |kind: BeaterKind, tone: f64, layer: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            e.beater = Beater {
+                kind,
+                hardness: 0.5,
+                layer,
+                tone,
+            };
+            kick(&mut e);
+            e.trigger(1.0);
+            render(&mut e, 12000)
+        };
+        let dry = run(BeaterKind::None, 0.0, 0.0);
+        let felt = run(BeaterKind::Felt, 1.0, 0.0);
+        assert!(
+            brightness(&felt) < brightness(&dry),
+            "felt must dull the kick's click"
+        );
+        let brush = run(BeaterKind::Brush, 1.0, 1.0);
+        let swish: f64 = brush[..2400]
+            .iter()
+            .zip(&felt[..2400])
+            .map(|(a, b)| ((a - b) as f64).powi(2))
+            .sum();
+        assert!(
+            swish > 1e-3,
+            "brush layer should add audible noise: {swish}"
+        );
+        assert!(brush.iter().all(|v| v.is_finite()));
     }
 }

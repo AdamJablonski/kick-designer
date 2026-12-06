@@ -9,6 +9,7 @@ import sys
 import numpy as np
 
 from kdeval import N, SR
+from kdeval.synth.beater import KINDS, RESON, contact, render_reson, tone_filter
 from kdeval.synth.experiments import EXPERIMENTS
 
 NO_CLICK = {"click": 0.0}
@@ -24,16 +25,33 @@ def case(spec, render, u):
             "peak": float(np.max(np.abs(x)))}
 
 
+def beater_cases():
+    cases = []
+    imp = np.zeros(256)
+    imp[0] = 1.0
+    for kind in (1, 2, 3, 4):
+        for h, v in ((0.5, 1.0), (0.2, 0.6), (0.9, 0.3)):
+            force, layer = contact(kind, h, v, SR, 800)
+            tone = tone_filter(imp, kind, h, v, 0.8, SR)
+            cases.append({"kind": kind, "name": KINDS[kind], "hardness": h, "velocity": v, "sr": SR,
+                          "force": [round(float(x), 10) for x in force],
+                          "layer": [round(float(x), 10) for x in layer],
+                          "tone_mix": 0.8, "tone": [round(float(x), 10) for x in tone]})
+    return cases
+
+
 def main(out):
     rng = np.random.default_rng(2024)
     doc = {"sr": SR, "n": N, "methods": {}}
-    for name, (spec, render) in EXPERIMENTS.items():
+    # the resonator bank is a method here but not a kdeval fitting target (it needs an excitation)
+    for name, (spec, render) in {**EXPERIMENTS, "reson": (RESON, render_reson)}.items():
         cases = [case(spec, render, np.full(spec.dim, 0.5))]
         for _ in range(3):
             cases.append(case(spec, render, rng.uniform(0.05, 0.95, spec.dim)))
         doc["methods"][name] = {
             "spec": [{"name": n, "lo": lo, "hi": hi, "scale": k} for n, lo, hi, k in spec.items],
             "cases": cases}
+    doc["beater"] = beater_cases()
     with open(out, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
     spec_only = {"sr": SR, "methods": {k: v["spec"] for k, v in doc["methods"].items()}}

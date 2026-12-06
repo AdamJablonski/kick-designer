@@ -2,7 +2,9 @@
 //! an audio callback; verified against the Python reference (`spec/golden.json`).
 #![cfg_attr(not(test), no_std)]
 
+pub mod beater;
 pub mod methods;
 pub mod util;
 
+pub use beater::{BeaterKind, Contact, ToneFilter};
 pub use methods::{Hit, Method, MAX_PARAMS};

@@ -39,7 +39,10 @@ fn rust_matches_python_reference() {
                 .map(|v| v.as_f64().unwrap())
                 .collect();
             let mut hit = Hit::new(m, &p, sr, 1);
-            let out: Vec<f64> = (0..n).map(|_| hit.tick()).collect();
+            // resonators are driven by a unit impulse (= no beater); other methods ignore it
+            let out: Vec<f64> = (0..n)
+                .map(|i| hit.tick_with(if i == 0 { 1.0 } else { 0.0 }))
+                .collect();
             let mut worst = 0.0f64;
             for (i, h) in head.iter().enumerate() {
                 worst = worst.max((out[i] - h).abs());
@@ -56,5 +59,39 @@ fn rust_matches_python_reference() {
                 worst
             );
         }
+    }
+}
+
+#[test]
+fn beater_contact_and_tone_match_python_reference() {
+    use kd_dsp::beater::{BeaterKind, Contact, ToneFilter};
+    let doc: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    for c in doc["beater"].as_array().unwrap() {
+        let kind = BeaterKind::from_index(c["kind"].as_u64().unwrap() as usize);
+        let (h, v, sr) = (
+            c["hardness"].as_f64().unwrap(),
+            c["velocity"].as_f64().unwrap(),
+            c["sr"].as_f64().unwrap(),
+        );
+        let get = |k: &str| -> Vec<f64> {
+            c[k].as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_f64().unwrap())
+                .collect()
+        };
+        let (force, layer, tone) = (get("force"), get("layer"), get("tone"));
+        let mut ct = Contact::new(kind, h, v, sr, 1);
+        let mut worst = 0.0f64;
+        for i in 0..force.len() {
+            let (f, l) = ct.tick();
+            worst = worst.max((f - force[i]).abs()).max((l - layer[i]).abs());
+        }
+        let mut tf = ToneFilter::new(kind, h, v, c["tone_mix"].as_f64().unwrap(), sr);
+        for (i, t) in tone.iter().enumerate() {
+            worst = worst.max((tf.tick(if i == 0 { 1.0 } else { 0.0 }) - t).abs());
+        }
+        eprintln!("{:11} h={h} v={v} max abs error {worst:.3e}", kind.name());
+        assert!(worst < 1e-6, "{} h={h} v={v}: {worst:e}", kind.name());
     }
 }

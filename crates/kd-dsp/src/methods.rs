@@ -4,7 +4,7 @@
 //! (see `spec/golden.json`). Methods whose Python reference peak-normalises over the first
 //! 0.4 s (Duffing, dispersion chirp, modal) do the same here by probing a clone at trigger
 //! time. That costs one 0.4 s render per hit; fine offline, to be moved off the audio thread.
-use libm::{exp, rint, sin, tanh};
+use libm::{cos, exp, rint, sin, tanh};
 
 use crate::util::{decay_mul, soft_drive, Click, TAU};
 
@@ -14,6 +14,7 @@ const MAX_SECTIONS: usize = 150;
 const N_CYCLES: usize = 120;
 const K_FREE: usize = 8;
 const N_MODES: usize = 6;
+const N_RES: usize = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -23,14 +24,16 @@ pub enum Method {
     Dispersion = 2,
     Cycle = 3,
     Modal = 4,
+    Reson = 5,
 }
 
-pub const METHODS: [Method; 5] = [
+pub const METHODS: [Method; 6] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
     Method::Cycle,
     Method::Modal,
+    Method::Reson,
 ];
 
 impl Method {
@@ -38,10 +41,10 @@ impl Method {
         METHODS.get(i).copied()
     }
     pub fn name(self) -> &'static str {
-        ["osc", "duffing", "dispersion", "cycle", "modal"][self as usize]
+        ["osc", "duffing", "dispersion", "cycle", "modal", "reson"][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22][self as usize]
+        [8, 7, 9, 25, 22, 24][self as usize]
     }
 }
 
@@ -367,6 +370,53 @@ impl Modal {
     }
 }
 
+// -------------------------------------------------------------------------- reson
+/// Bank of 8 damped resonators driven by the strike's contact force (beater): shell, cavity,
+/// rim, sympathetic ring. Params: f0, r1..r7 (frequency ratios), t0..t7 (T60 s), g0..g7 (gains).
+/// Each mode is a 2-pole resonator `y = c1 y1 - c2 y2 + g sin(w) x`, whose impulse response
+/// peaks at about `g`; a unit-area force pulse therefore excites low modes at full level.
+#[derive(Clone)]
+struct Reson {
+    c1: [f64; N_RES],
+    c2: [f64; N_RES],
+    b: [f64; N_RES],
+    y1: [f64; N_RES],
+    y2: [f64; N_RES],
+}
+
+impl Reson {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut r = Reson {
+            c1: [0.0; N_RES],
+            c2: [0.0; N_RES],
+            b: [0.0; N_RES],
+            y1: [0.0; N_RES],
+            y2: [0.0; N_RES],
+        };
+        for i in 0..N_RES {
+            let ratio = if i == 0 { 1.0 } else { p[i] };
+            let f = (p[0] * ratio).min(0.45 * sr);
+            let w = TAU * f / sr;
+            let rad = decay_mul(p[8 + i], sr);
+            r.c1[i] = 2.0 * rad * cos(w);
+            r.c2[i] = rad * rad;
+            r.b[i] = p[16 + i] * sin(w);
+        }
+        r
+    }
+    #[inline]
+    fn tick(&mut self, x: f64) -> f64 {
+        let mut s = 0.0;
+        for i in 0..N_RES {
+            let y = self.c1[i] * self.y1[i] - self.c2[i] * self.y2[i] + self.b[i] * x;
+            self.y2[i] = self.y1[i];
+            self.y1[i] = y;
+            s += y;
+        }
+        s
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -377,6 +427,7 @@ enum Src {
     Dispersion(Dispersion),
     Cycle(Cycle),
     Modal(Modal),
+    Reson(Reson),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -403,7 +454,7 @@ impl Hit {
             Method::Duffing => Duffing::norm(p, sr),
             Method::Dispersion => Dispersion::norm(p, sr),
             Method::Modal => Modal::norm(p, sr),
-            Method::Osc | Method::Cycle => 1.0,
+            Method::Osc | Method::Cycle | Method::Reson => 1.0,
         }
     }
 
@@ -436,6 +487,8 @@ impl Hit {
                 Click::new(p[3], p[4], 3000.0, sr, seed),
                 1.0 + 1e-6,
             ),
+            // drive 0 = pass-through: a resonator's level follows its excitation
+            Method::Reson => (Src::Reson(Reson::new(p, sr)), Click::off(), 0.0),
         };
         Hit {
             src,
@@ -447,14 +500,26 @@ impl Hit {
 
     #[inline]
     pub fn tick(&mut self) -> f64 {
+        self.tick_with(0.0)
+    }
+
+    /// Like [`Hit::tick`], with the strike's contact force `exc` (used by resonator sources).
+    #[inline]
+    pub fn tick_with(&mut self, exc: f64) -> f64 {
         let y = match &mut self.src {
             Src::Osc(s) => s.tick(),
             Src::Duffing(s) => s.tick(),
             Src::Dispersion(s) => s.tick(),
             Src::Cycle(s) => s.tick(),
             Src::Modal(s) => s.tick(),
+            Src::Reson(s) => s.tick(exc),
         };
         self.age += 1;
-        soft_drive(y + self.click.tick(), self.drive)
+        let y = y + self.click.tick();
+        if self.drive > 0.0 {
+            soft_drive(y, self.drive)
+        } else {
+            y
+        }
     }
 }

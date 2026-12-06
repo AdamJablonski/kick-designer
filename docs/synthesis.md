@@ -2052,3 +2052,26 @@ Each becomes a new element source type in `kd-engine` (#9) once an experiment pa
 - V. Välimäki, J. S. Abel, J. O. Smith — "Spectral Delay Filters", *JAES* 57(7/8), 2009.
 - M. Karjalainen, H. Järveläinen — "Reverberation Modeling Using Velvet Noise", AES 30th
   International Conference, 2007.
+
+## 16. Beaters and hit resonances (implemented)
+
+The strike is modelled once and applies to every element (`crates/kd-dsp/src/beater.rs`,
+Python reference `experiments/kdeval/synth/beater.py`).
+
+- **Contact force.** A Hertzian pulse `sin(pi (k+0.5)/L)^1.5`, normalised to unit area, so every
+  beater delivers the same impulse and only the spectrum differs. Contact length at hardness 0.5,
+  velocity 1: felt 4 ms, wood stick 0.9 ms (plus bounces at 9 and 17 ms, weights 0.3 and 0.12),
+  plastic 0.6 ms, metal ball 0.12 ms. Hardness scales it by `4^(0.5-h)`, velocity by `v^-0.2`
+  (gentle hits last longer). The brush is band-limited noise (HP 1.5 kHz, LP 7 kHz) with a
+  6 ms swell and a decay that lengthens as hardness drops.
+- **Hit resonances (`reson`).** Eight damped two-pole resonators (f0, seven ratios, eight T60s,
+  eight gains) driven by the contact force: shell, cavity, rim, sympathetic strings, plates. A
+  felt beater excites fewer high modes than a metal ball because a long pulse is a low-pass.
+- **Tick.** The same pulse is mixed into the output (`tick` level) as the audible contact transient.
+- **Tone filter.** A two-pole low-pass over the whole voice (felt 1.8 kHz, brush 5 kHz, wood 9 kHz,
+  plastic 12 kHz, metal ball 22 kHz; cutoff scales with hardness and velocity), so soft beaters dull
+  every method, not only the resonators.
+
+Checks: Rust matches Python to about 5e-11 for the deterministic beaters and 5e-10 for the resonator
+bank (`crates/kd-dsp/tests/parity.rs`); engine tests assert that harder beaters, harder hardness
+and higher velocity give brighter hits; the brush is checked statistically.

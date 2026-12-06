@@ -1441,6 +1441,970 @@
      ]
     }
    ]
+  },
+  {
+   "name": "Tom \u00b7 felt mallet",
+   "inspiration": "Long soft contact: warm, few high resonances",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      95,
+      0.1,
+      60,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.35,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Tom \u00b7 metal ball",
+   "inspiration": "Very short hard contact: bright ping, every resonance excited",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      95,
+      0.1,
+      60,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.5,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Tom \u00b7 plastic tip",
+   "inspiration": "Medium-hard contact: clear but not harsh",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      95,
+      0.1,
+      60,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Tom \u00b7 wood stick",
+   "inspiration": "Hard contact with a small bounce 9 ms later",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      95,
+      0.1,
+      60,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.5,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Tom \u00b7 brush",
+   "inspiration": "Noise-like swell, dulled; resonators ring softly",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      95,
+      0.1,
+      60,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.5,
+      0.35,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "brush",
+    "hardness": 0.3,
+    "layer": 0.6,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Kick \u00b7 felt beater",
+   "inspiration": "Soft beater on a bass drum: thud, no click",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "attack_ms": 0.0,
+     "params": [
+      52,
+      2.4,
+      14,
+      0.6,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      120,
+      1.8,
+      2.6,
+      3.9,
+      5.0,
+      6.1,
+      7.3,
+      3.4641016151377544,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      0.06,
+      0.6,
+      0.4,
+      0.3,
+      0.2,
+      0.2,
+      0.1,
+      0.1,
+      0.05
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.4,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Kick \u00b7 wood beater",
+   "inspiration": "Wooden beater: defined click and a double tap",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "attack_ms": 0.0,
+     "params": [
+      54,
+      3.0,
+      11,
+      0.5,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.5,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Kick \u00b7 plastic beater",
+   "inspiration": "Hard plastic beater: modern kick click",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      4.0,
+      9,
+      0.45,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      2.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.6,
+    "layer": 0.6,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Kick \u00b7 metal ball beater",
+   "inspiration": "Needle-sharp transient on top of a round body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "attack_ms": 0.0,
+     "params": [
+      50,
+      3.2,
+      12,
+      0.6,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.5,
+    "layer": 0.7,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Shell resonance kick",
+   "inspiration": "808 body plus a ringing shell excited by the hit",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400.0,
+     "attack_ms": 0.0,
+     "params": [
+      48,
+      3.0,
+      14,
+      0.7,
+      0.1,
+      2828.42712474619,
+      4.47213595499958,
+      1.3
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.9,
+      2.7,
+      3.6,
+      4.4,
+      5.8,
+      7.1,
+      3.4641016151377544,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.7,
+      0.5,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.15,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.2,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Cavity boom",
+   "inspiration": "Tube/Helmholtz-like low cavity ringing after the hit",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      62,
+      2.0,
+      3.1,
+      4.2,
+      5.3,
+      6.4,
+      7.5,
+      8.6,
+      0.9,
+      0.6,
+      0.45,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      1.0,
+      0.5,
+      0.35,
+      0.25,
+      0.15,
+      0.1,
+      0.08,
+      0.05
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.1,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Snare-like shell",
+   "inspiration": "Dense mid-high shell ring, short",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      220,
+      1.5,
+      2.1,
+      2.9,
+      3.7,
+      4.6,
+      5.8,
+      7.2,
+      0.28,
+      0.22,
+      0.2,
+      0.17,
+      0.14,
+      0.12,
+      0.1,
+      0.08,
+      0.8,
+      0.6,
+      0.6,
+      0.5,
+      0.45,
+      0.35,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.6,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Rim ring tom",
+   "inspiration": "Tom with a high rim resonance that rings on",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "attack_ms": 0.0,
+     "params": [
+      110,
+      0.08,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.45,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      0.12,
+      1.0,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      1480,
+      1.02,
+      1.5,
+      2.02,
+      2.5,
+      3.1,
+      3.8,
+      4.5,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15,
+      1.0,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.1
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.5,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Sympathetic strings",
+   "inspiration": "Harmonic series ringing like sympathetic strings",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      165,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      1.6,
+      1.5,
+      1.4,
+      1.2,
+      1.0,
+      0.9,
+      0.8,
+      0.7,
+      1.0,
+      0.7,
+      0.55,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.4,
+    "layer": 0.15,
+    "tone": 0.6
+   }
+  },
+  {
+   "name": "Metal ball on plate",
+   "inspiration": "Inharmonic plate ringing under a hard ball strike",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      520,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      1.4,
+      1.2,
+      1.0,
+      0.9,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.45,
+      0.35,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.5,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Brush swell",
+   "inspiration": "Slow brush wash exciting a low drum body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1100,
+     "attack_ms": 0.0,
+     "params": [
+      80,
+      0.05,
+      40.0,
+      0.0,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.9,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      0.3
+     ]
+    }
+   ],
+   "beater": {
+    "kind": "brush",
+    "hardness": 0.1,
+    "layer": 0.8,
+    "tone": 1.0
+   }
   }
  ]
 }

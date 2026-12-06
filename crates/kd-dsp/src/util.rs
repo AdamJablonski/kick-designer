@@ -18,7 +18,7 @@ pub fn soft_drive(x: f64, drive: f64) -> f64 {
 pub struct Rng(u64);
 
 impl Rng {
-    pub fn new(seed: u64) -> Self {
+    pub const fn new(seed: u64) -> Self {
         Rng(seed | 1)
     }
     #[inline]

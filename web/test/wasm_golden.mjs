@@ -6,7 +6,7 @@ const golden = JSON.parse(fs.readFileSync(new URL('spec/golden.json', root), 'ut
 const { instance } = await WebAssembly.instantiate(fs.readFileSync(wasmPath), {});
 const x = instance.exports;
 const names = Object.keys(golden.methods);
-const G = 0.02; // small gain keeps tanh in its linear region
+const G = 0.003; // small gain keeps tanh in its linear region
 x.kd_init(golden.sr);
 x.kd_set_master(1.0);
 let failed = 0;

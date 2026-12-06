@@ -436,6 +436,152 @@
     "hi": 1.0,
     "scale": "lin"
    }
+  ],
+  "reson": [
+   {
+    "name": "f0",
+    "lo": 40,
+    "hi": 4000,
+    "scale": "log"
+   },
+   {
+    "name": "r1",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r2",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r3",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r4",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r5",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r6",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "r7",
+    "lo": 1.0,
+    "hi": 12.0,
+    "scale": "log"
+   },
+   {
+    "name": "t0",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t1",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t2",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t3",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t4",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t5",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t6",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "t7",
+    "lo": 0.02,
+    "hi": 2.0,
+    "scale": "log"
+   },
+   {
+    "name": "g0",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g1",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g2",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g3",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g4",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g5",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g6",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "g7",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   }
   ]
  }
 }

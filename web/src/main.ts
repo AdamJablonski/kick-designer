@@ -1,4 +1,4 @@
-import { Offline, Patch, Spec, defaults, emptyPatch, pack } from './engine';
+import { BEATERS, Beater, Offline, Patch, Spec, defaultBeater, defaults, emptyPatch, pack } from './engine';
 import { drawSpec, drawWave } from './viz';
 import { encodeAiff, encodeWav, trimTail } from './audio_file';
 
@@ -12,6 +12,7 @@ const methodNames = Object.keys(spec.methods);
 const PREVIEW_SR = 24000;
 
 let patch: Patch = emptyPatch(spec);
+let beater: Beater = defaultBeater();
 
 // ---- mod table + big knob ------------------------------------------------------
 type Curve = 'lin' | 'sq' | 'sin' | 'step';
@@ -30,6 +31,7 @@ function randomizeMods(n: number, maxDepth: number, seed: number) {
   const r = rng(seed);
   const targets: { el: number; target: string }[] = [];
   patch.forEach((e, i) => { if (!e.enabled) return; targets.push({ el: i, target: 'gain' }, { el: i, target: 'attack_ms' }); spec.methods[e.method].forEach(p => targets.push({ el: i, target: p.name })); });
+  if (beater.kind !== 'none') for (const t of ['hardness', 'layer', 'tone']) targets.push({ el: -1, target: t });
   mods = [];
   for (let k = 0; k < n && targets.length; k++) {
     const t = targets.splice(Math.floor(r() * targets.length), 1)[0];
@@ -37,10 +39,23 @@ function randomizeMods(n: number, maxDepth: number, seed: number) {
     mods.push({ ...t, depth: +depth.toFixed(3), curve: CURVES[Math.floor(r() * CURVES.length)] });
   }
 }
+function effectiveBeater(): Beater {
+  if (!mods.length || knob === 0) return beater;
+  const b = { ...beater };
+  for (const m of mods) {
+    if (m.el !== -1) continue;
+    const d = m.depth * curveFn(m.curve, knob);
+    if (m.target === 'hardness') b.hardness = clamp(b.hardness + d, 0, 1);
+    else if (m.target === 'layer') b.layer = clamp(b.layer + d * 2, 0, 4);
+    else if (m.target === 'tone') b.tone = clamp(b.tone + d, 0, 1);
+  }
+  return b;
+}
 function effective(): Patch {
   if (!mods.length || knob === 0) return patch;
   const eff: Patch = patch.map(e => ({ ...e, params: [...e.params] }));
   for (const m of mods) {
+    if (m.el < 0) continue;
     const e = eff[m.el]; if (!e) continue;
     const d = m.depth * curveFn(m.curve, knob);
     if (m.target === 'gain') { e.gain *= Math.pow(2, 2 * d); continue; }
@@ -72,7 +87,7 @@ async function audio() {
   return node;
 }
 function sync() {
-  node?.port.postMessage({ type: 'patch', data: pack(spec, effective(), normer && ctx ? normer.norms(spec, effective(), ctx.sampleRate) : []) });
+  node?.port.postMessage({ type: 'patch', data: pack(spec, effective(), normer && ctx ? normer.norms(spec, effective(), ctx.sampleRate) : [], effectiveBeater()) });
   node?.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 
@@ -84,7 +99,7 @@ function changed() {
 }
 function preview() {
   const t0 = performance.now();
-  const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR);
+  const out = offline.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 0.4, PREVIEW_SR, effectiveBeater());
   drawWave($('wave'), out); drawSpec($('spec'), out, PREVIEW_SR);
   status(`preview ${(performance.now() - t0).toFixed(1)} ms · 0.4 s @ ${PREVIEW_SR} Hz`);
 }
@@ -191,7 +206,7 @@ function renderMods() {
   mods.forEach((m, i) => {
     const tr = t.insertRow();
     tr.insertCell().textContent = String(m.el); tr.cells[0].className = 'name';
-    tr.insertCell().textContent = `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
+    tr.insertCell().textContent = m.el === -1 ? `beater.${m.target}` : `${patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
     const d = document.createElement('input'); d.value = String(m.depth);
     d.onchange = () => { m.depth = Math.max(-1, Math.min(1, num(d.value, m.depth))); d.value = String(m.depth); changed(); };
     attachDrag(d, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), -1, 1).toFixed(3));
@@ -240,13 +255,26 @@ $('mload').onclick = () => {
   const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
-    mods = (j.mods as ModEntry[]).filter(m => CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < patch.length && typeof m.target === 'string');
+    mods = (j.mods as ModEntry[]).filter(m => CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= -1 && m.el < patch.length && typeof m.target === 'string');
     modSeed = j.seed ?? 0; renderMods(); changed();
   };
   f.click();
 };
 
 function renderAll() { renderElements(); renderParams(); renderMods(); }
+
+// ---- beater controls ------------------------------------------------------------
+const bSel = $<HTMLSelectElement>('beater'), bHard = $<HTMLInputElement>('bhard'), bLayer = $<HTMLInputElement>('blayer'), bTone = $<HTMLInputElement>('btone');
+BEATERS.forEach(n => bSel.add(new Option(n, n)));
+function showBeater() { bSel.value = beater.kind; bHard.value = String(beater.hardness); bLayer.value = String(beater.layer); bTone.value = String(beater.tone); }
+function readBeater() {
+  beater = { kind: bSel.value, hardness: clamp(num(bHard.value, 0.5), 0, 1), layer: clamp(num(bLayer.value, 0.25), 0, 4), tone: clamp(num(bTone.value, 1), 0, 1) };
+  changed();
+}
+for (const el of [bSel, bHard, bLayer, bTone]) el.onchange = readBeater;
+attachDrag(bHard, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 1).toFixed(3));
+attachDrag(bLayer, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 500 : 100), 0, 4).toFixed(3));
+attachDrag(bTone, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0, 1).toFixed(3));
 
 // ---- TSV / JSON exchange --------------------------------------------------
 function toTSV(): string {
@@ -265,13 +293,14 @@ $('copy').onclick = async () => { await navigator.clipboard.writeText(toTSV()); 
 $('paste').onclick = async () => { fromTSV(await navigator.clipboard.readText()); renderAll(); changed(); };
 $('save').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, master: +$<HTMLInputElement>('master').value, patch }, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, master: +$<HTMLInputElement>('master').value, beater, patch }, null, 1)], { type: 'application/json' }));
   a.download = 'patch.json'; a.click();
 };
 $('load').onclick = () => {
   const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
+    beater = { ...defaultBeater(), ...(j.beater ?? {}) }; showBeater();
     patch = (j.patch as Patch).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
     if (typeof j.master === 'number' && Number.isFinite(j.master)) $<HTMLInputElement>('master').value = String(j.master);
     renderAll(); changed();
@@ -280,7 +309,7 @@ $('load').onclick = () => {
 };
 
 // ---- presets ---------------------------------------------------------------
-interface Preset { name: string; inspiration: string; master: number; patch: Patch }
+interface Preset { name: string; inspiration: string; master: number; beater?: Partial<Beater>; patch: Patch }
 const presets: Preset[] = (await (await fetch(base + 'presets.json')).json()).presets;
 const presetSel = $<HTMLSelectElement>('preset');
 presetSel.add(new Option('— presets —', ''));
@@ -288,6 +317,7 @@ presets.forEach((p, i) => presetSel.add(new Option(p.name, String(i))));
 presetSel.onchange = () => {
   const p = presets[+presetSel.value]; if (!p) return;
   patch = emptyPatch(spec).map((blank, i) => p.patch[i] ? { ...p.patch[i], attack_ms: p.patch[i].attack_ms ?? 0 } : { ...blank, enabled: false });
+  beater = { ...defaultBeater(), ...(p.beater ?? {}) }; showBeater();
   sel = 0; $<HTMLInputElement>('master').value = String(p.master);
   currentName = p.name; presetSel.title = p.inspiration; status(p.inspiration);
   renderAll(); changed();
@@ -296,7 +326,7 @@ presetSel.onchange = () => {
 // ---- triggering + chromatic keyboard -------------------------------------------
 /** Frequency parameters scaled when transposing (a synthesis-level transpose, not resampling). */
 const FREQ_PARAMS: Record<string, string[]> = {
-  osc: ['f_end'], duffing: ['f0'], dispersion: ['tail_f'], cycle: ['f_start', 'f_end'], modal: ['f0'],
+  osc: ['f_end'], duffing: ['f0'], dispersion: ['tail_f'], cycle: ['f_start', 'f_end'], modal: ['f0'], reson: ['f0'],
 };
 function transposed(p: Patch, semitones: number): Patch {
   if (!semitones) return p;
@@ -310,7 +340,7 @@ function transposed(p: Patch, semitones: number): Patch {
 function sendPatch(semitones: number) {
   if (!node) return;
   const eff = transposed(effective(), semitones);
-  node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : []) });
+  node.port.postMessage({ type: 'patch', data: pack(spec, eff, normer && ctx ? normer.norms(spec, eff, ctx.sampleRate) : [], effectiveBeater()) });
   node.port.postMessage({ type: 'master', value: +$<HTMLInputElement>('master').value });
 }
 async function hit(semitones = 0) {
@@ -348,7 +378,7 @@ let currentName = 'kick';
 async function exportAudio(kind: 'wav' | 'aiff') {
   status('rendering…');
   exporter ??= await Offline.create(wasmBytes, EXPORT_SR);
-  let s = trimTail(exporter.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR), EXPORT_SR);
+  let s = trimTail(exporter.render(spec, effective(), +$<HTMLInputElement>('master').value, +$<HTMLInputElement>('vel').value, 4, EXPORT_SR, effectiveBeater()), EXPORT_SR);
   if ($<HTMLInputElement>('norm').checked) {
     let pk = 0; for (const v of s) pk = Math.max(pk, Math.abs(v));
     if (pk > 0) { const g = 0.891 / pk; s = s.map(v => v * g); }
@@ -369,4 +399,4 @@ attachDrag($<HTMLInputElement>('master'), (v0, dy, fine) => +clamp(v0 + dy / (fi
 attachDrag($<HTMLInputElement>('nmod'), (v0, dy) => clamp(Math.round(v0 + dy / 8), 1, 60));
 attachDrag($<HTMLInputElement>('dmod'), (v0, dy, fine) => +clamp(v0 + dy / (fine ? 1000 : 200), 0.05, 1).toFixed(2));
 
-renderAll(); preview();
+showBeater(); renderAll(); preview();
