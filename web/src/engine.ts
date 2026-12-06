@@ -118,8 +118,7 @@ export class Offline {
   renderEvents(spec: Spec, events: SeqEvent[], bus: Bus, master: number, seconds: number): Stereo {
     const x = this.x, sr = this.sr;
     x.kd_set_master(master);
-    for (let k = 0; k < 64 && x.kd_active_voices(); k++) x.kd_process(4096); // flush earlier tails
-    x.kd_reset_reverb(); x.kd_take_peak();
+    x.kd_reset(); // no tails, compressor or random state from earlier renders: same input, same output
     const ev = [...events].sort((a, b) => a.t - b.t);
     const n = Math.floor(seconds * sr), l = new Float32Array(n), r = new Float32Array(n);
     let i = 0, e = 0;
