@@ -31,6 +31,13 @@ if (!(v2 < v1)) fail.push(`drag down did not lower value ${v1} -> ${v2}`);
 await inp.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('77'); await p.keyboard.press('Enter');
 if (parseFloat(await inp.inputValue()) !== 77) fail.push('typing after click broken');
 
+// attack column: exists, drag raises it, clamped to 5 ms
+const att = p.locator('#elements tr:nth-child(2) td:nth-child(7) input');
+const ab = await att.boundingBox();
+await p.mouse.move(ab.x + 10, ab.y + 8); await p.mouse.down();
+await p.mouse.move(ab.x + 10, ab.y - 600, { steps: 10 }); await p.mouse.up();
+if (parseFloat(await att.inputValue()) !== 5) fail.push('attack not clamped to 5: ' + await att.inputValue());
+
 // 2. exports
 for (const kind of ['wav', 'aiff']) {
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#' + kind)]);

@@ -1,8 +1,8 @@
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin' }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 6 + 32, ELEMENTS = 10, MAX_PARAMS = 32;
+export const STRIDE = 7 + 32, ELEMENTS = 10, MAX_PARAMS = 32;
 
-export interface Element { enabled: boolean; method: string; gain: number; delay_ms: number; dur_ms: number; params: number[] }
+export interface Element { enabled: boolean; method: string; gain: number; delay_ms: number; dur_ms: number; attack_ms: number; params: number[] }
 export type Patch = Element[];
 
 export function defaults(spec: Spec, method: string): number[] {
@@ -12,7 +12,7 @@ export function defaults(spec: Spec, method: string): number[] {
 export function emptyPatch(spec: Spec): Patch {
   const names = Object.keys(spec.methods);
   return Array.from({ length: ELEMENTS }, (_, i) => ({
-    enabled: i === 0, method: names[0], gain: 1, delay_ms: 0, dur_ms: 400, params: defaults(spec, names[0]),
+    enabled: i === 0, method: names[0], gain: 1, delay_ms: 0, dur_ms: 400, attack_ms: 0, params: defaults(spec, names[0]),
   }));
 }
 
@@ -26,6 +26,7 @@ export function pack(spec: Spec, patch: Patch, norms: number[] = []): Float64Arr
     a[o + 2] = e.gain; a[o + 3] = e.delay_ms; a[o + 4] = e.dur_ms;
     e.params.slice(0, MAX_PARAMS).forEach((v, k) => (a[o + 5 + k] = v));
     a[o + 5 + MAX_PARAMS] = e.enabled ? norms[i] ?? 0 : 0;
+    a[o + 6 + MAX_PARAMS] = Math.min(5, Math.max(0, e.attack_ms ?? 0));
   });
   return a;
 }

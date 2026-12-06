@@ -7,6 +7,7 @@
 #![cfg_attr(not(test), no_std)]
 
 use kd_dsp::util::TAU;
+const PI: f64 = TAU * 0.5;
 use kd_dsp::{Hit, Method, MAX_PARAMS};
 use libm::{cos, tanh};
 
@@ -21,6 +22,8 @@ pub struct Element {
     pub gain: f64,
     pub delay_ms: f64,
     pub dur_ms: f64,
+    /// Raised-cosine fade-in at the element's start, 0–5 ms (0 = hard onset).
+    pub attack_ms: f64,
     pub params: [f64; MAX_PARAMS],
     /// Precomputed peak-normalisation gain from `Hit::norm` (computed off the audio thread);
     /// `0.0` = unknown, in which case `trigger` probes synchronously (fine offline, not in real time).
@@ -34,6 +37,7 @@ impl Element {
         gain: 1.0,
         delay_ms: 0.0,
         dur_ms: 400.0,
+        attack_ms: 0.0,
         params: [0.0; MAX_PARAMS],
         norm: 0.0,
     };
@@ -47,6 +51,7 @@ struct Voice {
     age: usize,
     delay: [usize; MAX_ELEMENTS],
     len: [usize; MAX_ELEMENTS],
+    attack: [usize; MAX_ELEMENTS],
     gain: [f64; MAX_ELEMENTS],
     hits: [Option<Hit>; MAX_ELEMENTS],
 }
@@ -59,6 +64,7 @@ const IDLE: Voice = Voice {
     age: 0,
     delay: [0; MAX_ELEMENTS],
     len: [0; MAX_ELEMENTS],
+    attack: [0; MAX_ELEMENTS],
     gain: [0.0; MAX_ELEMENTS],
     hits: [NO_HIT; MAX_ELEMENTS],
 };
@@ -132,6 +138,7 @@ impl Engine {
                 ));
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
+                voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
                 voice.gain[e] = el.gain * velocity;
             } else {
                 voice.hits[e] = None;
@@ -162,6 +169,10 @@ impl Engine {
                         }
                         any = true;
                         let mut y = h.tick() * v.gain[e];
+                        if a < v.attack[e] {
+                            // raised-cosine fade-in over the first attack_ms
+                            y *= 0.5 * (1.0 - cos(PI * a as f64 / v.attack[e] as f64));
+                        }
                         let left = v.len[e] - a;
                         if left < fade {
                             // half-Hann fade-out over the last FADE_MS
@@ -198,6 +209,7 @@ mod tests {
             gain: 1.0,
             delay_ms: 0.0,
             dur_ms: 400.0,
+            attack_ms: 0.0,
             // f_end, ratio, tau_ms, t60, click, click_hp, click_ms, drive
             params: {
                 let mut p = [0.0; MAX_PARAMS];
@@ -288,6 +300,7 @@ mod tests {
                 gain: 0.3,
                 delay_ms: 2.0 * i as f64,
                 dur_ms: 300.0,
+                attack_ms: 0.0,
                 params: p,
                 norm: 0.0,
             };
@@ -331,6 +344,7 @@ mod tests {
                     delay_ms: 0.0,
                     dur_ms: 300.0,
                     params: p,
+                    attack_ms: 0.0,
                     norm: n,
                 };
                 e.trigger(1.0);
@@ -338,5 +352,27 @@ mod tests {
             }
             assert_eq!(out[0], out[1], "{m:?}");
         }
+    }
+
+    #[test]
+    fn attack_fades_in_the_element() {
+        let early = |attack_ms: f64| {
+            let mut e = Engine::new_const();
+            e.set_sample_rate(24000.0);
+            kick(&mut e);
+            e.patch[0].attack_ms = attack_ms;
+            e.trigger(1.0);
+            let out = render(&mut e, 2400);
+            let first: f64 = out[..60].iter().map(|v| (*v as f64).powi(2)).sum();
+            let peak = out.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            (first, peak)
+        };
+        let (hard, p0) = early(0.0);
+        let (soft, p5) = early(5.0);
+        assert!(
+            soft < 0.1 * hard,
+            "first 2.5 ms should be much quieter: {soft} vs {hard}"
+        );
+        assert!(p5 > 0.3 * p0, "the sound must still arrive after the fade");
     }
 }

@@ -29,7 +29,7 @@ function rng(seed: number) { // mulberry32
 function randomizeMods(n: number, maxDepth: number, seed: number) {
   const r = rng(seed);
   const targets: { el: number; target: string }[] = [];
-  patch.forEach((e, i) => { if (!e.enabled) return; targets.push({ el: i, target: 'gain' }); spec.methods[e.method].forEach(p => targets.push({ el: i, target: p.name })); });
+  patch.forEach((e, i) => { if (!e.enabled) return; targets.push({ el: i, target: 'gain' }, { el: i, target: 'attack_ms' }); spec.methods[e.method].forEach(p => targets.push({ el: i, target: p.name })); });
   mods = [];
   for (let k = 0; k < n && targets.length; k++) {
     const t = targets.splice(Math.floor(r() * targets.length), 1)[0];
@@ -44,6 +44,7 @@ function effective(): Patch {
     const e = eff[m.el]; if (!e) continue;
     const d = m.depth * curveFn(m.curve, knob);
     if (m.target === 'gain') { e.gain *= Math.pow(2, 2 * d); continue; }
+    if (m.target === 'attack_ms') { e.attack_ms = clamp((e.attack_ms ?? 0) + 5 * d, 0, 5); continue; }
     const k = spec.methods[e.method].findIndex(p => p.name === m.target); if (k < 0) continue;
     const p = spec.methods[e.method][k];
     const v = Math.min(p.hi, Math.max(p.lo, e.params[k]));
@@ -119,7 +120,7 @@ function cell(td: HTMLElement, el: HTMLElement) { td.appendChild(el); return td;
 
 function renderElements() {
   const t = $<HTMLTableElement>('elements');
-  t.innerHTML = '<tr><th>#</th><th>on</th><th>method</th><th>gain</th><th>delay ms</th><th>dur ms</th></tr>';
+  t.innerHTML = '<tr><th>#</th><th>on</th><th>method</th><th>gain</th><th>delay ms</th><th>dur ms</th><th>attack ms</th></tr>';
   patch.forEach((e, i) => {
     const tr = t.insertRow(); tr.className = i === sel ? 'sel' : '';
     tr.insertCell().textContent = String(i);
@@ -131,12 +132,13 @@ function renderElements() {
     methodNames.forEach(n => m.add(new Option(n, n, false, n === e.method)));
     m.onchange = () => { e.method = m.value; e.params = defaults(spec, m.value); sel = i; renderAll(); changed(); };
     cell(tr.insertCell(), m);
-    for (const k of ['gain', 'delay_ms', 'dur_ms'] as const) {
-      const inp = document.createElement('input'); inp.value = String(e[k]);
+    for (const k of ['gain', 'delay_ms', 'dur_ms', 'attack_ms'] as const) {
+      const inp = document.createElement('input'); inp.value = String(e[k] ?? 0);
       inp.onfocus = () => { sel = i; renderParams(); };
-      inp.onchange = () => { e[k] = Math.max(0, num(inp.value, e[k])); inp.value = String(e[k]); changed(); };
+      inp.onchange = () => { e[k] = clamp(num(inp.value, e[k] ?? 0), 0, k === 'attack_ms' ? 5 : Infinity); inp.value = String(e[k]); changed(); };
       attachDrag(inp, (v0, dy, fine) => {
         const f = fine ? 0.2 : 1;
+        if (k === 'attack_ms') return +clamp(v0 + dy * 0.02 * f, 0, 5).toFixed(2);
         if (k === 'delay_ms') return +Math.max(0, v0 + dy * 0.5 * f).toFixed(2);
         return +Math.max(k === 'gain' ? 0 : 1, v0 * Math.pow(2, (dy * f) / 120)).toPrecision(4);
       });
@@ -248,7 +250,7 @@ function renderAll() { renderElements(); renderParams(); renderMods(); }
 
 // ---- TSV / JSON exchange --------------------------------------------------
 function toTSV(): string {
-  return patch.map(e => [e.enabled ? 1 : 0, e.method, e.gain, e.delay_ms, e.dur_ms, ...e.params].join('\t')).join('\n');
+  return patch.map(e => [e.enabled ? 1 : 0, e.method, e.gain, e.delay_ms, e.dur_ms, e.attack_ms ?? 0, ...e.params].join('\t')).join('\n');
 }
 function fromTSV(s: string) {
   const rows = s.trim().split('\n').slice(0, 10);
@@ -256,7 +258,7 @@ function fromTSV(s: string) {
     const f = r.split('\t'); const m = methodNames.includes(f[1]) ? f[1] : methodNames[0];
     const d = defaults(spec, m);
     patch[i] = { enabled: f[0] === '1', method: m, gain: num(f[2], 1), delay_ms: num(f[3], 0), dur_ms: num(f[4], 400),
-      params: d.map((v, k) => num(f[5 + k], v)) };
+      attack_ms: clamp(num(f[5], 0), 0, 5), params: d.map((v, k) => num(f[6 + k], v)) };
   });
 }
 $('copy').onclick = async () => { await navigator.clipboard.writeText(toTSV()); status('copied TSV'); };
@@ -270,7 +272,7 @@ $('load').onclick = () => {
   const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
   f.onchange = async () => {
     const j = JSON.parse(await f.files![0].text());
-    patch = j.patch;
+    patch = (j.patch as Patch).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
     if (typeof j.master === 'number' && Number.isFinite(j.master)) $<HTMLInputElement>('master').value = String(j.master);
     renderAll(); changed();
   };
@@ -285,7 +287,7 @@ presetSel.add(new Option('— presets —', ''));
 presets.forEach((p, i) => presetSel.add(new Option(p.name, String(i))));
 presetSel.onchange = () => {
   const p = presets[+presetSel.value]; if (!p) return;
-  patch = emptyPatch(spec).map((blank, i) => p.patch[i] ?? { ...blank, enabled: false });
+  patch = emptyPatch(spec).map((blank, i) => p.patch[i] ? { ...p.patch[i], attack_ms: p.patch[i].attack_ms ?? 0 } : { ...blank, enabled: false });
   sel = 0; $<HTMLInputElement>('master').value = String(p.master);
   currentName = p.name; presetSel.title = p.inspiration; status(p.inspiration);
   renderAll(); changed();

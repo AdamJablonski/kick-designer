@@ -1,7 +1,7 @@
 //! Raw C-ABI exports for the AudioWorklet / Node host (no wasm-bindgen, no allocation).
 //!
-//! Patch layout in `kd_patch_ptr()`: 10 elements × 38 f64:
-//! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm]`. `norm` is the peak-normalisation
+//! Patch layout in `kd_patch_ptr()`: 10 elements × 39 f64:
+//! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms]`. `norm` is the peak-normalisation
 //! gain from `kd_probe_norm` (0 = unknown: the engine then probes on trigger, which is ~ms of work
 //! and must not happen on the audio thread). Compute norms on the main thread and pass them in. Write it, then `kd_commit_patch()`.
 #![cfg_attr(target_arch = "wasm32", no_std)]
@@ -16,7 +16,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-const STRIDE: usize = 6 + MAX_PARAMS;
+const STRIDE: usize = 7 + MAX_PARAMS;
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
@@ -57,6 +57,7 @@ pub extern "C" fn kd_commit_patch() {
                         delay_ms: r[3],
                         dur_ms: r[4],
                         params,
+                        attack_ms: r[6 + MAX_PARAMS],
                         norm: r[5 + MAX_PARAMS],
                     }
                 }

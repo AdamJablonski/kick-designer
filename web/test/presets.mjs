@@ -9,7 +9,7 @@ const x = instance.exports; x.kd_init(48000);
 let bad = 0;
 for (const p of presets) {
   const a = new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()); a.fill(0);
-  p.patch.forEach((e, i) => { a.set([e.enabled ? 1 : 0, names.indexOf(e.method), e.gain, e.delay_ms, e.dur_ms, ...e.params], i * 38); });
+  p.patch.forEach((e, i) => { a.set([e.enabled ? 1 : 0, names.indexOf(e.method), e.gain, e.delay_ms, e.dur_ms, ...e.params], i * 39); a[i * 39 + 38] = e.attack_ms ?? 0; });
   x.kd_commit_patch(); x.kd_set_master(p.master);
   while (x.kd_active_voices()) x.kd_process(4096);
   x.kd_trigger(0.9);

@@ -12,6 +12,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       48,
       3.2,
@@ -36,6 +37,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       55,
       2.5,
@@ -60,6 +62,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 2.0,
      "params": [
       32,
       2.0,
@@ -84,6 +87,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       52,
       5.0,
@@ -108,6 +112,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       48,
       4.5,
@@ -132,6 +137,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       60,
       6.0,
@@ -156,6 +162,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       45,
       4.0,
@@ -180,6 +187,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 1.0,
      "params": [
       50,
       2.2,
@@ -204,6 +212,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       90,
       3.0,
@@ -228,6 +237,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       40,
       8.0,
@@ -252,6 +262,7 @@
      "gain": 0.8,
      "delay_ms": 0.0,
      "dur_ms": 120,
+     "attack_ms": 0.0,
      "params": [
       0.4,
       70,
@@ -270,6 +281,7 @@
      "gain": 1.0,
      "delay_ms": 2,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       50,
       2.5,
@@ -294,6 +306,7 @@
      "gain": 0.5,
      "delay_ms": 0.0,
      "dur_ms": 30,
+     "attack_ms": 0.0,
      "params": [
       420,
       1.0,
@@ -311,6 +324,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       60,
       0.03,
@@ -334,6 +348,7 @@
      "gain": 0.7,
      "delay_ms": 0.0,
      "dur_ms": 250,
+     "attack_ms": 0.0,
      "params": [
       110,
       0.1,
@@ -365,6 +380,7 @@
      "gain": 0.9,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       45,
       2.2,
@@ -389,6 +405,7 @@
      "gain": 0.4,
      "delay_ms": 0.0,
      "dur_ms": 40,
+     "attack_ms": 0.0,
      "params": [
       300,
       1.0,
@@ -406,6 +423,7 @@
      "gain": 0.9,
      "delay_ms": 1,
      "dur_ms": 300,
+     "attack_ms": 0.0,
      "params": [
       70,
       0.05,
@@ -422,6 +440,7 @@
      "gain": 0.8,
      "delay_ms": 8,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       38,
       1.8,
@@ -446,6 +465,7 @@
      "gain": 0.9,
      "delay_ms": 0.0,
      "dur_ms": 150,
+     "attack_ms": 0.0,
      "params": [
       70,
       4.0,
@@ -463,6 +483,7 @@
      "gain": 1.0,
      "delay_ms": 15,
      "dur_ms": 400.0,
+     "attack_ms": 3.0,
      "params": [
       36,
       1.5,
@@ -487,6 +508,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       55,
       0.03,
@@ -510,6 +532,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       48,
       0.04,
@@ -533,6 +556,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 900,
+     "attack_ms": 0.0,
      "params": [
       65,
       0.008,
@@ -556,6 +580,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       80,
       0.2,
@@ -579,6 +604,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       0.3,
       120,
@@ -604,6 +630,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       1.5,
       140,
@@ -629,6 +656,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       0.8,
       40,
@@ -654,6 +682,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       250,
       50,
@@ -695,6 +724,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       500,
       42,
@@ -736,6 +766,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       200,
       55,
@@ -777,6 +808,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 900,
+     "attack_ms": 0.0,
      "params": [
       90,
       0.1,
@@ -815,6 +847,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 700,
+     "attack_ms": 0.0,
      "params": [
       250,
       0.04,
@@ -853,6 +886,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 1400,
+     "attack_ms": 1.5,
      "params": [
       60,
       0.12,
@@ -891,6 +925,7 @@
      "gain": 0.7,
      "delay_ms": 0.0,
      "dur_ms": 1000,
+     "attack_ms": 1.0,
      "params": [
       75,
       0.24,
@@ -929,6 +964,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 300,
+     "attack_ms": 0.0,
      "params": [
       180,
       0.0,
@@ -967,6 +1003,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 800,
+     "attack_ms": 0.0,
      "params": [
       70,
       0.05,
@@ -1005,6 +1042,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       50,
       3.0,
@@ -1022,6 +1060,7 @@
      "gain": 0.35,
      "delay_ms": 3,
      "dur_ms": 500,
+     "attack_ms": 0.0,
      "params": [
       120,
       0.1,
@@ -1060,6 +1099,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 800,
+     "attack_ms": 0.0,
      "params": [
       45,
       0.015,
@@ -1076,6 +1116,7 @@
      "gain": 0.4,
      "delay_ms": 0,
      "dur_ms": 200,
+     "attack_ms": 0.0,
      "params": [
       0.5,
       90,
@@ -1101,6 +1142,7 @@
      "gain": 0.9,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       300,
       48,
@@ -1135,6 +1177,7 @@
      "gain": 0.4,
      "delay_ms": 0.0,
      "dur_ms": 400,
+     "attack_ms": 0.0,
      "params": [
       100,
       0.125,
@@ -1173,6 +1216,7 @@
      "gain": 0.25,
      "delay_ms": 0.0,
      "dur_ms": 250,
+     "attack_ms": 0.0,
      "params": [
       40,
       2.0,
@@ -1190,6 +1234,7 @@
      "gain": 0.25,
      "delay_ms": 2.0,
      "dur_ms": 310,
+     "attack_ms": 0.0,
      "params": [
       49,
       2.4,
@@ -1207,6 +1252,7 @@
      "gain": 0.25,
      "delay_ms": 4.0,
      "dur_ms": 370,
+     "attack_ms": 0.0,
      "params": [
       58,
       2.8,
@@ -1224,6 +1270,7 @@
      "gain": 0.25,
      "delay_ms": 6.0,
      "dur_ms": 430,
+     "attack_ms": 0.0,
      "params": [
       67,
       3.2,
@@ -1241,6 +1288,7 @@
      "gain": 0.25,
      "delay_ms": 8.0,
      "dur_ms": 490,
+     "attack_ms": 0.0,
      "params": [
       76,
       3.6,
@@ -1258,6 +1306,7 @@
      "gain": 0.25,
      "delay_ms": 10.0,
      "dur_ms": 550,
+     "attack_ms": 0.0,
      "params": [
       85,
       4.0,
@@ -1275,6 +1324,7 @@
      "gain": 0.25,
      "delay_ms": 12.0,
      "dur_ms": 610,
+     "attack_ms": 0.0,
      "params": [
       94,
       4.4,
@@ -1292,6 +1342,7 @@
      "gain": 0.25,
      "delay_ms": 14.0,
      "dur_ms": 670,
+     "attack_ms": 0.0,
      "params": [
       103,
       4.800000000000001,
@@ -1309,6 +1360,7 @@
      "gain": 0.25,
      "delay_ms": 16.0,
      "dur_ms": 730,
+     "attack_ms": 0.0,
      "params": [
       112,
       5.2,
@@ -1326,6 +1378,7 @@
      "gain": 0.25,
      "delay_ms": 18.0,
      "dur_ms": 790,
+     "attack_ms": 0.0,
      "params": [
       121,
       5.6,
@@ -1350,6 +1403,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 1.0,
      "params": [
       45,
       1.0,
@@ -1374,6 +1428,7 @@
      "gain": 1.0,
      "delay_ms": 0.0,
      "dur_ms": 400.0,
+     "attack_ms": 0.0,
      "params": [
       420,
       1.0,
