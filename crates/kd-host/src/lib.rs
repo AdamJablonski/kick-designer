@@ -6,7 +6,11 @@
 use kd_dsp::{BeaterKind, Hit, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS};
 use kd_engine::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
 use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
+
+pub mod control;
+pub mod osc;
 
 pub const SPEC_JSON: &str = include_str!("../../../spec/methods.json");
 
@@ -124,7 +128,24 @@ pub struct VoiceJson {
     pub duck: f64,
 }
 
-/// A lab patch file. Unknown fields (sequencer, Aphex, kit...) are ignored here.
+/// A playable sound as the lab stores it in a kit slot: elements, beater, choke group.
+#[derive(Deserialize, Clone, Debug)]
+pub struct SoundJson {
+    pub patch: Vec<ElementJson>,
+    pub beater: Option<BeaterJson>,
+    #[serde(default)]
+    pub choke: u8,
+}
+
+/// One kit key: a sound played exactly as stored (no transposition).
+#[derive(Deserialize, Clone, Debug)]
+pub struct KitSlotJson {
+    #[serde(default)]
+    pub name: String,
+    pub sound: SoundJson,
+}
+
+/// A lab patch file. Unknown fields (sequencer, Aphex, mod table...) are ignored here.
 #[derive(Deserialize, Clone, Debug)]
 pub struct PatchFile {
     #[serde(default = "master")]
@@ -134,6 +155,49 @@ pub struct PatchFile {
     #[serde(default)]
     pub voice: VoiceJson,
     pub patch: Vec<ElementJson>,
+    /// Kit: note (semitones, as a string key) -> slot.
+    #[serde(default)]
+    pub kit: BTreeMap<String, KitSlotJson>,
+    #[serde(default = "d_true")]
+    pub kit_on: bool,
+    /// 1 = 12 notes per octave (version-1 files stored percent).
+    #[serde(default = "d_one")]
+    pub pitch_scale: f64,
+}
+
+/// A sound resolved for one note, with normalisation gains computed: ready to load into the
+/// engine on the audio thread (plain data, `Copy`, no allocation).
+#[derive(Clone, Copy)]
+pub struct Prepared {
+    pub elements: [Element; MAX_ELEMENTS],
+    pub beater: Beater,
+    pub choke: u8,
+}
+
+impl Prepared {
+    pub fn load(&self, e: &mut Engine) {
+        e.patch = self.elements;
+        e.beater = self.beater;
+        e.choke = self.choke;
+    }
+}
+
+/// Engine-wide settings from a file (the lab's `Bus` plus master).
+#[derive(Clone, Copy)]
+pub struct BusSettings {
+    pub master: f64,
+    pub reverb: ReverbSettings,
+    pub steal: Steal,
+    pub duck: f64,
+}
+
+impl BusSettings {
+    pub fn load(&self, e: &mut Engine) {
+        e.master = self.master;
+        e.reverb = self.reverb;
+        e.steal = self.steal;
+        e.duck = self.duck;
+    }
 }
 fn master() -> f64 {
     0.7
@@ -157,83 +221,174 @@ impl PatchFile {
     /// Engine elements for a note `semitones` above the patch (pitch params scaled), with the
     /// peak-normalisation gains computed here (off the audio thread).
     pub fn elements(&self, semitones: f64, sr: f64) -> Result<[Element; MAX_ELEMENTS], String> {
-        let spec = spec();
-        let ratio = (2.0f64).powf(semitones / 12.0);
-        let mut out = [Element::OFF; MAX_ELEMENTS];
-        for (i, e) in self.patch.iter().take(MAX_ELEMENTS).enumerate() {
-            if !e.enabled {
-                continue;
-            }
-            let mi = spec
-                .iter()
-                .position(|(n, _)| *n == e.method)
-                .ok_or_else(|| format!("unknown method {}", e.method))?;
-            let method = Method::from_index(mi).ok_or("method not in engine")?;
-            let ps = &spec[mi].1;
-            let mut params = [0.0; MAX_PARAMS];
-            for (k, p) in ps.iter().enumerate() {
-                let v = e.params.get(k).copied().unwrap_or((p.lo * p.hi).sqrt());
-                params[k] = if p.pitch { v * ratio } else { v };
-            }
-            let kind = kd_dsp::shaper::SHAPE_KINDS
-                .iter()
-                .position(|k| *k == e.shape.kind)
-                .unwrap_or(0);
-            out[i] = Element {
-                enabled: true,
-                method,
-                gain: e.gain,
-                delay_ms: e.delay_ms,
-                dur_ms: e.dur_ms,
-                attack_ms: e.attack_ms.clamp(0.0, 5.0),
-                params,
-                norm: Hit::norm(method, &params, sr),
-                shape: Shape {
-                    kind: ShapeKind::from_index(kind),
-                    amount: e.shape.amount,
-                },
-                pan: e.pan,
-            };
-        }
-        Ok(out)
+        elements_of(&self.patch, semitones, sr)
     }
 
-    /// Load the patch (at `semitones`) and its globals into the engine.
-    pub fn apply(&self, engine: &mut Engine, semitones: f64) -> Result<(), String> {
-        engine.patch = self.elements(semitones, engine.sample_rate())?;
-        engine.master = self.master;
-        let b = self.beater.clone().unwrap_or(BeaterJson {
-            kind: "none".into(),
-            hardness: 0.5,
-            layer: 0.25,
-            tone: 1.0,
-        });
-        engine.beater = Beater {
-            kind: BeaterKind::from_index(BEATERS.iter().position(|k| *k == b.kind).unwrap_or(0)),
-            hardness: b.hardness.clamp(0.0, 1.0),
-            layer: b.layer.clamp(0.0, 4.0),
-            tone: b.tone.clamp(0.0, 1.0),
-        };
+    /// The bus settings (master, reverb, voice stealing, ducking).
+    pub fn bus(&self) -> BusSettings {
         let r = self.reverb.clone().unwrap_or(ReverbJson {
             kind: "hall".into(),
             time: 4.0,
             mix: 0.04,
             damp: 0.4,
         });
-        engine.reverb = ReverbSettings {
-            kind: ReverbKind::from_index(REVERBS.iter().position(|k| *k == r.kind).unwrap_or(0)),
-            time: r.time.clamp(0.1, 12.0),
-            mix: r.mix.clamp(0.0, 1.0),
-            damp: r.damp.clamp(0.0, 0.98),
-        };
-        engine.choke = self.voice.choke;
-        engine.steal = if self.voice.steal == "quietest" {
-            Steal::Quietest
+        BusSettings {
+            master: self.master,
+            reverb: ReverbSettings {
+                kind: ReverbKind::from_index(
+                    REVERBS.iter().position(|k| *k == r.kind).unwrap_or(0),
+                ),
+                time: r.time.clamp(0.1, 12.0),
+                mix: r.mix.clamp(0.0, 1.0),
+                damp: r.damp.clamp(0.0, 0.98),
+            },
+            steal: if self.voice.steal == "quietest" {
+                Steal::Quietest
+            } else {
+                Steal::Oldest
+            },
+            duck: self.voice.duck.clamp(0.0, 1.0),
+        }
+    }
+
+    /// Pitch scaling as a factor (1 = 12 notes per octave).
+    pub fn scale(&self) -> f64 {
+        if self.pitch_scale.abs() > 4.0 {
+            self.pitch_scale / 100.0
         } else {
-            Steal::Oldest
-        };
-        engine.duck = self.voice.duck.clamp(0.0, 1.0);
+            self.pitch_scale
+        }
+    }
+
+    /// What a note plays, as in the lab (`resolveNote`): its kit slot as stored when the kit is on,
+    /// otherwise the patch transposed by `note` x pitch scale. (Aphex variation and the mod knob are
+    /// lab-only and not applied.)
+    pub fn prepare(&self, note: i32, sr: f64) -> Result<Prepared, String> {
+        if self.kit_on {
+            if let Some(slot) = self.kit.get(&note.to_string()) {
+                return Ok(Prepared {
+                    elements: elements_of(&slot.sound.patch, 0.0, sr)?,
+                    beater: beater_of(slot.sound.beater.as_ref()),
+                    choke: slot.sound.choke,
+                });
+            }
+        }
+        Ok(Prepared {
+            elements: self.elements(note as f64 * self.scale(), sr)?,
+            beater: beater_of(self.beater.as_ref()),
+            choke: self.voice.choke,
+        })
+    }
+
+    /// Load the patch (at `semitones`, ignoring the kit) and its bus settings into the engine.
+    pub fn apply(&self, engine: &mut Engine, semitones: f64) -> Result<(), String> {
+        self.bus().load(engine);
+        Prepared {
+            elements: self.elements(semitones, engine.sample_rate())?,
+            beater: beater_of(self.beater.as_ref()),
+            choke: self.voice.choke,
+        }
+        .load(engine);
         Ok(())
+    }
+}
+
+fn beater_of(b: Option<&BeaterJson>) -> Beater {
+    let b = b.cloned().unwrap_or(BeaterJson {
+        kind: "none".into(),
+        hardness: 0.5,
+        layer: 0.25,
+        tone: 1.0,
+    });
+    Beater {
+        kind: BeaterKind::from_index(BEATERS.iter().position(|k| *k == b.kind).unwrap_or(0)),
+        hardness: b.hardness.clamp(0.0, 1.0),
+        layer: b.layer.clamp(0.0, 4.0),
+        tone: b.tone.clamp(0.0, 1.0),
+    }
+}
+
+/// Engine elements for a list of element settings, `semitones` above as saved.
+pub fn elements_of(
+    patch: &[ElementJson],
+    semitones: f64,
+    sr: f64,
+) -> Result<[Element; MAX_ELEMENTS], String> {
+    let spec = spec();
+    let ratio = (2.0f64).powf(semitones / 12.0);
+    let mut out = [Element::OFF; MAX_ELEMENTS];
+    for (i, e) in patch.iter().take(MAX_ELEMENTS).enumerate() {
+        if !e.enabled {
+            continue;
+        }
+        let mi = spec
+            .iter()
+            .position(|(n, _)| *n == e.method)
+            .ok_or_else(|| format!("unknown method {}", e.method))?;
+        let method = Method::from_index(mi).ok_or("method not in engine")?;
+        let ps = &spec[mi].1;
+        let mut params = [0.0; MAX_PARAMS];
+        for (k, p) in ps.iter().enumerate() {
+            let v = e.params.get(k).copied().unwrap_or((p.lo * p.hi).sqrt());
+            params[k] = if p.pitch { v * ratio } else { v };
+        }
+        let kind = kd_dsp::shaper::SHAPE_KINDS
+            .iter()
+            .position(|k| *k == e.shape.kind)
+            .unwrap_or(0);
+        out[i] = Element {
+            enabled: true,
+            method,
+            gain: e.gain,
+            delay_ms: e.delay_ms,
+            dur_ms: e.dur_ms,
+            attack_ms: e.attack_ms.clamp(0.0, 5.0),
+            params,
+            norm: Hit::norm(method, &params, sr),
+            shape: Shape {
+                kind: ShapeKind::from_index(kind),
+                amount: e.shape.amount,
+            },
+            pan: e.pan,
+        };
+    }
+    Ok(out)
+}
+
+/// The control side of a live host: the loaded file and a cache of prepared notes (computing a
+/// sound's normalisation gains takes a few ms, so each note is prepared once, off the audio thread).
+pub struct Rig {
+    pub file: PatchFile,
+    sr: f64,
+    cache: HashMap<i32, Prepared>,
+}
+
+impl Rig {
+    pub fn new(file: PatchFile, sr: f64) -> Rig {
+        Rig {
+            file,
+            sr,
+            cache: HashMap::new(),
+        }
+    }
+    /// Replace the file (e.g. after it was saved again from the lab); clears the cache.
+    pub fn set_file(&mut self, file: PatchFile) {
+        self.file = file;
+        self.cache.clear();
+    }
+    pub fn sound(&mut self, note: i32) -> Result<Prepared, String> {
+        if let Some(p) = self.cache.get(&note) {
+            return Ok(*p);
+        }
+        let p = self.file.prepare(note, self.sr)?;
+        self.cache.insert(note, p);
+        Ok(p)
+    }
+    /// Prepare a range of notes ahead of playing (avoids a few ms of latency on first use).
+    pub fn warm(&mut self, notes: impl Iterator<Item = i32>) {
+        for n in notes {
+            let _ = self.sound(n);
+        }
     }
 }
 
@@ -335,6 +490,43 @@ mod tests {
             "ratio is not a pitch param"
         );
         assert_eq!(up[1].shape.kind, ShapeKind::Fold);
+    }
+
+    #[test]
+    fn kit_and_pitch_scale_resolve_like_the_lab() {
+        // the lab saves kit keys as strings; pitch_scale 0.5 = quarter tones
+        let json = KICK.replacen(
+            "{\"master\":0.7,",
+            r#"{"master":0.7,"pitch_scale":0.5,"voice":{"choke":2},
+              "kit":{"3":{"name":"hat","sound":{"choke":1,"beater":{"kind":"metal ball"},
+                "patch":[{"method":"reson","params":[200,2,0.5,0.3,0.2,8000,0.4,0.5,0.6,0.1,0.2]}]}}},"#,
+            1,
+        );
+        let f = PatchFile::parse(&json).unwrap();
+        let mut rig = Rig::new(f.clone(), 24000.0);
+        let hat = rig.sound(3).unwrap();
+        assert_eq!(hat.choke, 1);
+        assert_eq!(hat.elements[0].method, Method::Reson);
+        assert!(!hat.elements[1].enabled);
+        let up = rig.sound(24).unwrap(); // 24 semitones x 0.5 = one octave
+        assert_eq!(up.choke, 2);
+        assert_eq!(
+            up.elements[0].params[0],
+            2.0 * f.elements(0.0, 24000.0).unwrap()[0].params[0]
+        );
+        let mut off = f.clone();
+        off.kit_on = false;
+        assert_eq!(
+            off.prepare(3, 24000.0).unwrap().elements[0].method,
+            Method::Osc
+        );
+        let mut e = new_engine(24000.0);
+        f.bus().load(&mut e);
+        hat.load(&mut e);
+        e.trigger(0.9);
+        let (mut l, mut r) = (vec![0.0f32; 2400], vec![0.0f32; 2400]);
+        e.process_stereo(&mut l, &mut r);
+        assert!(l.iter().any(|v| v.abs() > 0.01) && l.iter().all(|v| v.is_finite()));
     }
 
     #[test]

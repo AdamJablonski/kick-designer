@@ -10,3 +10,15 @@ kd-dsp = { path = "../kd-dsp" }
 kd-engine = { path = "../kd-engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+cpal = { version = "0.15", optional = true }
+midir = { version = "0.10", optional = true }
+rtrb = { version = "0.3", optional = true }
+
+[features]
+# The live host (kd-play): audio output and MIDI input need ALSA headers on Linux
+# (apt install libasound2-dev), so they are off by default.
+live = ["dep:cpal", "dep:midir", "dep:rtrb"]
+
+[[bin]]
+name = "kd-play"
+required-features = ["live"]
