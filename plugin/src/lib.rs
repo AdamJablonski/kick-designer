@@ -87,6 +87,10 @@ pub struct Shared {
     playing: AtomicBool,
     /// Auditions from the editor (prepared off the audio thread).
     play_tx: SyncSender<(Prepared, f64)>,
+    /// Controller moves (CC number, value 0..1) from the host's MIDI, for the editor's CC map (the audio
+    /// thread only ever `try_send`s: a full queue drops a move instead of blocking).
+    cc_tx: SyncSender<(u8, f32)>,
+    cc_rx: Mutex<Receiver<(u8, f32)>>,
 }
 
 impl Shared {
@@ -128,6 +132,7 @@ pub struct KickLab {
 impl Default for KickLab {
     fn default() -> Self {
         let (play_tx, play_rx) = sync_channel(64);
+        let (cc_tx, cc_rx) = sync_channel(256);
         KickLab {
             params: Arc::new(KickParams::default()),
             shared: Arc::new(Shared {
@@ -137,6 +142,8 @@ impl Default for KickLab {
                 beat: AtomicU64::new(0),
                 playing: AtomicBool::new(false),
                 play_tx,
+                cc_tx,
+                cc_rx: Mutex::new(cc_rx),
             }),
             play_rx,
             player: None,
@@ -244,6 +251,10 @@ impl Plugin for KickLab {
                 } => player.note(note as i32 - ROOT_KEY, velocity as f64, self.sustain, timing as usize),
                 // the sustain pedal is Shift: ghost notes while it is down
                 NoteEvent::MidiCC { cc: 64, value, .. } => self.sustain = value >= 0.5,
+                // every other controller goes to the editor's CC map (mod knob, beater wheel, ...)
+                NoteEvent::MidiCC { cc, value, .. } => {
+                    let _ = self.shared.cc_tx.try_send((cc, value));
+                }
                 _ => {}
             }
         }

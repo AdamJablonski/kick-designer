@@ -15,6 +15,7 @@
 //! | `{type:"transport", playing, beat}` | the host transport, for the playhead |
 //! | `{type:"exported", name, path}` / `{type:"export_failed", error}` | the answer to `export` |
 //! | `{type:"dragged", ok}` | whether the native drag started |
+//! | `{type:"midi", cc, value}` | a MIDI controller move from the host (value 0-127), for the CC map |
 use crate::{KickParams, Shared};
 use include_dir::{include_dir, Dir};
 use nih_plug::prelude::Editor;
@@ -129,6 +130,11 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                         ctx.send_json(json!({ "type": "dragged", "ok": ok }));
                     }
                     _ => {}
+                }
+            }
+            if let Ok(rx) = shared.cc_rx.try_lock() {
+                for (cc, value) in rx.try_iter().take(64) {
+                    ctx.send_json(json!({ "type": "midi", "cc": cc, "value": (value * 127.0).round() }));
                 }
             }
             let playing = shared.playing.load(Ordering::Relaxed);

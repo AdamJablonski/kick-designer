@@ -30,6 +30,7 @@ canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--lin
 #reverbrow,#beaterrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #lastnote{color:var(--acc);margin:0 2px 0 8px}
 #status{color:var(--dim);margin-left:auto}
+#ccpanel{position:absolute;z-index:5;right:12px;top:48px;background:var(--sel);border:1px solid var(--acc);border-radius:6px;padding:8px 12px}#ccpanel[hidden]{display:none}#cctable th{text-align:left;font-weight:normal;padding-right:12px}
 #dragchip{border:1px solid var(--acc);border-radius:4px;padding:2px 8px;cursor:grab;user-select:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dragchip.wait{opacity:.45;cursor:progress}
 section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.sep{width:1px;height:18px;background:var(--line)}
 .seqwrap{overflow-x:auto}#seqgrid{width:auto;min-width:100%}#seqgrid td{min-width:34px}#seqgrid th{position:static}
@@ -49,6 +50,8 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <label title="Pitch scaling for keys and sequencer notes: 100 % = 12 notes per octave, 50 % = quarter tones, 0 % = all keys same pitch, negative = inverted">pitch <input id="pscale" type="number" min="-400" max="400" step="1" value="100" style="width:52px">%</label>
 <label>vel <input id="vel" type="number" min="0.05" max="1" step="0.05" value="0.9" style="width:56px"></label>
 <label>master <input id="master" type="number" min="0.05" max="2" step="0.05" value="0.7" style="width:56px"></label>
+<button id="ccmap" title="Map MIDI controllers (CC) to the mod knob, beater wheel, master, tempo and more; works in the browser and in the plugin">CC map</button>
+<div id="ccpanel" hidden><b>MIDI controllers</b> <span style="color:var(--dim)">(browser: press MIDI first; plugin: the host sends them)</span><table id="cctable"></table></div>
 <button id="midi" title="Play from a MIDI keyboard (note 60 = C +0); optional clock sync">MIDI</button>
 <select id="midiin" title="MIDI input" hidden></select>
 <label id="midisynclbl" title="Follow MIDI clock and start/stop (the sequencer steps on every 6th pulse)" hidden><input type="checkbox" id="midisync"> clock</label>

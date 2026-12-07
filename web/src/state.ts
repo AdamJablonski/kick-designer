@@ -33,6 +33,8 @@ export interface Lab {
   seq: Seq;
   mods: ModEntry[]; modSeed: number; knob: number;
   wheel: BeaterWheel; wheelKnob: number;
+  /** MIDI controller number -> parameter, see midimap.ts (saved with the patch). */
+  midiMap: Record<string, number>;
   /** Notes of the last played note or chord (what exports render). */
   chord: number[];
   name: string;
@@ -53,6 +55,7 @@ export function initLab(spec: Spec, presets: Preset[]) {
     seq: newSeq(),
     mods: [], modSeed: 0, knob: 0,
     wheel: emptyWheel(), wheelKnob: 0,
+    midiMap: {},
     chord: [0], name: 'kick', edit: { kind: 'base' }, sel: 0,
   };
 }

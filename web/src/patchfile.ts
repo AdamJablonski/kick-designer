@@ -18,6 +18,7 @@ export function toPatchFile(lab: Lab) {
     aphex: lab.aphex, pitch_scale: lab.pitchScale, seq: lab.seq,
     kit: kitToJson(lab.kit), kit_on: lab.kitOn,
     mods: { seed: lab.modSeed, knob: lab.knob, entries: lab.mods }, wheel: { ...lab.wheel, knob: lab.wheelKnob },
+    midimap: lab.midiMap,
   };
 }
 
@@ -37,5 +38,6 @@ export function applyPatchFile(lab: Lab, j: any): boolean {
   const t = j.mods ? modTableFromJson(j, patch.length) : null;
   if (t) { lab.mods = t.mods; lab.modSeed = t.seed; lab.knob = t.knob ?? 0; }
   if (j.wheel) { const w = wheelFromJson(j); lab.wheel = w.wheel; lab.wheelKnob = w.knob ?? 0; }
+  if (j.midimap && typeof j.midimap === 'object') lab.midiMap = Object.fromEntries(Object.entries(j.midimap as Record<string, unknown>).filter(([, v]) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 127)) as Record<string, number>;
   return true;
 }

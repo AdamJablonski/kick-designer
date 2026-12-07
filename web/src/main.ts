@@ -21,6 +21,7 @@ import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
 import { Transport } from './transport';
 import { bindHandoff, deliverAudio } from './handoff';
+import { bindMidiMap, handleCC } from './midimap';
 import { $, attachDrag, clamp, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
 import { drawSpec, drawWave } from './viz';
 
@@ -47,6 +48,7 @@ setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { pea
 // ---- audio ----------------------------------------------------------------------------------
 const inPlugin = connected();
 bindHandoff();
+const renderCC = bindMidiMap();
 const player = inPlugin ? new HostPlayer(lab.spec) : new Player(wasm, base, lab.spec, showPeak);
 const transport = new Transport(player, showPlayhead);
 const PREVIEW_SR = 24000, EXPORT_SR = 48000;
@@ -221,6 +223,7 @@ $('midi').onclick = async () => {
   const sync = () => $<HTMLInputElement>('midisync').checked;
   const conn = await connectMidi({
     sustain: d => { sustain = d; },
+    cc: (n, v) => { handleCC(n, v); },
     noteOn: (n, v) => { trackNote(n, `midi${n}`); playKey(n, Math.max(0.05, v), sustain); },
     noteOff: n => held.delete(`midi${n}`),
     clock: () => {
@@ -310,7 +313,7 @@ $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.
 function useLoaded(j: any) {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
   $<HTMLInputElement>('master').value = String(lab.master);
-  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs();
+  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs(); renderCC();
   setEdit({ kind: 'base' });
 }
 $('load').onclick = () => pickJson(useLoaded);
@@ -322,6 +325,7 @@ if (inPlugin) {
   $('seqplay').hidden = true; $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
   onHostEvent((name, m) => {
     if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); status('session restored'); } catch { /* ignore a bad state */ } }
+    if (name === 'midi' && Number.isInteger(m.cc)) handleCC(m.cc, +m.value || 0);
     if (name === 'transport') {
       if (!m.playing) { showPlayhead(-1, -1); return; }
       const chain = chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);

@@ -61,6 +61,13 @@ if (now.join() !== '6') fail.push('playhead at ' + now.join() + ', expected 6');
 await p.evaluate(() => window.onPluginMessage({ type: 'transport', playing: false, beat: 0 }));
 if ((await p.locator('#seqgrid .stepbtn.now').count()) !== 0) fail.push('playhead not cleared on stop');
 
+// MIDI controllers from the host go through the same CC map: CC1 -> mod knob, and the change is re-baked
+await p.evaluate(() => { window.__sent.length = 0; });
+await p.evaluate(() => window.onPluginMessage({ type: 'midi', cc: 1, value: 127 }));
+if ((await p.textContent('#kval')) !== '1.00') fail.push('host CC1 did not turn the mod knob: ' + await p.textContent('#kval'));
+await p.waitForTimeout(600);
+if (!(await sent()).some(x => x.type === 'bake')) fail.push('host CC change was not re-baked');
+
 // exports go to the host instead of a download; the chip then starts a native drag of the saved file
 for (const [id, riff, tag] of [['#wav', 'RIFF', 'WAVE'], ['#aiff', 'FORM', 'AIFF'], ['#seqwav', 'RIFF', 'WAVE']]) {
   await p.evaluate(() => { window.__sent.length = 0; });

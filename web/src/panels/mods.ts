@@ -8,6 +8,8 @@ let knobs: { knob: ReturnType<typeof makeKnob>; wheel: ReturnType<typeof makeKno
 export function showKnobs() { knobs?.knob.set(lab.knob); knobs?.wheel.set(lab.wheelKnob); }
 /** Turn the mod knob (-1..1), as if by hand. */
 export const setModKnob = (v: number) => knobs?.knob.set(v);
+/** Turn the beater wheel knob (-1..1). */
+export const setWheelKnob = (v: number) => knobs?.wheel.set(v);
 
 function curveSelect(cur: Curve, set: (c: Curve) => void) {
   const c = document.createElement('select');

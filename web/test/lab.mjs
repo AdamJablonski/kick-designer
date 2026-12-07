@@ -254,6 +254,28 @@ if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not s
   await cellN().fill('3'); await cellN().press('Enter');
   if ((await cellN().inputValue()) !== '3') fail.push('typing a number did not clear M');
 }
+// MIDI controllers: defaults (CC1 mod knob, CC7 master), MIDI learn, and the map survives in the saved patch
+{
+  await p.evaluate(() => window.__midi([0xb0, 1, 127]));
+  if ((await p.textContent('#kval')) !== '1.00') fail.push('CC1 127 did not turn the mod knob: ' + await p.textContent('#kval'));
+  await p.evaluate(() => window.__midi([0xb0, 1, 0]));
+  if ((await p.textContent('#kval')) !== '-1.00') fail.push('CC1 0 did not turn the mod knob back: ' + await p.textContent('#kval'));
+  await p.evaluate(() => window.__midi([0xb0, 7, 127]));
+  if (+(await p.inputValue('#master')) < 1.9) fail.push('CC7 did not set master: ' + await p.inputValue('#master'));
+  await p.click('#ccmap');
+  const row = p.locator('#cctable tr', { hasText: 'BPM' });
+  await row.locator('button').click();
+  await p.evaluate(() => window.__midi([0xb0, 21, 10]));
+  if ((await row.locator('input').inputValue()) !== '21') fail.push('learn did not map CC21: ' + await row.locator('input').inputValue());
+  await p.evaluate(() => window.__midi([0xb0, 21, 127]));
+  if ((await p.inputValue('#bpm')) !== '300') fail.push('CC21 127 did not set BPM 300: ' + await p.inputValue('#bpm'));
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+  const saved = JSON.parse(await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8'));
+  if (saved.midimap?.bpm !== 21 || saved.midimap?.knob !== 1) fail.push('midimap not saved: ' + JSON.stringify(saved.midimap));
+  await p.click('#ccmap');
+  await p.evaluate(() => window.__midi([0xb0, 1, 64])); await p.evaluate(() => window.__midi([0xb0, 7, 36]));
+  await p.fill('#bpm', '124'); await p.press('#bpm', 'Enter');
+}
 // browser export: downloads as before and arms a chip that can be dragged out (DownloadURL for Chrome)
 {
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
