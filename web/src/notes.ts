@@ -120,3 +120,42 @@ export function diffLocks(spec: Spec, base: Sound, view: Sound): Locks {
   }
   return out;
 }
+
+// ---- morph steps ---------------------------------------------------------------------------
+/** A sound between `a` (f = 0) and `b` (f = 1). Numeric fields glide: parameters on a log scale and gains
+ *  and durations geometrically, everything else linearly. Discrete fields (method, on, shape kind, beater
+ *  kind, choke) switch at f = 0.5, and an element whose method differs between the two switches as a whole. */
+export function morphSound(spec: Spec, a: Sound, b: Sound, f: number): Sound {
+  f = clamp(f, 0, 1);
+  if (f <= 0) return a;
+  if (f >= 1) return b;
+  const lin = (x: number, y: number) => x + (y - x) * f;
+  const geo = (x: number, y: number) => (x > 0 && y > 0 ? x * Math.pow(y / x, f) : lin(x, y));
+  const pick = <T,>(x: T, y: T) => (f < 0.5 ? x : y);
+  const patch = a.patch.map((ea, i) => {
+    const eb = b.patch[i];
+    if (!eb) return ea;
+    if (ea.method !== eb.method) return cloneSound({ patch: [pick(ea, eb)], beater: a.beater, choke: 0 }).patch[0];
+    const ps = spec.methods[ea.method] ?? [];
+    const o = cloneSound({ patch: [ea], beater: a.beater, choke: 0 }).patch[0];
+    o.enabled = pick(ea.enabled, eb.enabled);
+    o.gain = geo(ea.gain, eb.gain);
+    o.delay_ms = lin(ea.delay_ms, eb.delay_ms);
+    o.dur_ms = geo(ea.dur_ms, eb.dur_ms);
+    o.attack_ms = lin(ea.attack_ms ?? 0, eb.attack_ms ?? 0);
+    o.pan = lin(ea.pan ?? 0, eb.pan ?? 0);
+    o.width = lin(ea.width ?? 0, eb.width ?? 0);
+    o.params = ea.params.map((v, k) => {
+      const w = eb.params[k] ?? v, sp = ps[k];
+      return sp?.scale === 'log' && v > 0 && w > 0 ? geo(v, w) : lin(v, w);
+    });
+    o.shape = { kind: pick(ea.shape?.kind ?? 'off', eb.shape?.kind ?? 'off'), amount: lin(ea.shape?.amount ?? 0, eb.shape?.amount ?? 0) };
+    return o;
+  });
+  const ba = a.beater, bb = b.beater;
+  return {
+    patch,
+    beater: { kind: pick(ba.kind, bb.kind), hardness: lin(ba.hardness, bb.hardness), layer: lin(ba.layer, bb.layer), tone: lin(ba.tone, bb.tone) },
+    choke: pick(a.choke, b.choke),
+  };
+}

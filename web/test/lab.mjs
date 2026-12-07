@@ -240,6 +240,50 @@ if ((await p.textContent('#seqplay')) !== 'Stop') fail.push('MIDI start did not 
 await p.evaluate(() => window.__midi([0xfc]));
 if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not stop');
 
+// morph steps: `m` in the note cell needs Aphex mode, then shows M and survives a re-render
+{
+  const cellN = () => p.locator('#seqgrid tr:nth-child(2) td:nth-child(6) input');
+  if (await p.isChecked('#aphex')) await p.uncheck('#aphex');
+  await cellN().fill('m'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) === 'M' || !/Aphex/.test(await p.textContent('#status'))) fail.push('M without Aphex was accepted: ' + await p.textContent('#status'));
+  await p.check('#aphex');
+  await cellN().fill('M'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== 'M') fail.push('M with Aphex not shown');
+  await p.locator('#patbtns .patbtn').nth(1).click(); await p.locator('#patbtns .patbtn').nth(0).click();
+  if ((await cellN().inputValue()) !== 'M') fail.push('M lost on re-render');
+  await cellN().fill('3'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== '3') fail.push('typing a number did not clear M');
+}
+// MIDI controllers: defaults (CC1 mod knob, CC7 master), MIDI learn, and the map survives in the saved patch
+{
+  await p.evaluate(() => window.__midi([0xb0, 1, 127]));
+  if ((await p.textContent('#kval')) !== '1.00') fail.push('CC1 127 did not turn the mod knob: ' + await p.textContent('#kval'));
+  await p.evaluate(() => window.__midi([0xb0, 1, 0]));
+  if ((await p.textContent('#kval')) !== '-1.00') fail.push('CC1 0 did not turn the mod knob back: ' + await p.textContent('#kval'));
+  await p.evaluate(() => window.__midi([0xb0, 7, 127]));
+  if (+(await p.inputValue('#master')) < 1.9) fail.push('CC7 did not set master: ' + await p.inputValue('#master'));
+  await p.click('#ccmap');
+  const row = p.locator('#cctable tr', { hasText: 'BPM' });
+  await row.locator('button').click();
+  await p.evaluate(() => window.__midi([0xb0, 21, 10]));
+  if ((await row.locator('input').inputValue()) !== '21') fail.push('learn did not map CC21: ' + await row.locator('input').inputValue());
+  await p.evaluate(() => window.__midi([0xb0, 21, 127]));
+  if ((await p.inputValue('#bpm')) !== '300') fail.push('CC21 127 did not set BPM 300: ' + await p.inputValue('#bpm'));
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+  const saved = JSON.parse(await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8'));
+  if (saved.midimap?.bpm !== 21 || saved.midimap?.knob !== 1) fail.push('midimap not saved: ' + JSON.stringify(saved.midimap));
+  await p.click('#ccmap');
+  await p.evaluate(() => window.__midi([0xb0, 1, 64])); await p.evaluate(() => window.__midi([0xb0, 7, 36]));
+  await p.fill('#bpm', '124'); await p.press('#bpm', 'Enter');
+}
+// browser export: downloads as before and arms a chip that can be dragged out (DownloadURL for Chrome)
+{
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
+  const chipText = await p.textContent('#dragchip');
+  if (!d.suggestedFilename().endsWith('.wav') || !chipText.includes(d.suggestedFilename())) fail.push('export chip: ' + chipText + ' / ' + d.suggestedFilename());
+  const dt = await p.evaluate(() => { const c = document.getElementById('dragchip'); const e = new DragEvent('dragstart', { dataTransfer: new DataTransfer(), cancelable: true }); c.dispatchEvent(e); return [c.draggable, e.dataTransfer.getData('DownloadURL')]; });
+  if (!dt[0] || !/^audio\/wav:.+\.wav:blob:/.test(dt[1])) fail.push('chip DownloadURL: ' + dt);
+}
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

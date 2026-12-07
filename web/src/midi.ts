@@ -4,6 +4,8 @@ export interface MidiHandlers {
   noteOff(note: number): void;
   /** Sustain pedal (CC 64) down or up: acts as the Shift key (ghost notes). */
   sustain(down: boolean): void;
+  /** Any other controller (CC 0-127, value 0-127): maps to parameters (midimap.ts). */
+  cc?(cc: number, value: number): void;
   /** 24 pulses per quarter note. */
   clock(): void;
   start(): void;
@@ -30,6 +32,7 @@ export async function connectMidi(h: MidiHandlers): Promise<MidiConnection | nul
     else if (st === 0xfb) h.continue();
     else if (st === 0xfc) h.stop();
     else if (kind === 0xb0 && d1 === 64) h.sustain(d2 >= 64);
+    else if (kind === 0xb0) h.cc?.(d1, d2);
     else if (kind === 0x90 && d2 > 0) h.noteOn(d1 - MIDI_ROOT, d2 / 127);
     else if (kind === 0x80 || (kind === 0x90 && d2 === 0)) h.noteOff(d1 - MIDI_ROOT);
   };

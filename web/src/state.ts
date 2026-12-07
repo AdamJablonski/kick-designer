@@ -7,8 +7,8 @@
 import { Bus, Patch, Sound, Spec, cloneSound, defaultBeater, defaultBus, emptyPatch } from './engine';
 import { Kit, PlayContext, resolveNote } from './kit';
 import { BeaterWheel, ModEntry, applyMods, applyWheel, emptyWheel } from './mods';
-import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks, ghost } from './notes';
-import { Seq, newSeq } from './seq';
+import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks, ghost, morphSound } from './notes';
+import { Morph, Seq, chainOf, newSeq, stepNote } from './seq';
 
 export interface Preset {
   name: string; group?: string; inspiration: string; master: number;
@@ -33,6 +33,8 @@ export interface Lab {
   seq: Seq;
   mods: ModEntry[]; modSeed: number; knob: number;
   wheel: BeaterWheel; wheelKnob: number;
+  /** MIDI controller number -> parameter, see midimap.ts (saved with the patch). */
+  midiMap: Record<string, number>;
   /** Notes of the last played note or chord (what exports render). */
   chord: number[];
   name: string;
@@ -53,6 +55,7 @@ export function initLab(spec: Spec, presets: Preset[]) {
     seq: newSeq(),
     mods: [], modSeed: 0, knob: 0,
     wheel: emptyWheel(), wheelKnob: 0,
+    midiMap: {},
     chord: [0], name: 'kick', edit: { kind: 'base' }, sel: 0,
   };
 }
@@ -67,8 +70,12 @@ export const playContext = (): PlayContext => ({
   spec: lab.spec, base: effectiveBase(), kit: lab.kit, kitOn: lab.kitOn, aphex: lab.aphex, pitchScale: lab.pitchScale,
 });
 /** What a note plays (kit slot or transposed / varied patch), with optional step locks. */
-export const noteSound = (note: number, locks?: Locks, ghosted = false): Sound => {
-  const s = resolveNote(playContext(), note, locks);
+export const noteSound = (note: number, locks?: Locks, ghosted = false, morph?: Morph): Sound => {
+  const c = playContext();
+  // a morph glides between two resolved notes (Aphex variations); outside Aphex mode, or between kit slots, it plays the note
+  const s = morph && lab.aphex.on && !(lab.kitOn && (lab.kit[note] || lab.kit[morph.to]))
+    ? applyLocks(lab.spec, morphSound(lab.spec, resolveNote(c, note), resolveNote(c, morph.to), morph.f), locks)
+    : resolveNote(c, note, locks);
   return ghosted ? ghost(lab.spec, s, note) : s;
 };
 
@@ -105,7 +112,8 @@ export function previewSound(): Sound {
   if (e.kind === 'lock') {
     syncLocks();
     const st = lab.seq.patterns[e.pattern].steps[e.step];
-    return noteSound(st.note, st.locks, st.ghost);
+    const nt = stepNote(lab.seq, e.pattern, Math.max(0, chainOf(lab.seq).indexOf(e.pattern)), e.step);
+    return noteSound(nt.note, st.locks, st.ghost, nt.morph);
   }
   return lab.aphex.on ? noteSound(lab.chord[0]) : effectiveBase();
 }

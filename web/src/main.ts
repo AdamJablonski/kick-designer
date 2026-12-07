@@ -20,7 +20,9 @@ import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
 import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
 import { Transport } from './transport';
-import { $, attachDrag, clamp, download, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
+import { bindHandoff, deliverAudio } from './handoff';
+import { bindMidiMap, handleCC } from './midimap';
+import { $, attachDrag, clamp, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
 import { drawSpec, drawWave } from './viz';
 
 const base = import.meta.env.BASE_URL;
@@ -45,6 +47,8 @@ setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { pea
 
 // ---- audio ----------------------------------------------------------------------------------
 const inPlugin = connected();
+bindHandoff();
+const renderCC = bindMidiMap();
 const player = inPlugin ? new HostPlayer(lab.spec) : new Player(wasm, base, lab.spec, showPeak);
 const transport = new Transport(player, showPlayhead);
 const PREVIEW_SR = 24000, EXPORT_SR = 48000;
@@ -219,6 +223,7 @@ $('midi').onclick = async () => {
   const sync = () => $<HTMLInputElement>('midisync').checked;
   const conn = await connectMidi({
     sustain: d => { sustain = d; },
+    cc: (n, v) => { handleCC(n, v); },
     noteOn: (n, v) => { trackNote(n, `midi${n}`); playKey(n, Math.max(0.05, v), sustain); },
     noteOff: n => held.delete(`midi${n}`),
     clock: () => {
@@ -262,7 +267,7 @@ async function exportNote(kind: 'wav' | 'aiff') {
   const suffix = notes.length > 1 ? `_chord_${notes.map(noteName).join('-').replace(/#/g, 's')}`
     : notes[0] ? `_${noteName(notes[0]).replace('#', 's')}${fmt(notes[0])}st` : '';
   const name = `${safeName(lab.name)}${suffix}.${kind}`;
-  download((kind === 'wav' ? encodeWav : encodeAiff)(chs, EXPORT_SR), name);
+  await deliverAudio((kind === 'wav' ? encodeWav : encodeAiff)(chs, EXPORT_SR), name, kind === 'wav' ? 'audio/wav' : 'audio/aiff');
   status(`exported ${name} · ${(chs[0].length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz stereo · ${noteLabel(notes)}${peak > 1 ? ' · CLIPPED: limiter saturating (lower master/velocity, or tick "norm")' : ''}`);
 }
 $('wav').onclick = () => exportNote('wav');
@@ -275,14 +280,14 @@ $('seqwav').onclick = async () => {
   const off = await getExporter(), chain = chainOf(lab.seq), bar = barDur(lab.seq.bpm), len = chain.length * bar;
   const events: SeqEvent[] = [];
   for (let pass = 0; pass < 2; pass++) chain.forEach((p, k) => {
-    for (const h of barHits(lab.seq, p, Math.random)) events.push({ t: pass * len + k * bar + h.t, sound: noteSound(h.note, h.locks, h.ghost), velocity: h.vel });
+    for (const h of barHits(lab.seq, p, Math.random, k)) events.push({ t: pass * len + k * bar + h.t, sound: noteSound(h.note, h.locks, h.ghost, h.morph), velocity: h.vel });
   });
   const out = off.renderEvents(lab.spec, events, lab.bus, lab.master, 2 * len);
   const peak = off.lastPeak; showPeak(peak);
   const cut = Math.round(len * EXPORT_SR);
   const chs = finish([out.l.slice(cut), out.r.slice(cut)]);
   const name = `${safeName(lab.name)}_loop_${chain.map(i => PATTERN_NAMES[i]).join('')}_${lab.seq.bpm}bpm${lab.aphex.on ? '_aphex' : ''}.wav`;
-  download(encodeWav(chs, EXPORT_SR), name);
+  await deliverAudio(encodeWav(chs, EXPORT_SR), name);
   status(`exported ${name} · ${chain.length} bar${chain.length > 1 ? 's' : ''} = ${(len * 1000).toFixed(0)} ms${peak > 1 ? ' · CLIPPED' : ''}`);
 };
 
@@ -308,7 +313,7 @@ $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.
 function useLoaded(j: any) {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
   $<HTMLInputElement>('master').value = String(lab.master);
-  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs();
+  showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs(); renderCC();
   setEdit({ kind: 'base' });
 }
 $('load').onclick = () => pickJson(useLoaded);
@@ -320,6 +325,7 @@ if (inPlugin) {
   $('seqplay').hidden = true; $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
   onHostEvent((name, m) => {
     if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); status('session restored'); } catch { /* ignore a bad state */ } }
+    if (name === 'midi' && Number.isInteger(m.cc)) handleCC(m.cc, +m.value || 0);
     if (name === 'transport') {
       if (!m.playing) { showPlayhead(-1, -1); return; }
       const chain = chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);

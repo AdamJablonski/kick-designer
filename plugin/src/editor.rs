@@ -6,11 +6,16 @@
 //! | `{type:"hello"}` | the page is up; the plugin answers with `restore` if the project has a saved session |
 //! | `{type:"bake", bundle, state}` | the lab's resolved sounds and sequence (played by the plugin) and its full state |
 //! | `{type:"play", data, velocity}` | audition one packed sound now (computer keyboard, Hit button) |
+//! | `{type:"export", name, data}` | a rendered file (base64): written to a temp folder, answered with `exported` |
+//! | `{type:"drag", path}` | start a native drag of a file written by `export` (macOS) so the DAW can take it |
 //!
 //! | plugin -> page | meaning |
 //! |----------------|---------|
 //! | `{type:"restore", state}` | the saved lab state (a patch file) |
 //! | `{type:"transport", playing, beat}` | the host transport, for the playhead |
+//! | `{type:"exported", name, path}` / `{type:"export_failed", error}` | the answer to `export` |
+//! | `{type:"dragged", ok}` | whether the native drag started |
+//! | `{type:"midi", cc, value}` | a MIDI controller move from the host (value 0-127), for the CC map |
 use crate::{KickParams, Shared};
 use include_dir::{include_dir, Dir};
 use nih_plug::prelude::Editor;
@@ -33,6 +38,30 @@ fn mime(path: &str) -> &'static str {
         "png" => "image/png",
         _ => "application/octet-stream",
     }
+}
+
+/// Where rendered files wait to be dragged into the DAW.
+fn export_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("kick-lab-exports")
+}
+
+/// Write an exported file (base64 from the page) and return its path. The name is reduced to a plain file name.
+fn save_export(name: &str, b64: &str) -> Result<String, String> {
+    use base64::Engine as _;
+    let clean: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '+') { c } else { '_' })
+        .collect();
+    let clean = clean.trim_start_matches('.');
+    if clean.is_empty() {
+        return Err("empty file name".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| format!("bad data: {e}"))?;
+    let dir = export_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(clean);
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Editor>> {
@@ -84,7 +113,28 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                             nih_plug::nih_error!("play: {e}");
                         }
                     }
+                    Some("export") => {
+                        let name = v.get("name").and_then(Value::as_str).unwrap_or("kick.wav");
+                        let data = v.get("data").and_then(Value::as_str).unwrap_or("");
+                        match save_export(name, data) {
+                            Ok(path) => ctx.send_json(json!({ "type": "exported", "name": name, "path": path })),
+                            Err(e) => ctx.send_json(json!({ "type": "export_failed", "error": e })),
+                        }
+                    }
+                    Some("drag") => {
+                        let path = v.get("path").and_then(Value::as_str).unwrap_or("");
+                        // only files this editor wrote itself
+                        let ok = std::path::Path::new(path).starts_with(export_dir())
+                            && !path.contains("..")
+                            && crate::drag::start_file_drag(path);
+                        ctx.send_json(json!({ "type": "dragged", "ok": ok }));
+                    }
                     _ => {}
+                }
+            }
+            if let Ok(rx) = shared.cc_rx.try_lock() {
+                for (cc, value) in rx.try_iter().take(64) {
+                    ctx.send_json(json!({ "type": "midi", "cc": cc, "value": (value * 127.0).round() }));
                 }
             }
             let playing = shared.playing.load(Ordering::Relaxed);

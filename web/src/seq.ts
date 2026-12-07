@@ -18,6 +18,8 @@ export interface Step {
   nudge: number;
   /** Parameter locks applied to this step's sound. */
   locks?: Locks;
+  /** Morph step (Aphex mode): no note of its own, it glides from the previous note step's sound to the next one's. */
+  morph?: boolean;
   /** Played with Shift when captured: plays as a ghost note (slightly varied sound). Not shown in the grid. */
   ghost?: boolean;
 }
@@ -40,27 +42,53 @@ export function chainOf(seq: Seq): number[] {
   return c.length ? c : [seq.edit];
 }
 
-export interface Hit { t: number; step: number; note: number; vel: number; locks?: Locks; ghost?: boolean }
+export interface Hit { t: number; step: number; note: number; vel: number; locks?: Locks; ghost?: boolean; morph?: Morph }
+/** A morph step resolved: it plays `from` -> `to` at fraction `f` (0 < f < 1). */
+export interface Morph { to: number; f: number }
+/** What a step plays as a note: its own, or for a morph step the glide between its neighbouring note steps
+ *  (the nearest sounding non-morph step before and after it, through the whole chain, wrapping). With only
+ *  one neighbour (or none) it plays that note (or its own) as a normal step. `chainPos` = which bar of the
+ *  chain the step is in. */
+export function stepNote(seq: Seq, pattern: number, chainPos: number, i: number): { note: number; morph?: Morph } {
+  const st = seq.patterns[pattern].steps[i];
+  if (!st.morph) return { note: st.note };
+  const chain = chainOf(seq), total = chain.length * STEPS, here = (chainPos % chain.length) * STEPS + i;
+  const at = (k: number) => seq.patterns[chain[Math.floor(k / STEPS) % chain.length]].steps[k % STEPS];
+  const find = (dir: 1 | -1) => {
+    for (let d = 1; d < total; d++) {
+      const k = (((here + dir * d) % total) + total) % total, s = at(k);
+      if (s.on && !s.morph) return { s, d };
+    }
+    return null;
+  };
+  const a = find(-1), b = find(1);
+  if (!a && !b) return { note: st.note };
+  if (!a || !b) return { note: (a ?? b)!.s.note };
+  if (a.s.note === b.s.note) return { note: a.s.note };
+  return { note: a.s.note, morph: { to: b.s.note, f: a.d / (a.d + b.d) } };
+}
+
 /** The hits of one step (none if off or the probability roll fails; several for a ratchet). */
-export function stepHits(seq: Seq, pattern: number, i: number, rand: () => number): Hit[] {
+export function stepHits(seq: Seq, pattern: number, i: number, rand: () => number, chainPos = 0): Hit[] {
   const st = seq.patterns[pattern].steps[i];
   if (!st.on || rand() >= st.prob) return [];
+  const nt = stepNote(seq, pattern, chainPos, i);
   const sd = stepDur(seq.bpm), n = clamp(Math.round(st.ratchet), 1, 4);
   const t0 = stepStart(i, seq.bpm, seq.swing) + clamp(st.nudge, -0.5, 0.5) * sd;
   return Array.from({ length: n }, (_, j) => ({
-    t: Math.max(0, t0 + (j * sd) / n), step: i, note: st.note,
+    t: Math.max(0, t0 + (j * sd) / n), step: i, note: nt.note, morph: nt.morph,
     vel: j === 0 ? st.vel : st.vel * 0.75, // softer rolls after the first hit
     locks: st.locks, ghost: st.ghost,
   }));
 }
 /** All hits of a pattern played as one bar. */
-export const barHits = (seq: Seq, pattern: number, rand: () => number): Hit[] =>
-  Array.from({ length: STEPS }, (_, i) => stepHits(seq, pattern, i, rand)).flat();
+export const barHits = (seq: Seq, pattern: number, rand: () => number, chainPos = 0): Hit[] =>
+  Array.from({ length: STEPS }, (_, i) => stepHits(seq, pattern, i, rand, chainPos)).flat();
 
 /** Fill missing fields of a loaded sequence (older files had one 16-step pattern). */
 export function normaliseSeq(j: any): Seq | null {
   if (!j) return null;
-  const fixStep = (s: any): Step => ({ ...newStep(), ...s, locks: s?.locks && typeof s.locks === 'object' ? s.locks : undefined, ghost: s?.ghost ? true : undefined });
+  const fixStep = (s: any): Step => ({ ...newStep(), ...s, locks: s?.locks && typeof s.locks === 'object' ? s.locks : undefined, ghost: s?.ghost ? true : undefined, morph: s?.morph ? true : undefined });
   const pats: Pattern[] = Array.isArray(j.patterns)
     ? j.patterns.slice(0, PATTERNS).map((p: any) => ({ steps: Array.from({ length: STEPS }, (_, i) => fixStep(p?.steps?.[i])) }))
     : Array.isArray(j.steps) ? [{ steps: Array.from({ length: STEPS }, (_, i) => fixStep(j.steps[i])) }] : [];

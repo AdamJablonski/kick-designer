@@ -431,7 +431,17 @@ control side (cached per note, kit keys and -12..24 at start).
 As a service: run it from a systemd unit with `StandardInput=null` (it keeps playing from MIDI / OSC when
 stdin closes) and `Nice=-10` or an rtprio limit for the audio thread.
 
-### E.5 Planned: morph steps (Aphex mode)
+### E.5 Morph steps (Aphex mode): built
+
+**Status.** Built in the lab (`Step.morph`, `seq.ts::stepNote`, `notes.ts::morphSound`; type `M` in the note cell;
+Aphex mode only) and in the plugin through the bake. Differences from the plan below: the glide interpolates the
+two *resolved* notes (after Aphex variation and transposition), so pitch glides musically; `f` counts steps
+between the previous and next sounding note step (off steps in between take time but stay silent); locks on a
+morph step apply on top of the glide; the bake emits one pattern copy per distinct way a pattern plays in the
+chain (bundles hold up to 16 patterns, chain letters A-P), because a morph's target can differ per bar. The
+`kd-play` / patch-file path (`seq.rs`) does not know morph steps yet (it plays them as their stored note).
+Tests: `web/test/morph.mjs` (model, bake), `lab.mjs` (the cell) and the baked-vs-lab parity with a morph chain.
+
 
 In Aphex mode every note number already maps to its own deterministic variation of the patch (all parameters
 of all elements, Aphex depth). A **morph step** turns a run of steps into a glide from one such variation to
@@ -522,9 +532,24 @@ mean two copies that drift apart, so it is not ported: the lab **bakes** its sta
   reopens as left), keys audition through `play`, and the host transport drives the playhead. Messages are
   listed at the top of `editor.rs`. `web/test/plugin.mjs` runs the page against a mocked host.
 
+### F.3b Files and controllers
+
+* **Drag to the DAW.** The WAV / AIFF / Loop WAV buttons render as before; a chip (`⠿ name`) next to them can then
+  be dragged out. Browser: HTML5 `DownloadURL` drag (works onto the desktop / Finder in Chrome; DAW drop targets
+  vary by browser). Plugin: a web view cannot start a file drag, so the page sends the file (`export`), the
+  plugin writes it to `$TMPDIR/kick-lab-exports/` and the chip's mouse-down asks for a native drag (`drag`,
+  `plugin/src/drag.rs`: an `NSDraggingSession` from the current mouse event; macOS only, other systems show
+  the saved path). Logic in `web/src/handoff.ts`.
+* **MIDI controllers (CC map).** `web/src/midimap.ts` maps CC numbers to the mod knob, beater wheel, master,
+  velocity, BPM, swing and reverb time / mix (defaults CC1, CC2, CC7), with learn; the map is saved in the
+  patch file and in `localStorage`. Browser: Web MIDI CCs; plugin: every CC except the pedal is forwarded from
+  the audio thread (bounded channel, never blocks) to the editor as `midi` events, so one map works in both.
+  Moves re-bake the plugin's sounds (debounced), so they are not sample-accurate automation; real DAW
+  automation of the knobs (host parameters) is still open.
+
 ### F.4 What is not built yet
 
-1. Host parameters for the mod knob and beater wheel (so a DAW can automate them), each re-baking on change.
+1. Host parameters for the mod knob and beater wheel (so a DAW can automate them), each re-baking on change (MIDI CCs already reach them, F.3b).
 2. A real-host test (Reaper / Logic / Live / Bitwig) and `clap-validator` / Steinberg `validator` runs.
 3. Developer ID signing and notarization (F.7).
 

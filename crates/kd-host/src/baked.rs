@@ -22,7 +22,9 @@ use std::collections::HashMap;
 
 pub const FORMAT: &str = "kick-lab-baked";
 const STEPS: usize = 16;
-const PATTERNS: usize = 4;
+/// Patterns in a bundle: the lab's four, plus copies the bake makes where a morph step plays differently in
+/// different places of the chain (letters A-P).
+const PATTERNS: usize = 16;
 
 #[derive(Deserialize)]
 struct StepJ {
@@ -169,7 +171,7 @@ impl Baked {
             .chain
             .to_uppercase()
             .chars()
-            .filter_map(|c| "ABCD".find(c))
+            .filter_map(|c| "ABCDEFGHIJKLMNOP".find(c))
             .collect();
         let n_sounds = sounds.len();
         let table = |m: &HashMap<String, usize>| -> Result<HashMap<i32, usize>, String> {

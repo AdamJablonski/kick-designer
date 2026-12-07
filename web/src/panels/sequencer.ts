@@ -45,9 +45,15 @@ export function renderSeq() {
     pat().steps.forEach(st => {
       const inp = document.createElement('input');
       const isInt = key === 'note' || key === 'ratchet';
-      inp.value = String(st[key]);
-      if (key === 'note') inp.title = noteLabel([st.note]);
+      inp.value = key === 'note' && st.morph ? 'M' : String(st[key]);
+      if (key === 'note') inp.title = st.morph ? 'Morph step: glides from the previous note step to the next one (Aphex mode). Type a number to make it a note again' : noteLabel([st.note]);
       inp.onchange = () => {
+        if (key === 'note' && /^\s*m\s*$/i.test(inp.value)) {
+          // morph step: needs the per-note variations of Aphex mode to glide between
+          if (!lab.aphex.on) { status('morph steps (M) need Aphex mode: every note then has its own variation to glide between'); inp.value = st.morph ? 'M' : String(st.note); return; }
+          st.morph = true; inp.value = 'M'; inp.title = 'Morph step'; changed(); return;
+        }
+        if (key === 'note') st.morph = undefined;
         const v = clamp(num(inp.value, st[key] as number), lo, hi);
         (st as any)[key] = isInt ? Math.round(v) : +v.toFixed(3);
         inp.value = String(st[key]); if (key === 'note') inp.title = noteLabel([st.note]);
@@ -133,7 +139,7 @@ export function bindSequencer() {
       st.prob = i % 4 === 0 || r() < 0.7 ? 1 : +(0.4 + 0.5 * r()).toFixed(2);
       st.ratchet = r() < 0.08 ? 2 + Math.floor(r() * 3) : 1;
       st.nudge = r() < 0.15 ? +((r() - 0.5) * 0.3).toFixed(2) : 0;
-      st.locks = undefined; st.ghost = undefined;
+      st.locks = undefined; st.ghost = undefined; st.morph = undefined;
     });
     renderSeq(); changed();
   };
