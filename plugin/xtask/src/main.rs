@@ -1,8 +1,8 @@
-//! `cargo xtask bundle [--release] [--universal]`: build the plugin and lay out the VST3 and CLAP
-//! bundles in `target/bundled/`. (nih-plug's own bundler looks for the *outermost* Cargo.toml, which in
+//! `cargo xtask bundle [--release] [--universal] [--clap]`: build the plugin and lay out the VST3
+//! bundle (and the CLAP one with `--clap`) in `target/bundled/`. (nih-plug's own bundler looks for the *outermost* Cargo.toml, which in
 //! this repository is the research workspace, so this small one stays inside `plugin/`.)
 //!
-//! * Linux:   `Kick Lab.vst3/Contents/x86_64-linux/kick_lab_plugin.so`, `Kick Lab.clap` (the .so)
+//! * Linux:   `Kick Lab.vst3/Contents/x86_64-linux/kick_lab_plugin.so` (+ `Kick Lab.clap` with --clap)
 //! * macOS:   `Kick Lab.vst3` / `Kick Lab.clap` bundles with `Contents/MacOS/Kick Lab`, `Info.plist`,
 //!            `PkgInfo`; `--universal` builds arm64 + x86_64 and joins them with `lipo`; every bundle is
 //!            ad-hoc signed (`codesign -s -`), which Apple silicon requires to load it at all. For
@@ -22,9 +22,12 @@ fn run(cmd: &mut Command) {
     assert!(st.success(), "{cmd:?} failed");
 }
 
-fn build(release: bool, target: Option<&str>) -> PathBuf {
+fn build(release: bool, clap: bool, target: Option<&str>) -> PathBuf {
     let mut c = Command::new("cargo");
     c.args(["build", "-p", PKG]);
+    if clap {
+        c.args(["--features", "clap"]);
+    }
     if release {
         c.arg("--release");
     }
@@ -88,6 +91,7 @@ fn main() {
     }
     let release = args.iter().any(|a| a == "--release");
     let universal = args.iter().any(|a| a == "--universal");
+    let clap = args.iter().any(|a| a == "--clap");
     std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).unwrap();
     let out = PathBuf::from("target/bundled");
     std::fs::create_dir_all(&out).unwrap();
@@ -95,28 +99,34 @@ fn main() {
     if cfg!(target_os = "macos") {
         let lib = format!("lib{LIB}.dylib");
         let bin = if universal {
-            let a = build(release, Some("aarch64-apple-darwin")).join(&lib);
-            let x = build(release, Some("x86_64-apple-darwin")).join(&lib);
+            let a = build(release, clap, Some("aarch64-apple-darwin")).join(&lib);
+            let x = build(release, clap, Some("x86_64-apple-darwin")).join(&lib);
             let joined = out.join(format!("{LIB}.universal.dylib"));
             run(Command::new("lipo").args(["-create", "-output"]).arg(&joined).arg(a).arg(x));
             joined
         } else {
-            build(release, None).join(&lib)
+            build(release, clap, None).join(&lib)
         };
         mac_bundle(&out.join(format!("{NAME}.vst3")), &bin, &format!("{ID}.vst3"));
-        mac_bundle(&out.join(format!("{NAME}.clap")), &bin, &format!("{ID}.clap"));
+        if clap {
+            mac_bundle(&out.join(format!("{NAME}.clap")), &bin, &format!("{ID}.clap"));
+        }
     } else if cfg!(target_os = "windows") {
-        let dll = build(release, None).join(format!("{LIB}.dll"));
+        let dll = build(release, clap, None).join(format!("{LIB}.dll"));
         let v = out.join(format!("{NAME}.vst3/Contents/x86_64-win"));
         std::fs::create_dir_all(&v).unwrap();
         std::fs::copy(&dll, v.join(format!("{NAME}.vst3"))).unwrap();
-        std::fs::copy(&dll, out.join(format!("{NAME}.clap"))).unwrap();
+        if clap {
+            std::fs::copy(&dll, out.join(format!("{NAME}.clap"))).unwrap();
+        }
     } else {
-        let so = build(release, None).join(format!("lib{LIB}.so"));
+        let so = build(release, clap, None).join(format!("lib{LIB}.so"));
         let v = out.join(format!("{NAME}.vst3/Contents/x86_64-linux"));
         std::fs::create_dir_all(&v).unwrap();
         std::fs::copy(&so, v.join(format!("{LIB}.so"))).unwrap();
-        std::fs::copy(&so, out.join(format!("{NAME}.clap"))).unwrap();
+        if clap {
+            std::fs::copy(&so, out.join(format!("{NAME}.clap"))).unwrap();
+        }
     }
     println!("bundled in {}", out.display());
 }

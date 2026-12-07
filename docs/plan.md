@@ -541,13 +541,14 @@ and handed over through a `try_lock` slot, the replaced bundle is parked and dro
 sequencer is stateless (step probability is a hash of the bar and step) so loop jumps and any block size give
 the same result. Sustain pedal state and note offsets within the block are honoured.
 
+**CLAP:** later (Ableton Live loads VST3, not CLAP). The code is kept behind the `clap` feature (`cargo xtask bundle --clap`); the DMG, CI and install steps are VST3 only.
+
 ### F.6 Licence (applied)
 
 `plugin/` is **GPL-3.0-or-later** (`plugin/LICENSE`, explanation in `plugin/NOTICE.md`): the VST3 bindings that
 nih-plug uses (`vst3-sys`) are GPLv3, so a distributed plugin binary, with the engine crates linked into it,
 must be offered under the GPL with its source (this repository at the release's commit). The same source files
-elsewhere (research crates, browser lab, `kd-play`) keep the repository's MIT licence. A CLAP-only build has no
-such requirement; moving the VST3 wrapper to the permissively licensed `vst3` crate would remove it for VST3 too.
+elsewhere (research crates, browser lab, `kd-play`) keep the repository's MIT licence. Since VST3 is the target, the GPL applies. Moving the VST3 wrapper to the permissively licensed `vst3` crate would remove it for VST3 too.
 On authorship: whether machine-written code can be copyrighted differs by country and is unsettled; that
 does not remove the GPL obligation that comes from the third-party bindings. This is not legal advice.
 

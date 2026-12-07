@@ -1,5 +1,5 @@
 name: plugin
-# macOS universal VST3 + CLAP, an installer DMG, and on main a rolling release "plugin-latest" with the DMG.
+# macOS universal VST3, an installer DMG, and on main a rolling release "plugin-latest" with the DMG.
 on:
   push:
     branches: [main, "claude/**"]
@@ -31,11 +31,9 @@ jobs:
         run: |
           find . -maxdepth 4 | sort
           codesign --verify --deep --strict "Kick Lab.vst3"
-          codesign --verify --deep --strict "Kick Lab.clap"
           lipo -archs "Kick Lab.vst3/Contents/MacOS/Kick Lab"
           plutil -lint "Kick Lab.vst3/Contents/Info.plist"
           nm -gU "Kick Lab.vst3/Contents/MacOS/Kick Lab" | grep -E "bundleEntry|GetPluginFactory"
-          nm -gU "Kick Lab.clap/Contents/MacOS/Kick Lab" | grep clap_entry
       - name: installer DMG
         run: bash plugin/macos/make-dmg.sh plugin/target/bundled "Kick-Lab-macOS.dmg" "${GITHUB_SHA}"
       - uses: actions/upload-artifact@v4
@@ -51,4 +49,4 @@ jobs:
           gh release create plugin-latest Kick-Lab-macOS.dmg \
             --target "$GITHUB_SHA" --prerelease \
             --title "Kick Lab plugin (latest main)" \
-            --notes "Built from ${GITHUB_SHA}. macOS universal (arm64 + x86_64) VST3 and CLAP, ad-hoc signed, not notarized: open the DMG and run Install.command (see README.txt inside). Licence: GPL-3.0-or-later, see plugin/NOTICE.md."
+            --notes "Built from ${GITHUB_SHA}. macOS universal (arm64 + x86_64) VST3, ad-hoc signed, not notarized: open the DMG and run Install.command (see README.txt inside). Licence: GPL-3.0-or-later, see plugin/NOTICE.md."

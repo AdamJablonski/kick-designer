@@ -11,6 +11,10 @@ edition = "2021"
 license = "GPL-3.0-or-later" # VST3 bindings are GPLv3: see NOTICE.md
 publish = false
 
+[features]
+# CLAP export: a later goal (Ableton Live loads VST3, not CLAP). `cargo xtask bundle --clap` turns it on.
+clap = []
+
 [lib]
 crate-type = ["cdylib", "lib"]
 

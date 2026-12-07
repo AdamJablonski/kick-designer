@@ -1,4 +1,4 @@
-//! Kick Lab as a VST3 / CLAP instrument. The sound engine and the sequencer are the same Rust code the
+//! Kick Lab as a VST3 instrument (CLAP is behind the `clap` feature, a later goal). The sound engine and the sequencer are the same Rust code the
 //! lab's WASM module and `kd-play` use (kd-engine, kd-host); this crate only adapts them to a plugin API:
 //! MIDI notes and the sustain pedal play the bundle's notes, the host transport drives the sequencer
 //! (sample-accurate, any block size), and the bundle itself (what the lab's "Bake" produces) arrives
@@ -196,6 +196,7 @@ impl Plugin for KickLab {
     }
 }
 
+#[cfg(feature = "clap")]
 impl ClapPlugin for KickLab {
     const CLAP_ID: &'static str = "dev.kicklab.kick-lab";
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Kick and percussion synthesizer");
@@ -215,5 +216,6 @@ impl Vst3Plugin for KickLab {
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth, Vst3SubCategory::Drum];
 }
 
+#[cfg(feature = "clap")]
 nih_export_clap!(KickLab);
 nih_export_vst3!(KickLab);
