@@ -14,6 +14,8 @@ use kd_dsp::{
 };
 use libm::{cos, exp, log10, tanh};
 
+pub mod layout;
+
 pub const MAX_ELEMENTS: usize = 10;
 pub const VOICES: usize = 16;
 pub const FADE_MS: f64 = 20.0;

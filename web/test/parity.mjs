@@ -46,6 +46,23 @@ else {
     if (!(rel < 0.02)) fail.push(`host loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
   }
 }
+// the bundle the plugin receives (Bake) played the way a host drives it must match the lab's loop too
+{
+  const bakeF = await dl('#bake'), host2 = `${out}/baked.wav`;
+  const r2 = spawnSync(bin, [bakeF, host2, '--baked'], { encoding: 'utf8' });
+  if (r2.status !== 0) fail.push('kd-render --baked failed: ' + r2.stderr);
+  else {
+    const rd = f => { const buf = fs.readFileSync(f); const n = Math.floor((buf.length - 44) / 6); const a = new Float64Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607; return a; };
+    const A = rd(wavF), B = rd(host2);
+    if (Math.abs(A.length - B.length) > 8) fail.push(`baked length: lab ${A.length / 2} baked ${B.length / 2}`);
+    else {
+      let ea = 0, ed = 0; for (let i = 0; i < Math.min(A.length, B.length); i++) { ea += A[i] ** 2; ed += (A[i] - B[i]) ** 2; }
+      const rel = Math.sqrt(ed / ea);
+      console.log(`baked vs lab: difference ${(rel * 100).toFixed(2)} %`);
+      if (!(rel < 0.02)) fail.push(`baked loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
+    }
+  }
+}
 console.log(fail.length ? fail : 'parity ok');
 srv.kill(); await b.close();
 process.exit(fail.length ? 1 : 0);

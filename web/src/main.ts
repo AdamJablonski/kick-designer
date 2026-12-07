@@ -11,6 +11,8 @@ import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKno
 import { bindResults } from './panels/results';
 import { bindCapture, bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
 import { Recorder } from './capture';
+import { bake } from './bake';
+import { connected, sendBake } from './hostbridge';
 import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
@@ -79,7 +81,11 @@ function showEditBar() {
     $('edittxt').textContent = `Editing p-locks of step ${e.step + 1}, pattern ${PATTERN_NAMES[e.pattern]} · ${n} lock${n === 1 ? '' : 's'}: what you change here is stored on the step (method and shape type stay)`;
   }
 }
+// A native host (plugin) gets a fresh bake after every change, debounced; in a browser nothing is sent.
+let bakeTimer = 0;
+const syncHost = () => { if (connected()) { clearTimeout(bakeTimer); bakeTimer = window.setTimeout(() => sendBake(JSON.stringify(bake(lab))), 200); } };
 onChange(() => {
+  syncHost();
   if (lab.edit !== shownEdit) { shownEdit = lab.edit; renderSoundPanels(); renderSeq(); }
   player.setMaster(lab.master);
   showEditBar(); refreshLocks(); refreshModState(); renderKit(playKey);
@@ -294,6 +300,7 @@ $('paste').onclick = async () => {
   });
   renderSoundPanels(); changed();
 };
+$('bake').onclick = () => downloadJson(bake(lab), `${safeName(lab.name)}.baked.json`);
 $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.json`);
 $('load').onclick = () => pickJson(j => {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }

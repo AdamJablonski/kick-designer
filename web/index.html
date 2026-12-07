@@ -52,7 +52,7 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <select id="midiin" title="MIDI input" hidden></select>
 <label id="midisynclbl" title="Follow MIDI clock and start/stop (the sequencer steps on every 6th pulse)" hidden><input type="checkbox" id="midisync"> clock</label>
 <button id="copy">Copy TSV</button><button id="paste">Paste TSV</button>
-<button id="save">Save JSON</button><button id="load">Load JSON</button>
+<button id="bake" title="Everything resolved for a native player (plugin, kd-render --baked): sounds, notes, sequence">Bake</button><button id="save">Save JSON</button><button id="load">Load JSON</button>
 <span id="meter" title="Level before the limiter. Green: fine. Amber: hot (above -3 dB). Red CLIP: above 0 dB, the limiter is saturating. Lower master or velocity."><i class="led" id="led"></i><span id="peaktxt">— dB</span></span>
 <span id="status"></span></header>
 <main>

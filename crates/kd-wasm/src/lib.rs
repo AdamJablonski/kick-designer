@@ -11,9 +11,8 @@
 #![cfg_attr(target_arch = "wasm32", no_std)]
 #![allow(static_mut_refs)]
 
-use kd_dsp::{BeaterKind, ReverbKind, ReverbSettings, Shape, ShapeKind};
 use kd_dsp::{Method, MAX_PARAMS};
-use kd_engine::{Element, Engine, Steal, MAX_ELEMENTS};
+use kd_engine::Engine;
 
 #[cfg(target_arch = "wasm32")]
 #[panic_handler]
@@ -21,15 +20,13 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-const STRIDE: usize = 11 + MAX_PARAMS;
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
 /// Eleven globals follow the elements: beater kind, hardness, layer, tone, then reverb kind
 /// (0 off, 1 room, 2 hall, 3 plate), time (s), mix, damp, then choke group (0 = none), voice
 /// stealing (0 oldest, 1 quietest) and reverb ducking (0..1).
-const GLOBALS: usize = 11;
-const PATCH_LEN: usize = MAX_ELEMENTS * STRIDE + GLOBALS;
+use kd_engine::layout::PATCH_LEN;
 static mut PATCH: [f64; PATCH_LEN] = [0.0; PATCH_LEN];
 static mut SCRATCH: [f64; MAX_PARAMS] = [0.0; MAX_PARAMS];
 static mut OUT: [f32; BLOCK] = [0.0; BLOCK];
@@ -53,55 +50,7 @@ pub extern "C" fn kd_patch_len() -> usize {
 
 #[no_mangle]
 pub extern "C" fn kd_commit_patch() {
-    unsafe {
-        for e in 0..MAX_ELEMENTS {
-            let r = &PATCH[e * STRIDE..(e + 1) * STRIDE];
-            let method = Method::from_index(r[1] as usize);
-            ENGINE.patch[e] = match method {
-                Some(m) if r[0] != 0.0 => {
-                    let mut params = [0.0; MAX_PARAMS];
-                    params.copy_from_slice(&r[5..5 + MAX_PARAMS]);
-                    Element {
-                        enabled: true,
-                        method: m,
-                        gain: r[2],
-                        delay_ms: r[3],
-                        dur_ms: r[4],
-                        params,
-                        attack_ms: r[6 + MAX_PARAMS],
-                        norm: r[5 + MAX_PARAMS],
-                        shape: Shape {
-                            kind: ShapeKind::from_index(r[7 + MAX_PARAMS] as usize),
-                            amount: r[8 + MAX_PARAMS].clamp(0.0, 1.0),
-                        },
-                        pan: r[9 + MAX_PARAMS].clamp(-1.0, 1.0),
-                        width: r[10 + MAX_PARAMS].clamp(0.0, 1.0),
-                    }
-                }
-                _ => Element::OFF,
-            };
-        }
-        let g = &PATCH[MAX_ELEMENTS * STRIDE..];
-        ENGINE.beater = kd_engine::Beater {
-            kind: BeaterKind::from_index(g[0] as usize),
-            hardness: g[1].clamp(0.0, 1.0),
-            layer: g[2].clamp(0.0, 4.0),
-            tone: g[3].clamp(0.0, 1.0),
-        };
-        ENGINE.reverb = ReverbSettings {
-            kind: ReverbKind::from_index(g[4] as usize),
-            time: g[5].clamp(0.1, 12.0),
-            mix: g[6].clamp(0.0, 1.0),
-            damp: g[7].clamp(0.0, 0.98),
-        };
-        ENGINE.choke = g[8].clamp(0.0, 255.0) as u8;
-        ENGINE.steal = if g[9] >= 0.5 {
-            Steal::Quietest
-        } else {
-            Steal::Oldest
-        };
-        ENGINE.duck = g[10].clamp(0.0, 1.0);
-    }
+    unsafe { kd_engine::layout::apply(&mut ENGINE, &PATCH) }
 }
 
 /// Params for `kd_probe_norm` go here (`MAX_PARAMS` f64).

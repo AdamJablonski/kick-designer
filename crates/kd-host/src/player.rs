@@ -1,0 +1,221 @@
+//! The realtime core shared by the native front ends (the VST3/CLAP plugin, `kd-render --baked`):
+//! an engine plus a sorted list of triggers at absolute frames, a baked bundle and a transport-driven
+//! sequencer. `process` does no allocation and takes no locks; everything it needs is prepared before.
+use crate::baked::Baked;
+use crate::{new_engine, Prepared};
+use kd_engine::Engine;
+use std::sync::Arc;
+
+/// Triggers that can wait at once (a bar of 16 steps x 4 ratchets plus played notes, with headroom).
+const PENDING: usize = 512;
+
+#[derive(Clone, Copy)]
+struct Pending {
+    frame: u64,
+    sound: Prepared,
+    vel: f64,
+}
+
+/// Host transport at the start of a block.
+#[derive(Clone, Copy, Debug)]
+pub struct Transport {
+    pub playing: bool,
+    pub tempo: f64,
+    /// Song position in quarter notes at the first sample of the block.
+    pub beat: f64,
+}
+
+pub struct Player {
+    engine: Box<Engine>,
+    sr: f64,
+    pos: u64,
+    pending: Vec<Pending>,
+    baked: Option<Arc<Baked>>,
+    /// Beat <-> frame mapping of the running sequencer: `origin` = (beat, frame, tempo) set when playback
+    /// starts, jumps or changes tempo. Windows are computed from it, so consecutive blocks join exactly
+    /// (no hit is played twice or skipped) whatever the block size or the host's rounding.
+    origin: Option<(f64, u64, f64)>,
+    /// Seed for step probability (fixed per session so a looped section repeats).
+    pub seed: u64,
+}
+
+impl Player {
+    pub fn new(sr: f64) -> Player {
+        Player {
+            engine: new_engine(sr),
+            sr,
+            pos: 0,
+            pending: Vec::with_capacity(PENDING),
+            baked: None,
+            origin: None,
+            seed: 1,
+        }
+    }
+
+    /// Use a new bundle (its bus settings are loaded into the engine). Returns the previous one so the
+    /// caller can drop it off the audio thread.
+    pub fn set_baked(&mut self, b: Arc<Baked>) -> Option<Arc<Baked>> {
+        b.bus.load(&mut self.engine);
+        self.baked.replace(b)
+    }
+
+    pub fn master(&mut self, g: f64) {
+        self.engine.master = g;
+    }
+
+    /// Play a note of the bundle `offset` frames into the next block (`ghost` = sustain pedal down).
+    pub fn note(&mut self, note: i32, vel: f64, ghost: bool, offset: usize) {
+        let Some(s) = self.baked.as_ref().and_then(|b| b.note(note, ghost)) else {
+            return;
+        };
+        let s = *s;
+        self.push(self.pos + offset as u64, s, vel);
+    }
+
+    fn push(&mut self, frame: u64, sound: Prepared, vel: f64) {
+        if self.pending.len() == self.pending.capacity() {
+            return; // full: drop rather than allocate
+        }
+        // keep sorted (stable for equal frames); the list is short
+        let at = self.pending.partition_point(|p| p.frame <= frame);
+        self.pending.insert(at, Pending { frame, sound, vel });
+    }
+
+    /// Forget scheduled triggers (e.g. the transport jumped); sounding voices ring out.
+    pub fn clear_pending(&mut self) {
+        self.pending.clear();
+    }
+
+    pub fn frames(&self) -> u64 {
+        self.pos
+    }
+
+    /// Render a block, scheduling the sequencer from `transport` when it is playing.
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
+        let n = l.len().min(r.len());
+        match (transport.filter(|t| t.playing), self.baked.clone()) {
+            (Some(t), Some(b)) => {
+                let per_frame = t.tempo / 60.0 / self.sr; // beats per frame
+                let end = self.pos + n as u64;
+                // keep the mapping while the host position follows it (within two frames) at the same tempo
+                let keep = self.origin.filter(|&(ob, of, ot)| {
+                    ot == t.tempo
+                        && (ob + (self.pos - of) as f64 * per_frame - t.beat).abs()
+                            <= 2.0 * per_frame
+                });
+                let (ob, of, _) = *self
+                    .origin
+                    .insert(keep.unwrap_or((t.beat, self.pos, t.tempo)));
+                let (b0, b1) = (
+                    ob + (self.pos - of) as f64 * per_frame,
+                    ob + (end - of) as f64 * per_frame,
+                );
+                let (pos, seed) = (self.pos, self.seed);
+                b.hits_in(b0, b1, seed, |beat, s, vel| {
+                    let frame = of + ((beat - ob) / per_frame).round().max(0.0) as u64;
+                    self.push(frame.clamp(pos, end - 1), *s, vel);
+                });
+            }
+            _ => self.origin = None,
+        }
+        let mut done = 0;
+        while done < n {
+            while self.pending.first().is_some_and(|p| p.frame <= self.pos) {
+                let p = self.pending.remove(0);
+                p.sound.load(&mut self.engine);
+                self.engine.trigger(p.vel);
+            }
+            let mut m = n - done;
+            if let Some(p) = self.pending.first() {
+                m = m.min((p.frame - self.pos) as usize);
+            }
+            self.engine
+                .process_stereo(&mut l[done..done + m], &mut r[done..done + m]);
+            done += m;
+            self.pos += m as u64;
+        }
+    }
+}
+
+/// Offline render of `bars` bars of the bundle's sequence at `tempo` (plus `tail_s` seconds), in blocks
+/// of `block` frames, exactly as a plugin host would drive it. Returns (left, right).
+pub fn render_bars(
+    baked: Arc<Baked>,
+    sr: f64,
+    tempo: f64,
+    bars: usize,
+    tail_s: f64,
+    block: usize,
+) -> (Vec<f32>, Vec<f32>) {
+    let mut p = Player::new(sr);
+    p.set_baked(baked);
+    let total = (bars as f64 * 4.0 * 60.0 / tempo * sr).round() as usize + (tail_s * sr) as usize;
+    let seq_frames = (bars as f64 * 4.0 * 60.0 / tempo * sr).round() as usize;
+    let (mut l, mut r) = (vec![0.0f32; total], vec![0.0f32; total]);
+    let mut i = 0;
+    while i < total {
+        let n = block.min(total - i);
+        let t = Transport {
+            playing: i < seq_frames,
+            tempo,
+            beat: i as f64 * tempo / 60.0 / sr,
+        };
+        p.process(&mut l[i..i + n], &mut r[i..i + n], Some(t));
+        i += n;
+    }
+    (l, r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bundle() -> Arc<Baked> {
+        let mut s = vec![0.0f64; kd_engine::layout::PATCH_LEN];
+        s[..5].copy_from_slice(&[1.0, 0.0, 1.0, 0.0, 150.0]);
+        s[5..13].copy_from_slice(&[50.0, 4.0, 15.0, 0.4, 0.0, 3000.0, 6.0, 2.0]);
+        let steps: Vec<String> = (0..16)
+            .map(|i| format!(r#"{{"on":{},"ratchet":{}}}"#, i % 3 == 0, 1 + i % 3))
+            .collect();
+        let json = format!(
+            r#"{{"format":"kick-lab-baked","version":1,"seq":{{"swing":0.2,"chain":"A","patterns":[[{}]]}},
+            "notes":{{"0":0}},"sounds":[{}]}}"#,
+            steps.join(","),
+            serde_json::to_string(&s).unwrap()
+        );
+        Arc::new(Baked::parse(&json, 48000.0).unwrap())
+    }
+
+    #[test]
+    fn output_does_not_depend_on_the_block_size() {
+        let b = bundle();
+        let (l1, r1) = render_bars(b.clone(), 48000.0, 128.0, 2, 0.5, 64);
+        let (l2, _) = render_bars(b.clone(), 48000.0, 128.0, 2, 0.5, 481);
+        let (l3, _) = render_bars(b.clone(), 48000.0, 128.0, 2, 0.5, 4096);
+        // block sizes that put hits exactly on block edges, at an awkward tempo
+        let base = render_bars(b.clone(), 44100.0, 127.3, 3, 0.2, 64).0;
+        for blk in [100, 128, 512, 1000, 1024] {
+            assert_eq!(
+                base,
+                render_bars(b.clone(), 44100.0, 127.3, 3, 0.2, blk).0,
+                "block {blk}"
+            );
+        }
+        assert!(l1.iter().any(|v| v.abs() > 0.1), "something plays");
+        assert_eq!(l1, l2);
+        assert_eq!(l1, l3);
+        assert_eq!(l1, r1, "centred patch: mono");
+    }
+
+    #[test]
+    fn played_notes_trigger_at_their_offset() {
+        let mut p = Player::new(48000.0);
+        p.set_baked(bundle());
+        p.note(0, 1.0, false, 100);
+        let (mut l, mut r) = (vec![0.0f32; 400], vec![0.0f32; 400]);
+        p.process(&mut l, &mut r, None);
+        assert!(l[..100].iter().all(|v| *v == 0.0) && l[100..].iter().any(|v| *v != 0.0));
+        p.note(5, 1.0, false, 0); // not in the bundle: ignored
+        assert_eq!(p.frames(), 400);
+    }
+}

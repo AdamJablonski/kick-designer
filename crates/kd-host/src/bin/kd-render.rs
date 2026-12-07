@@ -4,6 +4,8 @@
 //!        kd-render PATCH.json OUT.wav --loop [--seed 1] [--sr 48000]
 //!
 //! `--loop` renders the patch file's sequencer chain as a seamless loop, like the lab's "Loop WAV".
+use kd_host::baked::Baked;
+use kd_host::player::render_bars;
 use kd_host::seq::render_loop;
 use kd_host::{render_chord, write_wav, PatchFile};
 
@@ -27,6 +29,26 @@ fn main() {
     let secs: f64 = opt("--seconds", "4").parse().expect("--seconds");
     let sr: u32 = opt("--sr", "48000").parse().expect("--sr");
     let json = std::fs::read_to_string(&args[1]).expect("read patch file");
+    if args.iter().any(|a| a == "--baked") {
+        // a bundle from the lab's Bake button, played the way a plugin host drives it: two passes of the
+        // chain at the bundle's tempo (or --tempo), the second kept so tails wrap like the lab's Loop WAV
+        let b =
+            std::sync::Arc::new(Baked::parse(&json, sr as f64).unwrap_or_else(|e| panic!("{e}")));
+        let tempo: f64 = opt("--tempo", &b.bpm.to_string()).parse().expect("--tempo");
+        let block: usize = opt("--block", "512").parse().expect("--block");
+        let bars = b.chain_bars();
+        let (mut l, mut r) = render_bars(b, sr as f64, tempo, 2 * bars, 0.0, block);
+        let cut = l.len() / 2;
+        let (l, r) = (l.split_off(cut), r.split_off(cut));
+        let mut out =
+            std::io::BufWriter::new(std::fs::File::create(&args[2]).expect("create output"));
+        write_wav(&mut out, &l, Some(&r), sr).expect("write wav");
+        println!(
+            "{} -> {} (baked loop, {bars} bar(s) at {tempo} BPM)",
+            args[1], args[2]
+        );
+        return;
+    }
     let file = PatchFile::parse(&json).unwrap_or_else(|e| panic!("bad patch file: {e}"));
     if args.iter().any(|a| a == "--loop") {
         let seed: u64 = opt("--seed", "1").parse().expect("--seed");
