@@ -35,6 +35,8 @@ pub struct Player {
     /// starts, jumps or changes tempo. Windows are computed from it, so consecutive blocks join exactly
     /// (no hit is played twice or skipped) whatever the block size or the host's rounding.
     origin: Option<(f64, u64, f64)>,
+    base_master: f64,
+    trim: f64,
     /// Seed for step probability (fixed per session so a looped section repeats).
     pub seed: u64,
 }
@@ -48,6 +50,8 @@ impl Player {
             pending: Vec::with_capacity(PENDING),
             baked: None,
             origin: None,
+            base_master: 0.7,
+            trim: 1.0,
             seed: 1,
         }
     }
@@ -56,11 +60,15 @@ impl Player {
     /// caller can drop it off the audio thread.
     pub fn set_baked(&mut self, b: Arc<Baked>) -> Option<Arc<Baked>> {
         b.bus.load(&mut self.engine);
+        self.base_master = b.bus.master;
+        self.engine.master = self.base_master * self.trim;
         self.baked.replace(b)
     }
 
-    pub fn master(&mut self, g: f64) {
-        self.engine.master = g;
+    /// Output trim on top of the bundle's master level (a plugin parameter).
+    pub fn set_trim(&mut self, g: f64) {
+        self.trim = g;
+        self.engine.master = self.base_master * g;
     }
 
     /// Play a note of the bundle `offset` frames into the next block (`ghost` = sustain pedal down).

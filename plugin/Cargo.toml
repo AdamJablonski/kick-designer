@@ -1,0 +1,24 @@
+# The Kick Lab plugin (VST3 + CLAP). A separate workspace so the research crates build without the plugin
+# framework's dependencies: `cd plugin && cargo build --release` (see docs/plan.md §F).
+[workspace]
+members = [".", "xtask"]
+resolver = "2"
+
+[package]
+name = "kick-lab-plugin"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later" # the VST3 bindings used by nih-plug are GPLv3 (see docs/plan.md §F.6)
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+kd-host = { path = "../crates/kd-host" }
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = [] }
+
+[profile.release]
+lto = "thin"
+opt-level = 3
+panic = "abort"
