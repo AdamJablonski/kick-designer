@@ -7,7 +7,7 @@ import { Morph, STEPS, chainOf, stepNote } from './seq';
 
 export const BAKED_FORMAT = 'kick-lab-baked';
 /** Notes (semitones from the root key) that can be played live from MIDI. */
-export const LIVE_NOTES: [number, number] = [-12, 24];
+export const LIVE_NOTES: [number, number] = [-24, 36];
 
 export interface Baked {
   format: string; version: 1; name: string; master: number;

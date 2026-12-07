@@ -37,19 +37,63 @@ pub fn start_file_drag(path: &str) -> bool {
 
     unsafe {
         let app: id = msg_send![class!(NSApplication), sharedApplication];
-        let event: id = msg_send![app, currentEvent];
-        if event == nil {
-            return false;
-        }
-        // 1 = left mouse down, 6 = left mouse dragged: a drag can only start from those
-        let kind: usize = msg_send![event, type];
-        if kind != 1 && kind != 6 {
-            return false;
-        }
-        let window: id = msg_send![event, window];
-        if window == nil {
-            return false;
-        }
+        // The editor's message loop runs on a timer, so Cocoa is usually not inside a mouse event by now.
+        // Use the current event when it is one, otherwise build a "left mouse dragged" event at the pointer
+        // (the button is still down: the page sends `drag` on mouse-down).
+        let cur: id = msg_send![app, currentEvent];
+        let cur_kind: usize = if cur == nil { 0 } else { msg_send![cur, type] };
+        let (event, window) = if cur != nil && (cur_kind == 1 || cur_kind == 6) && {
+            let w: id = msg_send![cur, window];
+            w != nil
+        } {
+            let w: id = msg_send![cur, window];
+            (cur, w)
+        } else {
+            let screen: NSPoint = msg_send![class!(NSEvent), mouseLocation];
+            // the front-most visible window under the pointer (the plugin window floats above Live's own)
+            let windows: id = msg_send![app, orderedWindows];
+            let count: usize = msg_send![windows, count];
+            let mut found: id = nil;
+            for i in 0..count {
+                let w: id = msg_send![windows, objectAtIndex: i];
+                let visible: bool = msg_send![w, isVisible];
+                let frame: NSRect = msg_send![w, frame];
+                if visible
+                    && screen.x >= frame.origin.x
+                    && screen.x < frame.origin.x + frame.size.width
+                    && screen.y >= frame.origin.y
+                    && screen.y < frame.origin.y + frame.size.height
+                {
+                    found = w;
+                    break;
+                }
+            }
+            if found == nil {
+                found = msg_send![app, keyWindow];
+            }
+            if found == nil {
+                return false;
+            }
+            let rect = NSRect::new(screen, NSSize::new(0.0, 0.0));
+            let in_win: NSRect = msg_send![found, convertRectFromScreen: rect];
+            let number: isize = msg_send![found, windowNumber];
+            let info: id = msg_send![class!(NSProcessInfo), processInfo];
+            let t: f64 = msg_send![info, systemUptime];
+            let ev: id = msg_send![class!(NSEvent),
+                mouseEventWithType: 6usize
+                location: in_win.origin
+                modifierFlags: 0usize
+                timestamp: t
+                windowNumber: number
+                context: nil
+                eventNumber: 0isize
+                clickCount: 1isize
+                pressure: 1.0f32];
+            if ev == nil {
+                return false;
+            }
+            (ev, found)
+        };
         let view: id = msg_send![window, contentView];
         if view == nil {
             return false;

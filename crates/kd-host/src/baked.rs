@@ -199,11 +199,27 @@ impl Baked {
 
     /// The sound for a played note (`ghost` = sustain pedal down: falls back to the plain note).
     pub fn note(&self, note: i32, ghost: bool) -> Option<&Prepared> {
-        ghost
-            .then(|| self.ghost.get(&note))
-            .flatten()
-            .or_else(|| self.notes.get(&note))
-            .map(|&i| &self.sounds[i])
+        let find = |n: i32| {
+            ghost
+                .then(|| self.ghost.get(&n))
+                .flatten()
+                .or_else(|| self.notes.get(&n))
+                .map(|&i| &self.sounds[i])
+        };
+        if let Some(s) = find(note) {
+            return Some(s);
+        }
+        // a key outside the baked range (a drum rack's C1, say) plays the nearest baked octave of it
+        let lo = self.notes.keys().min().copied()?;
+        let hi = self.notes.keys().max().copied()?;
+        let mut n = note;
+        while n < lo {
+            n += 12;
+        }
+        while n > hi {
+            n -= 12;
+        }
+        find(n)
     }
 
     /// Number of distinct sounds in the bundle.
@@ -286,6 +302,15 @@ mod tests {
             "notes":{{"0":0,"3":1}},"ghost":{{"0":1}},"sounds":{sounds}}}"#
         )
     }
+    #[test]
+    fn notes_outside_the_baked_range_fold_by_octaves() {
+        let b = Baked::parse(&bundle("", ""), 48000.0).unwrap();
+        let near = b.note(3, false).unwrap() as *const _;
+        assert!(std::ptr::eq(b.note(3 - 24, false).unwrap(), near)); // two octaves down plays the baked 3
+        assert!(std::ptr::eq(b.note(3 + 12, false).unwrap(), near));
+        assert!(b.note(5, false).is_none()); // no octave of 5 lies in 0..=3
+    }
+
     fn four_floor() -> String {
         (0..16)
             .map(|i| format!(r#"{{"on":{},"sound":{}}}"#, i % 4 == 0, i / 8))
