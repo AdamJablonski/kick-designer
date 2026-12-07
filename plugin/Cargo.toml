@@ -8,7 +8,7 @@ resolver = "2"
 name = "kick-lab-plugin"
 version = "0.1.0"
 edition = "2021"
-license = "GPL-3.0-or-later" # the VST3 bindings used by nih-plug are GPLv3 (see docs/plan.md §F.6)
+license = "GPL-3.0-or-later" # VST3 bindings are GPLv3: see NOTICE.md
 publish = false
 
 [lib]

@@ -530,6 +530,10 @@ mean two copies that drift apart, so it is not ported: the lab **bakes** its sta
 3. A real-host test (Reaper / Logic / Live / Bitwig) and `clap-validator` / Steinberg `validator` runs.
 4. Developer ID signing and notarization (F.7).
 
+**Installing on a Mac:** pushes to `main` publish the rolling release `plugin-latest` with `Kick-Lab-macOS.dmg`
+(workflow `plugin.yml`): open it, run `Install.command` (copies the VST3 and CLAP to `~/Library/Audio/Plug-Ins`
+and clears the quarantine flag), or drag the plugin onto the folder alias in the window.
+
 ### F.5 Realtime rules in the plugin
 
 No allocation or locking in `process`: the player pre-allocates its trigger list, bundles are built off-thread
@@ -537,12 +541,15 @@ and handed over through a `try_lock` slot, the replaced bundle is parked and dro
 sequencer is stateless (step probability is a hash of the bar and step) so loop jumps and any block size give
 the same result. Sustain pedal state and note offsets within the block are honoured.
 
-### F.6 Licence
+### F.6 Licence (applied)
 
-nih-plug is ISC, but the VST3 bindings it uses (`vst3-sys`) are GPLv3, so the plugin binary is GPLv3 as long as
-it uses them (`plugin/Cargo.toml` says so); the rest of the repository stays MIT. Options if that is not
-wanted: ship CLAP only, or move the VST3 wrapper to the permissively licensed `vst3` crate. The CLAP build has no
-such constraint.
+`plugin/` is **GPL-3.0-or-later** (`plugin/LICENSE`, explanation in `plugin/NOTICE.md`): the VST3 bindings that
+nih-plug uses (`vst3-sys`) are GPLv3, so a distributed plugin binary, with the engine crates linked into it,
+must be offered under the GPL with its source (this repository at the release's commit). The same source files
+elsewhere (research crates, browser lab, `kd-play`) keep the repository's MIT licence. A CLAP-only build has no
+such requirement; moving the VST3 wrapper to the permissively licensed `vst3` crate would remove it for VST3 too.
+On authorship: whether machine-written code can be copyrighted differs by country and is unsettled; that
+does not remove the GPL obligation that comes from the third-party bindings. This is not legal advice.
 
 ### F.7 macOS (target: macOS 27)
 
