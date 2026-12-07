@@ -248,9 +248,15 @@ mod tests {
         p.reset();
         let (mut l, mut r) = (vec![0.0f32; 400], vec![0.0f32; 400]);
         p.process(&mut l, &mut r, None);
-        assert!(l.iter().all(|v| *v == 0.0), "scheduled hit survived the reset");
+        assert!(
+            l.iter().all(|v| *v == 0.0),
+            "scheduled hit survived the reset"
+        );
         p.note(0, 1.0, false, 0);
         p.process(&mut l, &mut r, None);
-        assert!(l.iter().any(|v| *v != 0.0), "the bundle was lost by the reset");
+        assert!(
+            l.iter().any(|v| *v != 0.0),
+            "the bundle was lost by the reset"
+        );
     }
 }
