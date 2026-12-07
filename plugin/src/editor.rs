@@ -11,6 +11,7 @@
 //!
 //! | plugin -> page | meaning |
 //! |----------------|---------|
+//! | `{type:"info", version, build}` | which plugin build this is (shown in the header) |
 //! | `{type:"restore", state}` | the saved lab state (a patch file) |
 //! | `{type:"transport", playing, beat}` | the host transport, for the playhead |
 //! | `{type:"exported", name, path}` / `{type:"export_failed", error}` | the answer to `export` |
@@ -90,6 +91,7 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
             while let Ok(v) = ctx.next_event() {
                 match v.get("type").and_then(Value::as_str) {
                     Some("hello") => {
+                        ctx.send_json(json!({ "type": "info", "version": env!("CARGO_PKG_VERSION"), "build": env!("KD_BUILD") }));
                         let state = params.lab.read().unwrap().clone();
                         if !state.is_empty() {
                             ctx.send_json(json!({ "type": "restore", "state": state }));

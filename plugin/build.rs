@@ -11,5 +11,20 @@ fn main() {
         )
         .unwrap();
     }
+    // the build id shown in the editor: CI run number + commit, or the local commit
+    let sha = std::env::var("GITHUB_SHA").ok().or_else(|| {
+        std::process::Command::new("git").args(["rev-parse", "HEAD"]).output().ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    });
+    let short = sha.as_deref().map(|s| &s[..s.len().min(7)]).unwrap_or("unknown");
+    let build = match std::env::var("GITHUB_RUN_NUMBER") {
+        Ok(n) => format!("build {n} · {short}"),
+        Err(_) => format!("local · {short}"),
+    };
+    println!("cargo:rustc-env=KD_BUILD={build}");
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    println!("cargo:rerun-if-env-changed=GITHUB_RUN_NUMBER");
+    println!("cargo:rerun-if-changed=../.git/HEAD");
     println!("cargo:rerun-if-changed=../web/dist-plugin");
 }

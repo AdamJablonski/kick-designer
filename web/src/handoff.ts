@@ -51,6 +51,12 @@ export function bindHandoff() {
     send({ type: 'drag', path: current.path });
   });
   onHostEvent((name, m) => {
+    if (name === 'info') {
+      const h = document.querySelector('header h1');
+      const label = `Kick Lab plugin ${m.version} · ${m.build}`;
+      if (h) h.innerHTML = `KICK LAB <small id="buildid" style="font-weight:400;opacity:.7;font-size:11px">${label.replace(/[<&]/g, '')}</small>`;
+      document.title = label;
+    }
     if (name === 'exported' && current && m.name === current.name) {
       current.path = m.path; c.classList.remove('wait');
       c.title = 'Drag this into your DAW'; status(`${current.name} ready: drag ⠿ into your DAW (saved at ${m.path})`);
