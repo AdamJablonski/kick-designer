@@ -63,6 +63,30 @@ else {
     }
   }
 }
+// morph steps in an Aphex chain: the baked bundle (per-bar morph sounds) must play what the lab's loop plays
+{
+  await p.check('#aphex'); await p.click('#seqclear');
+  await p.fill('#chain', 'AAB'); await p.press('#chain', 'Enter');
+  for (const s of [0, 8]) await p.locator('#seqgrid .stepbtn').nth(s).click();
+  await p.locator('#seqgrid tr:nth-child(2) td:nth-child(10) input').fill('7'); await p.keyboard.press('Enter');
+  for (const s of [3, 4, 5]) { await p.locator('#seqgrid .stepbtn').nth(s).click(); await p.locator(`#seqgrid tr:nth-child(2) td:nth-child(${s + 2}) input`).fill('m'); await p.keyboard.press('Enter'); }
+  await p.locator('#patbtns .patbtn').nth(1).click();
+  await p.locator('#seqgrid .stepbtn').nth(0).click();
+  await p.locator('#seqgrid tr:nth-child(2) td:nth-child(2) input').fill('-5'); await p.keyboard.press('Enter');
+  await p.locator('#patbtns .patbtn').nth(0).click();
+  const wavM = await dl('#seqwav'), bakeM = await dl('#bake'), hostM = `${out}/baked_morph.wav`;
+  const r3 = spawnSync(bin, [bakeM, hostM, '--baked'], { encoding: 'utf8' });
+  if (r3.status !== 0) fail.push('kd-render --baked (morph) failed: ' + r3.stderr);
+  else {
+    const rd = f => { const buf = fs.readFileSync(f); const n = Math.floor((buf.length - 44) / 6); const a = new Float64Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607; return a; };
+    const A = rd(wavM), B = rd(hostM);
+    let ea = 0, ed = 0; for (let i = 0; i < Math.min(A.length, B.length); i++) { ea += A[i] ** 2; ed += (A[i] - B[i]) ** 2; }
+    const rel = Math.sqrt(ed / ea);
+    console.log(`morph chain, baked vs lab: difference ${(rel * 100).toFixed(2)} %`);
+    if (!(ea > 0.01)) fail.push('morph loop is silent');
+    if (!(rel < 0.02)) fail.push(`morph baked loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
+  }
+}
 console.log(fail.length ? fail : 'parity ok');
 srv.kill(); await b.close();
 process.exit(fail.length ? 1 : 0);

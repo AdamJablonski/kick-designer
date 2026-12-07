@@ -431,7 +431,17 @@ control side (cached per note, kit keys and -12..24 at start).
 As a service: run it from a systemd unit with `StandardInput=null` (it keeps playing from MIDI / OSC when
 stdin closes) and `Nice=-10` or an rtprio limit for the audio thread.
 
-### E.5 Planned: morph steps (Aphex mode)
+### E.5 Morph steps (Aphex mode): built
+
+**Status.** Built in the lab (`Step.morph`, `seq.ts::stepNote`, `notes.ts::morphSound`; type `M` in the note cell;
+Aphex mode only) and in the plugin through the bake. Differences from the plan below: the glide interpolates the
+two *resolved* notes (after Aphex variation and transposition), so pitch glides musically; `f` counts steps
+between the previous and next sounding note step (off steps in between take time but stay silent); locks on a
+morph step apply on top of the glide; the bake emits one pattern copy per distinct way a pattern plays in the
+chain (bundles hold up to 16 patterns, chain letters A-P), because a morph's target can differ per bar. The
+`kd-play` / patch-file path (`seq.rs`) does not know morph steps yet (it plays them as their stored note).
+Tests: `web/test/morph.mjs` (model, bake), `lab.mjs` (the cell) and the baked-vs-lab parity with a morph chain.
+
 
 In Aphex mode every note number already maps to its own deterministic variation of the patch (all parameters
 of all elements, Aphex depth). A **morph step** turns a run of steps into a glide from one such variation to

@@ -240,6 +240,20 @@ if ((await p.textContent('#seqplay')) !== 'Stop') fail.push('MIDI start did not 
 await p.evaluate(() => window.__midi([0xfc]));
 if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not stop');
 
+// morph steps: `m` in the note cell needs Aphex mode, then shows M and survives a re-render
+{
+  const cellN = () => p.locator('#seqgrid tr:nth-child(2) td:nth-child(6) input');
+  if (await p.isChecked('#aphex')) await p.uncheck('#aphex');
+  await cellN().fill('m'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) === 'M' || !/Aphex/.test(await p.textContent('#status'))) fail.push('M without Aphex was accepted: ' + await p.textContent('#status'));
+  await p.check('#aphex');
+  await cellN().fill('M'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== 'M') fail.push('M with Aphex not shown');
+  await p.locator('#patbtns .patbtn').nth(1).click(); await p.locator('#patbtns .patbtn').nth(0).click();
+  if ((await cellN().inputValue()) !== 'M') fail.push('M lost on re-render');
+  await cellN().fill('3'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== '3') fail.push('typing a number did not clear M');
+}
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

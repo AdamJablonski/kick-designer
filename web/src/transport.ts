@@ -47,8 +47,8 @@ export class Transport {
   private fire(pattern: number, step: number, t0: number) {
     const now = this.player.now();
     syncLocks();
-    for (const h of stepHits(lab.seq, pattern, step, Math.random)) {
-      this.player.play(noteSound(h.note, h.locks, h.ghost), lab.bus, h.vel, Math.max(now, t0 + h.t));
+    for (const h of stepHits(lab.seq, pattern, step, Math.random, this.chainPos)) {
+      this.player.play(noteSound(h.note, h.locks, h.ghost, h.morph), lab.bus, h.vel, Math.max(now, t0 + h.t));
     }
     this.shown.push({ t: t0 + stepStart(step, lab.seq.bpm, lab.seq.swing), pattern, step });
   }
