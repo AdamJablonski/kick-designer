@@ -109,6 +109,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567"
 
 [[package]]
+name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+
+[[package]]
 name = "baseview"
 version = "0.1.0"
 source = "git+https://github.com/RustAudio/baseview#579130ecb4f9f315ae52190af42f0ea46aeaa4a2"
@@ -1281,10 +1287,13 @@ dependencies = [
 name = "kick-lab-plugin"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "cocoa 0.25.0",
  "include_dir",
  "kd-host",
  "nih_plug",
  "nih_plug_webview",
+ "objc",
  "serde_json",
 ]
 
@@ -2900,7 +2909,7 @@ version = "0.35.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3016c47c9b6f7029a9da7cd48af8352327226bba0e955f3c92e2966651365a9"
 dependencies = [
- "base64",
+ "base64 0.21.7",
  "block",
  "cfg_aliases",
  "cocoa 0.25.0",

@@ -254,6 +254,14 @@ if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not s
   await cellN().fill('3'); await cellN().press('Enter');
   if ((await cellN().inputValue()) !== '3') fail.push('typing a number did not clear M');
 }
+// browser export: downloads as before and arms a chip that can be dragged out (DownloadURL for Chrome)
+{
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#wav')]);
+  const chipText = await p.textContent('#dragchip');
+  if (!d.suggestedFilename().endsWith('.wav') || !chipText.includes(d.suggestedFilename())) fail.push('export chip: ' + chipText + ' / ' + d.suggestedFilename());
+  const dt = await p.evaluate(() => { const c = document.getElementById('dragchip'); const e = new DragEvent('dragstart', { dataTransfer: new DataTransfer(), cancelable: true }); c.dispatchEvent(e); return [c.draggable, e.dataTransfer.getData('DownloadURL')]; });
+  if (!dt[0] || !/^audio\/wav:.+\.wav:blob:/.test(dt[1])) fail.push('chip DownloadURL: ' + dt);
+}
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

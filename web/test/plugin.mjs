@@ -61,6 +61,24 @@ if (now.join() !== '6') fail.push('playhead at ' + now.join() + ', expected 6');
 await p.evaluate(() => window.onPluginMessage({ type: 'transport', playing: false, beat: 0 }));
 if ((await p.locator('#seqgrid .stepbtn.now').count()) !== 0) fail.push('playhead not cleared on stop');
 
+// exports go to the host instead of a download; the chip then starts a native drag of the saved file
+for (const [id, riff, tag] of [['#wav', 'RIFF', 'WAVE'], ['#aiff', 'FORM', 'AIFF'], ['#seqwav', 'RIFF', 'WAVE']]) {
+  await p.evaluate(() => { window.__sent.length = 0; });
+  await p.click(id);
+  await p.waitForFunction(() => window.__sent.some(x => x.type === 'export'), null, { timeout: 20000 });
+  const ex = (await sent()).find(x => x.type === 'export');
+  const head = Buffer.from(ex.data.slice(0, 24), 'base64').toString('latin1');
+  if (!ex.name || head.slice(0, 4) !== riff || head.slice(8, 12) !== tag) fail.push(`${id}: export message ${ex.name} header ${JSON.stringify(head.slice(0, 12))}`);
+  if ((await p.locator('#dragchip').isHidden()) || !(await p.textContent('#dragchip')).includes(ex.name)) fail.push(`${id}: drag chip not shown for ${ex.name}`);
+  await p.evaluate(() => { window.__sent.length = 0; });
+  await p.locator('#dragchip').dispatchEvent('pointerdown', { button: 0 });
+  if ((await sent()).some(x => x.type === 'drag')) fail.push(`${id}: drag started before the host saved the file`);
+  await p.evaluate(m => window.onPluginMessage({ type: 'exported', name: m.name, path: '/tmp/kick-lab-exports/' + m.name }), ex);
+  await p.locator('#dragchip').dispatchEvent('pointerdown', { button: 0 });
+  const dr = (await sent()).find(x => x.type === 'drag');
+  if (!dr || dr.path !== '/tmp/kick-lab-exports/' + ex.name) fail.push(`${id}: drag message ${JSON.stringify(dr)}`);
+}
+
 if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));
 console.log(fail.length ? fail : 'plugin editor ok');
 srv.kill(); await b.close();

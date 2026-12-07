@@ -20,7 +20,8 @@ import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
 import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
 import { Transport } from './transport';
-import { $, attachDrag, clamp, download, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
+import { bindHandoff, deliverAudio } from './handoff';
+import { $, attachDrag, clamp, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
 import { drawSpec, drawWave } from './viz';
 
 const base = import.meta.env.BASE_URL;
@@ -45,6 +46,7 @@ setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { pea
 
 // ---- audio ----------------------------------------------------------------------------------
 const inPlugin = connected();
+bindHandoff();
 const player = inPlugin ? new HostPlayer(lab.spec) : new Player(wasm, base, lab.spec, showPeak);
 const transport = new Transport(player, showPlayhead);
 const PREVIEW_SR = 24000, EXPORT_SR = 48000;
@@ -262,7 +264,7 @@ async function exportNote(kind: 'wav' | 'aiff') {
   const suffix = notes.length > 1 ? `_chord_${notes.map(noteName).join('-').replace(/#/g, 's')}`
     : notes[0] ? `_${noteName(notes[0]).replace('#', 's')}${fmt(notes[0])}st` : '';
   const name = `${safeName(lab.name)}${suffix}.${kind}`;
-  download((kind === 'wav' ? encodeWav : encodeAiff)(chs, EXPORT_SR), name);
+  await deliverAudio((kind === 'wav' ? encodeWav : encodeAiff)(chs, EXPORT_SR), name, kind === 'wav' ? 'audio/wav' : 'audio/aiff');
   status(`exported ${name} · ${(chs[0].length / EXPORT_SR * 1000).toFixed(0)} ms · 24-bit ${EXPORT_SR} Hz stereo · ${noteLabel(notes)}${peak > 1 ? ' · CLIPPED: limiter saturating (lower master/velocity, or tick "norm")' : ''}`);
 }
 $('wav').onclick = () => exportNote('wav');
@@ -282,7 +284,7 @@ $('seqwav').onclick = async () => {
   const cut = Math.round(len * EXPORT_SR);
   const chs = finish([out.l.slice(cut), out.r.slice(cut)]);
   const name = `${safeName(lab.name)}_loop_${chain.map(i => PATTERN_NAMES[i]).join('')}_${lab.seq.bpm}bpm${lab.aphex.on ? '_aphex' : ''}.wav`;
-  download(encodeWav(chs, EXPORT_SR), name);
+  await deliverAudio(encodeWav(chs, EXPORT_SR), name);
   status(`exported ${name} · ${chain.length} bar${chain.length > 1 ? 's' : ''} = ${(len * 1000).toFixed(0)} ms${peak > 1 ? ' · CLIPPED' : ''}`);
 };
 

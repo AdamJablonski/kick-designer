@@ -148,6 +148,8 @@ impl Default for KickLab {
 
 #[cfg(feature = "editor")]
 mod editor;
+#[cfg(feature = "editor")]
+mod drag;
 
 impl Plugin for KickLab {
     const NAME: &'static str = "Kick Lab";

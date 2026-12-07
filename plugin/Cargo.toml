@@ -14,7 +14,7 @@ publish = false
 [features]
 # The editor: the lab's web UI (web/dist-plugin) in a web view. Needs `npm run build:plugin` in web/ first.
 default = ["editor"]
-editor = ["dep:nih_plug_webview", "dep:include_dir", "dep:serde_json"]
+editor = ["dep:nih_plug_webview", "dep:include_dir", "dep:serde_json", "dep:base64"]
 # CLAP export: a later goal (Ableton Live loads VST3, not CLAP). `cargo xtask bundle --clap` turns it on.
 clap = []
 
@@ -29,6 +29,12 @@ nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git" }
 nih_plug_webview = { git = "https://github.com/maxjvh/nih-plug-webview", optional = true }
 include_dir = { version = "0.7", optional = true }
 serde_json = { version = "1", optional = true }
+base64 = { version = "0.22", optional = true }
+
+# native file drag out of the editor (macOS): see src/drag.rs
+[target.'cfg(target_os = "macos")'.dependencies]
+cocoa = "0.25"
+objc = "0.2"
 
 [profile.release]
 lto = "thin"
