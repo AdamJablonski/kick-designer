@@ -465,3 +465,103 @@ another instead of a jump.
 - **Cost.** M (1-3 days): no engine change (it only prepares one sound per step, as p-locks already do).
   Open question: whether the morph should also run *within* a long step (a per-voice parameter ramp in the
   engine) for smoother glides; that would be an engine feature (L) and is not part of this item.
+
+## F. Kick Lab as a plugin (VST3 / CLAP)
+
+Goal: the lab inside a DAW, one codebase, **at most the UI differs** (and the plan is that it does not even
+differ: the plugin's editor is the same web UI in a web view). The Raspberry Pi is a limiting-factor target for
+CPU budgets, not a deployment platform for now.
+
+### F.1 One codebase: who owns what
+
+| Layer | Code | Browser lab | Plugin |
+|-------|------|-------------|--------|
+| UI and all *note logic* (kit, Aphex, ghost notes, mod knob, pitch scaling, p-locks, capture, patterns) | `web/src` (TypeScript) | runs in the page | the same page, in the plugin's web view |
+| Packed patch layout | `kd-engine::layout` (Rust; the lab's `pack()` writes it) | WASM module | native |
+| Sound engine | `kd-dsp`, `kd-engine` (Rust) | compiled to WASM (`kd-wasm`) | compiled natively (`kd-host`) |
+| Realtime player, sequencer timing | `kd-host::player`, `kd-host::baked` | JS scheduler (`transport.ts`) for the browser | DAW transport drives `kd-host` (sample-accurate) |
+| Host adapter | - | - | `plugin/` (nih-plug: parameters, MIDI, transport, state) |
+
+### F.2 The sync mechanism: the *bake*
+
+The lab derives every sound a player might need from its state in TypeScript. Porting all of that to Rust would
+mean two copies that drift apart, so it is not ported: the lab **bakes** its state into a bundle
+(`web/src/bake.ts`, format in `crates/kd-host/src/baked.rs`) and the native side only plays it.
+
+* The bundle holds the packed sounds (deduplicated), the sequence (patterns, chain, swing, probability, ratchet,
+  nudge, each step pointing at a sound) and note tables (`notes`: MIDI note to sound, `ghost`: the same while
+  the sustain pedal is down). Kit slots, Aphex variation, the mod knob, pitch scaling, locks and ghost flags are
+  already resolved inside it.
+* The page sends a fresh bundle to the host after every change (debounced 200 ms) through `hostbridge.ts`
+  (`window.kdHost.post(json)`, injected by the plugin's web view; in a browser nothing is sent). The plugin
+  parses it on a non-audio thread (computing normalisation gains at the host's sample rate), then swaps it in.
+  The same bundle is the plugin's saved state, so a project reopens with its sound, and the lab's **Bake**
+  button saves it as a file for `kd-render --baked` or the plugin's file fallback.
+* Playing from MIDI needs no round trip to the page: notes -12..24 and every kit key are in the bundle.
+* Consequences: new lab features (a new Aphex rule, a new lock) reach the plugin without touching Rust, as long
+  as they resolve to packed sounds. Features that change what the *engine* can do (a new method, a new element
+  field) are added once, to `kd-dsp` / `kd-engine` / `layout.rs` and the lab's `fields.ts`, and both front ends
+  get them.
+* Tests: `kd-host` unit tests (bundle parsing, window consistency, block-size independence at awkward tempi and
+  block edges) and `web/test/parity.mjs`, which exports the lab's Loop WAV and plays the bake the way a host
+  would; they match exactly (0.00 % difference).
+
+### F.3 What is built
+
+* `kd-engine::layout`: the packed layout, shared by `kd-wasm` and the native side.
+* `kd-host::baked` / `kd-host::player` and `kd-render --baked`.
+* `plugin/`: a nih-plug instrument (VST3 + CLAP): stereo output, MIDI in (note 60 = the patch, sustain pedal =
+  Shift), host-transport sequencer, an output-trim parameter, the bundle as persisted state, and
+  `$KICK_LAB_BUNDLE` / `~/.kick-lab/bundle.json` as a stopgap until the editor exists. `cargo xtask bundle
+  --release` (in `plugin/`) lays out the `.vst3` and `.clap` bundles.
+* Lab side: `bake.ts`, `hostbridge.ts`, the **Bake** button.
+* **The editor** (`plugin/src/editor.rs`): the lab's own UI (`npm run build:plugin` -> `web/dist-plugin`, embedded
+  with `include_dir`) in a web view (`nih_plug_webview`: WKWebView on macOS), served from a `kd://` custom
+  protocol. In the plugin the page's audio is the native engine: `HostPlayer` replaces the worklet player,
+  every edit re-bakes (debounced) and sends the bundle plus the lab state (kept in the project, so the editor
+  reopens as left), keys audition through `play`, and the host transport drives the playhead. Messages are
+  listed at the top of `editor.rs`. `web/test/plugin.mjs` runs the page against a mocked host.
+
+### F.4 What is not built yet
+
+1. Host parameters for the mod knob and beater wheel (so a DAW can automate them), each re-baking on change.
+2. A real-host test (Reaper / Logic / Live / Bitwig) and `clap-validator` / Steinberg `validator` runs.
+3. Developer ID signing and notarization (F.7).
+
+**Installing on a Mac:** pushes to `main` publish the rolling release `plugin-latest` with `Kick-Lab-macOS.dmg`
+(workflow `plugin.yml`): open it, run `Install.command` (copies the VST3 and CLAP to `~/Library/Audio/Plug-Ins`
+and clears the quarantine flag), or drag the plugin onto the folder alias in the window.
+
+### F.5 Realtime rules in the plugin
+
+No allocation or locking in `process`: the player pre-allocates its trigger list, bundles are built off-thread
+and handed over through a `try_lock` slot, the replaced bundle is parked and dropped off-thread, and the
+sequencer is stateless (step probability is a hash of the bar and step) so loop jumps and any block size give
+the same result. Sustain pedal state and note offsets within the block are honoured.
+
+**CLAP:** later (Ableton Live loads VST3, not CLAP). The code is kept behind the `clap` feature (`cargo xtask bundle --clap`); the DMG, CI and install steps are VST3 only.
+
+### F.6 Licence (applied)
+
+`plugin/` is **GPL-3.0-or-later** (`plugin/LICENSE`, explanation in `plugin/NOTICE.md`): the VST3 bindings that
+nih-plug uses (`vst3-sys`) are GPLv3, so a distributed plugin binary, with the engine crates linked into it,
+must be offered under the GPL with its source (this repository at the release's commit). The same source files
+elsewhere (research crates, browser lab, `kd-play`) keep the repository's MIT licence. Since VST3 is the target, the GPL applies. Moving the VST3 wrapper to the permissively licensed `vst3` crate would remove it for VST3 too.
+On authorship: whether machine-written code can be copyrighted differs by country and is unsettled; that
+does not remove the GPL obligation that comes from the third-party bindings. This is not legal advice.
+
+### F.7 macOS (target: macOS 27)
+
+* **Architectures:** `cargo xtask bundle --release --universal` builds arm64 and x86_64 and joins them with
+  `lipo`; the CI `plugin` job does this on `macos-latest`. Deployment target 12.0 (`MACOSX_DEPLOYMENT_TARGET`),
+  so it runs on current and newer systems, including macOS 27, provided the host DAW loads it.
+* **Signing:** Apple silicon refuses unsigned code, so every bundle is at least ad-hoc signed. To distribute
+  (downloaded files carry the quarantine flag) it needs a Developer ID signature (`KD_SIGN_ID="Developer ID
+  Application: ..."`, hardened runtime, timestamp) and notarization (`xcrun notarytool submit ... --wait`, then
+  `xcrun stapler staple`). Those need the owner's Apple Developer account; they are not done and the secrets are
+  not in the repository.
+* **Install locations:** `~/Library/Audio/Plug-Ins/VST3/Kick Lab.vst3` and `.../CLAP/Kick Lab.clap`.
+* **Not verified:** nothing here has run on macOS (the build container is Linux). The bundle layout, plist and
+  signing follow the standard VST3 / CLAP macOS layout, and the CI job exists to catch build failures, but
+  loading in a DAW on macOS 27 has to be tested on a Mac. A web view (WKWebView) inside a plugin window is
+  supported by current macOS and the common DAWs, but is exactly the part that needs that real-host testing.

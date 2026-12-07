@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "node test/wasm_golden.mjs && node test/presets.mjs && node test/capture.mjs && node test/locks.mjs",
     "test:parity": "npm run build && node test/parity.mjs .",
-    "test:browser": "npm run build && node test/smoke.mjs && node test/features.mjs . && node test/seq.mjs . && node test/lab.mjs . && node test/inputs.mjs"
+    "test:browser": "npm run build && node test/smoke.mjs && node test/features.mjs . && node test/seq.mjs . && node test/lab.mjs . && node test/inputs.mjs && node test/plugin.mjs",
+    "build:plugin": "vite build --outDir dist-plugin --emptyOutDir"
   },
   "devDependencies": {
     "typescript": "5.6.3",

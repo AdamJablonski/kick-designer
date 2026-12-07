@@ -1,0 +1,57 @@
+name: plugin
+# macOS universal VST3, an installer DMG, and on main a rolling release "plugin-latest" with the DMG.
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+    paths: ["plugin/**", "crates/**", "web/src/**", ".github/workflows/plugin.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plugin-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # the rolling release (main only)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: plugin }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: build the editor UI (embedded in the plugin)
+        working-directory: web
+        run: npm ci && npm run wasm && cp ../spec/methods.json public/methods.json && npm run build:plugin
+      - name: build universal bundles
+        working-directory: plugin
+        run: cargo xtask bundle --release --universal
+      - name: check the bundles
+        working-directory: plugin/target/bundled
+        run: |
+          find . -maxdepth 4 | sort
+          codesign --verify --deep --strict "Kick Lab.vst3"
+          lipo -archs "Kick Lab.vst3/Contents/MacOS/Kick Lab"
+          plutil -lint "Kick Lab.vst3/Contents/Info.plist"
+          nm -gU "Kick Lab.vst3/Contents/MacOS/Kick Lab" | grep -E "bundleEntry|GetPluginFactory"
+      - name: installer DMG
+        run: bash plugin/macos/make-dmg.sh plugin/target/bundled "Kick-Lab-macOS.dmg" "${GITHUB_SHA}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kick-Lab-macOS
+          path: Kick-Lab-macOS.dmg
+      - name: rolling release (main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete plugin-latest --cleanup-tag --yes || true
+          gh release create plugin-latest Kick-Lab-macOS.dmg \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Kick Lab plugin (latest main)" \
+            --notes "Built from ${GITHUB_SHA}. macOS universal (arm64 + x86_64) VST3, ad-hoc signed, not notarized: open the DMG and run Install.command (see README.txt inside). Licence: GPL-3.0-or-later, see plugin/NOTICE.md."

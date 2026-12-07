@@ -9,8 +9,10 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 
+pub mod baked;
 pub mod control;
 pub mod osc;
+pub mod player;
 pub mod seq;
 
 pub const SPEC_JSON: &str = include_str!("../../../spec/methods.json");

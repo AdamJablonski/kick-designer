@@ -3,7 +3,18 @@
 // with `at` (a frame) are applied sample-accurately by the worklet.
 import { Bus, Offline, Sound, Spec, pack } from './engine';
 
-export class Player {
+/** What the rest of the page needs from an audio output: the browser's worklet (`Player`) or the plugin's
+ *  native engine (`HostPlayer`). */
+export interface AudioOut {
+  ready: boolean;
+  start(): Promise<void>;
+  now(): number;
+  play(sound: Sound, bus: Bus, velocity: number, t?: number): void;
+  setMaster(v: number): void;
+  clear(): void;
+}
+
+export class Player implements AudioOut {
   ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private normer: Offline | null = null;

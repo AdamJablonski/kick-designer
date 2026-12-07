@@ -1,0 +1,67 @@
+// The lab as the plugin's editor: with a host bridge present the page sends sounds to the host instead of
+// playing audio, pushes bakes, restores a saved session and follows the host transport.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
+const { chromium } = require('playwright');
+const srv = spawn('npx', ['vite', 'preview', '--port', '4177', '--strictPort'], { stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 2500));
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
+const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+const fail = [];
+// what the plugin's web view provides: sendToPlugin(object) / onPluginMessage(object), plus a spy on audio
+await p.addInitScript(() => {
+  window.__sent = [];
+  window.sendToPlugin = m => window.__sent.push(m);
+  window.__audio = 0;
+  const A = window.AudioContext; window.AudioContext = function (...a) { window.__audio++; return new A(...a); };
+});
+await p.goto('http://localhost:4177/');
+await p.waitForSelector('#params tr:nth-child(2) input');
+await p.waitForTimeout(500);
+const sent = () => p.evaluate(() => window.__sent);
+let m = await sent();
+if (!m.some(x => x.type === 'hello')) fail.push('no hello sent to the host');
+if (!(await p.evaluate(() => document.body.classList.contains('in-plugin')))) fail.push('page did not switch to plugin mode');
+if (!(await p.isHidden('#seqplay'))) fail.push('sequencer Play should be hidden in the plugin');
+
+// a key press plays through the host: a packed sound (10 x 43 + 11 numbers) and the velocity
+await p.evaluate(() => { window.__sent.length = 0; });
+await p.keyboard.press('a');
+await p.waitForTimeout(200);
+m = await sent();
+const play = m.find(x => x.type === 'play');
+if (!play) fail.push('key press sent no play message');
+else if (play.data.length !== 10 * 43 + 11 || !(play.velocity > 0)) fail.push(`play message: ${play.data.length} numbers, vel ${play.velocity}`);
+if (await p.evaluate(() => window.__audio)) fail.push('the page created a browser AudioContext inside the plugin');
+
+// a change pushes a bake (resolved sounds + the full state) after the debounce
+await p.evaluate(() => { window.__sent.length = 0; });
+await p.selectOption('#preset', { index: 3 });
+await p.waitForTimeout(600);
+const bake = (await sent()).find(x => x.type === 'bake');
+if (!bake) fail.push('no bake sent after a change');
+else {
+  const bundle = JSON.parse(bake.bundle), state = JSON.parse(bake.state);
+  if (bundle.format !== 'kick-lab-baked' || !bundle.sounds.length || bundle.sounds.some(s => s.length !== 10 * 43 + 11)) fail.push('bundle shape');
+  if (!Array.isArray(state.patch) || !state.seq) fail.push('state is not a patch file');
+}
+
+// the host restores a saved session
+const saved = await p.evaluate(() => { const s = JSON.parse(window.__sent.find(x => x.type === 'bake').state); s.name = 'restored session'; s.master = 0.55; return JSON.stringify(s); });
+await p.evaluate(s => window.onPluginMessage({ type: 'restore', state: s }), saved);
+await p.waitForTimeout(200);
+if ((await p.inputValue('#master')) !== '0.55') fail.push('restore did not apply the saved state: master ' + await p.inputValue('#master'));
+
+// the host transport drives the playhead: beat 5.5 = bar 2 (chain A), 16th number 7 (index 6)
+await p.evaluate(() => window.onPluginMessage({ type: 'transport', playing: true, beat: 5.5 }));
+const now = await p.locator('#seqgrid .stepbtn').evaluateAll(bs => bs.flatMap((b, i) => (b.classList.contains('now') ? [i] : [])));
+if (now.join() !== '6') fail.push('playhead at ' + now.join() + ', expected 6');
+await p.evaluate(() => window.onPluginMessage({ type: 'transport', playing: false, beat: 0 }));
+if ((await p.locator('#seqgrid .stepbtn.now').count()) !== 0) fail.push('playhead not cleared on stop');
+
+if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));
+console.log(fail.length ? fail : 'plugin editor ok');
+srv.kill(); await b.close();
+process.exit(fail.length ? 1 : 0);
