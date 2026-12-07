@@ -13,7 +13,7 @@
     "build:plugin": "vite build --outDir dist-plugin --emptyOutDir"
   },
   "devDependencies": {
-    "typescript": "5.6.3",
+    "typescript": "7.0.2",
     "vite": "5.4.11"
   }
 }
