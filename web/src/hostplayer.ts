@@ -1,0 +1,19 @@
+// The audio output when the lab runs inside the plugin: there is no browser audio, sounds are sent to the
+// host's native engine. Same surface as `Player` (player.ts), so the rest of the page does not care.
+import { Bus, Sound, Spec, pack } from './engine';
+import { send } from './hostbridge';
+import type { AudioOut } from './player';
+
+export class HostPlayer implements AudioOut {
+  ready = true;
+  constructor(private spec: Spec) {}
+  async start() {}
+  now() { return performance.now() / 1000; }
+  /** Auditions only: the sequencer follows the DAW transport on the native side. Norms are left 0, the
+   *  plugin computes them at its own sample rate. */
+  play(sound: Sound, bus: Bus, velocity: number) {
+    send({ type: 'play', velocity, data: Array.from(pack(this.spec, sound, bus)) });
+  }
+  setMaster() {}
+  clear() {}
+}

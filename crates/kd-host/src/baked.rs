@@ -100,6 +100,24 @@ pub struct Baked {
     ghost: HashMap<i32, usize>,
 }
 
+/// One packed sound (`kd_engine::layout`) as a ready-to-play `Prepared`; missing normalisation gains are
+/// computed here, so call it off the audio thread.
+pub fn prepared_from_packed(s: &[f64], sr: f64) -> Result<Prepared, String> {
+    if s.len() != PATCH_LEN {
+        return Err(format!("{} numbers, expected {PATCH_LEN}", s.len()));
+    }
+    let mut elements = layout::unpack_elements(s);
+    for el in elements.iter_mut().filter(|e| e.enabled && e.norm <= 0.0) {
+        el.norm = Hit::norm(el.method, &el.params, sr);
+    }
+    let (beater, choke) = layout::unpack_sound_globals(s);
+    Ok(Prepared {
+        elements,
+        beater,
+        choke,
+    })
+}
+
 impl Baked {
     pub fn parse(json: &str, sr: f64) -> Result<Baked, String> {
         let j: BakedJ = serde_json::from_str(json).map_err(|e| e.to_string())?;
@@ -114,23 +132,7 @@ impl Baked {
         }
         let mut sounds = Vec::with_capacity(j.sounds.len());
         for (i, s) in j.sounds.iter().enumerate() {
-            if s.len() != PATCH_LEN {
-                return Err(format!(
-                    "sound {i} has {} numbers, expected {PATCH_LEN}",
-                    s.len()
-                ));
-            }
-            let mut elements = layout::unpack_elements(s);
-            // the lab sends peak-normalisation gains; compute any that are missing here (off the audio thread)
-            for el in elements.iter_mut().filter(|e| e.enabled && e.norm <= 0.0) {
-                el.norm = Hit::norm(el.method, &el.params, sr);
-            }
-            let (beater, choke) = layout::unpack_sound_globals(s);
-            sounds.push(Prepared {
-                elements,
-                beater,
-                choke,
-            });
+            sounds.push(prepared_from_packed(s, sr).map_err(|e| format!("sound {i}: {e}"))?);
         }
         let (reverb, steal, duck) = layout::unpack_bus_globals(&j.sounds[0]);
         let bus = BusSettings {
@@ -200,6 +202,11 @@ impl Baked {
             .flatten()
             .or_else(|| self.notes.get(&note))
             .map(|&i| &self.sounds[i])
+    }
+
+    /// Number of distinct sounds in the bundle.
+    pub fn sound_count(&self) -> usize {
+        self.sounds.len()
     }
 
     /// Bars in the chain.

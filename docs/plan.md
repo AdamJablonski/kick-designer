@@ -515,20 +515,18 @@ mean two copies that drift apart, so it is not ported: the lab **bakes** its sta
   `$KICK_LAB_BUNDLE` / `~/.kick-lab/bundle.json` as a stopgap until the editor exists. `cargo xtask bundle
   --release` (in `plugin/`) lays out the `.vst3` and `.clap` bundles.
 * Lab side: `bake.ts`, `hostbridge.ts`, the **Bake** button.
+* **The editor** (`plugin/src/editor.rs`): the lab's own UI (`npm run build:plugin` -> `web/dist-plugin`, embedded
+  with `include_dir`) in a web view (`nih_plug_webview`: WKWebView on macOS), served from a `kd://` custom
+  protocol. In the plugin the page's audio is the native engine: `HostPlayer` replaces the worklet player,
+  every edit re-bakes (debounced) and sends the bundle plus the lab state (kept in the project, so the editor
+  reopens as left), keys audition through `play`, and the host transport drives the playhead. Messages are
+  listed at the top of `editor.rs`. `web/test/plugin.mjs` runs the page against a mocked host.
 
 ### F.4 What is not built yet
 
-1. **The editor** (the same UI in the plugin window). Plan: a web view (WKWebView on macOS via `wry`, the
-   `nih_plug_webview` crate or an equivalent) serving the built `web/dist` from the plugin binary
-   (`include_dir`), with `window.kdHost` bridging to the plugin and `kdHostEvent` carrying transport position
-   and played notes back (playhead, keyboard highlight). In the plugin the lab's own audio is muted (the engine
-   is native); the lab's keyboard and sequencer buttons still work by sending note and transport commands.
-   The page needs an `AudioBackend` switch in `player.ts` / `transport.ts` for that (browser: worklet; plugin:
-   messages); this is the main remaining piece of lab refactoring. Not started because it needs the web-view
-   dependencies and a real host to test against, neither available in the build container.
-2. Host parameters for the mod knob and beater wheel (so a DAW can automate them), each re-baking on change.
-3. A real-host test (Reaper / Logic / Live / Bitwig) and `clap-validator` / Steinberg `validator` runs.
-4. Developer ID signing and notarization (F.7).
+1. Host parameters for the mod knob and beater wheel (so a DAW can automate them), each re-baking on change.
+2. A real-host test (Reaper / Logic / Live / Bitwig) and `clap-validator` / Steinberg `validator` runs.
+3. Developer ID signing and notarization (F.7).
 
 **Installing on a Mac:** pushes to `main` publish the rolling release `plugin-latest` with `Kick-Lab-macOS.dmg`
 (workflow `plugin.yml`): open it, run `Install.command` (copies the VST3 and CLAP to `~/Library/Audio/Plug-Ins`

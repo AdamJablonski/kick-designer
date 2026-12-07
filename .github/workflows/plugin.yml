@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "claude/**"]
   pull_request:
-    paths: ["plugin/**", "crates/**", ".github/workflows/plugin.yml"]
+    paths: ["plugin/**", "crates/**", "web/src/**", ".github/workflows/plugin.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,9 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown" }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: plugin }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: build the editor UI (embedded in the plugin)
+        working-directory: web
+        run: npm ci && npm run wasm && cp ../spec/methods.json public/methods.json && npm run build:plugin
       - name: build universal bundles
         working-directory: plugin
         run: cargo xtask bundle --release --universal

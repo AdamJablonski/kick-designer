@@ -80,6 +80,11 @@ impl Player {
         self.push(self.pos + offset as u64, s, vel);
     }
 
+    /// Play a prepared sound `offset` frames into the next block (an audition from the editor).
+    pub fn play(&mut self, sound: &Prepared, vel: f64, offset: usize) {
+        self.push(self.pos + offset as u64, *sound, vel);
+    }
+
     fn push(&mut self, frame: u64, sound: Prepared, vel: f64) {
         if self.pending.len() == self.pending.capacity() {
             return; // full: drop rather than allocate

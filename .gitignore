@@ -8,3 +8,4 @@ web/public/kd_wasm.wasm
 web/public/methods.json
 web/*.wav
 web/*.aiff
+dist-plugin/

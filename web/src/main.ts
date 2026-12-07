@@ -12,9 +12,10 @@ import { bindResults } from './panels/results';
 import { bindCapture, bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
 import { Recorder } from './capture';
 import { bake } from './bake';
-import { connected, sendBake } from './hostbridge';
+import { connected, onHostEvent, send, sendBake } from './hostbridge';
 import { bindBeater, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
+import { HostPlayer } from './hostplayer';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
 import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
@@ -43,7 +44,8 @@ function paintMeter() {
 setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { peakHold = 0; paintMeter(); } }, 250);
 
 // ---- audio ----------------------------------------------------------------------------------
-const player = new Player(wasm, base, lab.spec, showPeak);
+const inPlugin = connected();
+const player = inPlugin ? new HostPlayer(lab.spec) : new Player(wasm, base, lab.spec, showPeak);
 const transport = new Transport(player, showPlayhead);
 const PREVIEW_SR = 24000, EXPORT_SR = 48000;
 const previewer = await Offline.create(wasm, PREVIEW_SR);
@@ -83,7 +85,7 @@ function showEditBar() {
 }
 // A native host (plugin) gets a fresh bake after every change, debounced; in a browser nothing is sent.
 let bakeTimer = 0;
-const syncHost = () => { if (connected()) { clearTimeout(bakeTimer); bakeTimer = window.setTimeout(() => sendBake(JSON.stringify(bake(lab))), 200); } };
+const syncHost = () => { if (connected()) { clearTimeout(bakeTimer); bakeTimer = window.setTimeout(() => sendBake(JSON.stringify(bake(lab)), JSON.stringify(toPatchFile(lab))), 200); } };
 onChange(() => {
   syncHost();
   if (lab.edit !== shownEdit) { shownEdit = lab.edit; renderSoundPanels(); renderSeq(); }
@@ -302,12 +304,30 @@ $('paste').onclick = async () => {
 };
 $('bake').onclick = () => downloadJson(bake(lab), `${safeName(lab.name)}.baked.json`);
 $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.json`);
-$('load').onclick = () => pickJson(j => {
+/** Make a loaded patch file current (Load JSON, or the plugin restoring its saved session). */
+function useLoaded(j: any) {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
   $<HTMLInputElement>('master').value = String(lab.master);
   showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs();
   setEdit({ kind: 'base' });
-});
+}
+$('load').onclick = () => pickJson(useLoaded);
+
+// ---- inside the plugin ---------------------------------------------------------------------------
+if (inPlugin) {
+  document.body.classList.add('in-plugin');
+  // the DAW transport plays the sequence on the native side; its position drives the playhead here
+  $('seqplay').hidden = true; $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
+  onHostEvent((name, m) => {
+    if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); status('session restored'); } catch { /* ignore a bad state */ } }
+    if (name === 'transport') {
+      if (!m.playing) { showPlayhead(-1, -1); return; }
+      const chain = chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);
+      showPlayhead(chain[((bar % chain.length) + chain.length) % chain.length], step);
+    }
+  });
+  send({ type: 'hello' });
+}
 
 // ---- global level controls ------------------------------------------------------------------------
 const master = $<HTMLInputElement>('master'), vel = $<HTMLInputElement>('vel');

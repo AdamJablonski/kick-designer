@@ -12,6 +12,9 @@ license = "GPL-3.0-or-later" # VST3 bindings are GPLv3: see NOTICE.md
 publish = false
 
 [features]
+# The editor: the lab's web UI (web/dist-plugin) in a web view. Needs `npm run build:plugin` in web/ first.
+default = ["editor"]
+editor = ["dep:nih_plug_webview", "dep:include_dir", "dep:serde_json"]
 # CLAP export: a later goal (Ableton Live loads VST3, not CLAP). `cargo xtask bundle --clap` turns it on.
 clap = []
 
@@ -20,7 +23,12 @@ crate-type = ["cdylib", "lib"]
 
 [dependencies]
 kd-host = { path = "../crates/kd-host" }
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = [] }
+# unpinned on purpose: nih_plug_webview depends on the same git source, so both must resolve to one
+# nih_plug (Cargo.lock pins the commit)
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+nih_plug_webview = { git = "https://github.com/maxjvh/nih-plug-webview", optional = true }
+include_dir = { version = "0.7", optional = true }
+serde_json = { version = "1", optional = true }
 
 [profile.release]
 lto = "thin"

@@ -3,23 +3,29 @@
 //! MIDI notes and the sustain pedal play the bundle's notes, the host transport drives the sequencer
 //! (sample-accurate, any block size), and the bundle itself (what the lab's "Bake" produces) arrives
 //! either through the editor (the lab UI in a web view, see docs/plan.md §F) or from a file.
-use kd_host::baked::Baked;
+use kd_host::baked::{prepared_from_packed, Baked};
+use kd_host::Prepared;
 use kd_host::player::{Player, Transport};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// MIDI note that plays the patch at its own pitch (the lab's semitone 0).
 const ROOT_KEY: i32 = 60;
 
 #[derive(Params)]
-struct KickParams {
+pub struct KickParams {
     /// Output trim on top of the lab's master level.
     #[id = "gain"]
     gain: FloatParam,
     /// The last bundle (JSON), saved with the project so a session reopens with its sound.
     #[persist = "bundle"]
     bundle: RwLock<String>,
+    /// The lab's full state (a patch file), so the editor reopens as it was left.
+    #[persist = "lab"]
+    lab: RwLock<String>,
 }
 
 impl Default for KickParams {
@@ -39,6 +45,7 @@ impl Default for KickParams {
             .with_value_to_string(formatters::v2s_f32_gain_to_db(1))
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
             bundle: RwLock::new(String::new()),
+            lab: RwLock::new(String::new()),
         }
     }
 }
@@ -54,41 +61,80 @@ fn bundle_file() -> Option<std::path::PathBuf> {
         })
 }
 
+/// State shared between the audio thread, the editor (GUI thread) and the host callbacks.
+pub struct Shared {
+    sr: AtomicU32,
+    /// A parsed bundle waiting to be taken by the audio thread.
+    incoming: Mutex<Option<Arc<Baked>>>,
+    /// Replaced bundles, parked by the audio thread and dropped by the next `load_bundle` (so the audio
+    /// thread never frees memory).
+    retired: Mutex<Vec<Arc<Baked>>>,
+    /// Transport as last seen by the audio thread (for the editor's playhead).
+    beat: AtomicU64,
+    playing: AtomicBool,
+    /// Auditions from the editor (prepared off the audio thread).
+    play_tx: SyncSender<(Prepared, f64)>,
+}
+
+impl Shared {
+    fn sample_rate(&self) -> f64 {
+        f32::from_bits(self.sr.load(Ordering::Relaxed)) as f64
+    }
+
+    /// Parse and queue a bundle (call off the audio thread: it computes normalisation gains) and keep it,
+    /// with the lab's state, in the project.
+    pub fn load_bundle(&self, params: &KickParams, json: &str, state: Option<&str>) -> Result<usize, String> {
+        let b = Baked::parse(json, self.sample_rate())?;
+        let n = b.sound_count();
+        self.retired.lock().unwrap().clear();
+        *params.bundle.write().unwrap() = json.to_string();
+        if let Some(s) = state {
+            *params.lab.write().unwrap() = s.to_string();
+        }
+        *self.incoming.lock().unwrap() = Some(Arc::new(b));
+        Ok(n)
+    }
+
+    /// An audition: a packed sound played now.
+    pub fn audition(&self, packed: &[f64], vel: f64) -> Result<(), String> {
+        let p = prepared_from_packed(packed, self.sample_rate())?;
+        let _ = self.play_tx.try_send((p, vel.clamp(0.0, 1.0)));
+        Ok(())
+    }
+}
+
 pub struct KickLab {
     params: Arc<KickParams>,
+    shared: Arc<Shared>,
+    play_rx: Receiver<(Prepared, f64)>,
     player: Option<Player>,
     sr: f64,
-    /// A parsed bundle waiting to be taken by the audio thread (written by whoever receives a new one).
-    incoming: Arc<Mutex<Option<Arc<Baked>>>>,
-    /// Replaced bundles, parked here by the audio thread and dropped by the next `load_bundle` (so the
-    /// audio thread never frees memory).
-    retired: Arc<Mutex<Vec<Arc<Baked>>>>,
     sustain: bool,
 }
 
 impl Default for KickLab {
     fn default() -> Self {
+        let (play_tx, play_rx) = sync_channel(64);
         KickLab {
             params: Arc::new(KickParams::default()),
+            shared: Arc::new(Shared {
+                sr: AtomicU32::new(48000f32.to_bits()),
+                incoming: Mutex::new(None),
+                retired: Mutex::new(Vec::with_capacity(8)),
+                beat: AtomicU64::new(0),
+                playing: AtomicBool::new(false),
+                play_tx,
+            }),
+            play_rx,
             player: None,
             sr: 48000.0,
-            incoming: Arc::new(Mutex::new(None)),
-            retired: Arc::new(Mutex::new(Vec::with_capacity(8))),
             sustain: false,
         }
     }
 }
 
-impl KickLab {
-    /// Parse and queue a bundle (call off the audio thread: it computes normalisation gains).
-    pub fn load_bundle(&self, json: &str) -> Result<(), String> {
-        let b = Baked::parse(json, self.sr)?;
-        self.retired.lock().unwrap().clear();
-        *self.params.bundle.write().unwrap() = json.to_string();
-        *self.incoming.lock().unwrap() = Some(Arc::new(b));
-        Ok(())
-    }
-}
+#[cfg(feature = "editor")]
+mod editor;
 
 impl Plugin for KickLab {
     const NAME: &'static str = "Kick Lab";
@@ -119,6 +165,7 @@ impl Plugin for KickLab {
         _ctx: &mut impl InitContext<Self>,
     ) -> bool {
         self.sr = config.sample_rate as f64;
+        self.shared.sr.store(config.sample_rate.to_bits(), Ordering::Relaxed);
         self.player = Some(Player::new(self.sr));
         let saved = self.params.bundle.read().unwrap().clone();
         let json = if saved.is_empty() {
@@ -127,11 +174,17 @@ impl Plugin for KickLab {
             Some(saved)
         };
         if let Some(j) = json {
-            if let Err(e) = self.load_bundle(&j) {
+            let lab = self.params.lab.read().unwrap().clone();
+            if let Err(e) = self.shared.load_bundle(&self.params, &j, (!lab.is_empty()).then_some(lab.as_str())) {
                 nih_error!("bundle: {e}");
             }
         }
         true
+    }
+
+    #[cfg(feature = "editor")]
+    fn editor(&mut self, _executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(self.params.clone(), self.shared.clone())
     }
 
     fn reset(&mut self) {
@@ -151,20 +204,18 @@ impl Plugin for KickLab {
         let Some(player) = self.player.as_mut() else {
             return ProcessStatus::Normal;
         };
-        if let Ok(mut slot) = self.incoming.try_lock() {
+        if let Ok(mut slot) = self.shared.incoming.try_lock() {
             if let Some(b) = slot.take() {
                 if let Some(old) = player.set_baked(b) {
-                    if let Ok(mut r) = self.retired.try_lock() {
-                        if r.len() < r.capacity() {
-                            r.push(old); // dropped later, off the audio thread
-                        } else {
-                            std::mem::forget(old); // never free on this thread
-                        }
-                    } else {
-                        std::mem::forget(old);
+                    match self.shared.retired.try_lock() {
+                        Ok(mut r) if r.len() < r.capacity() => r.push(old), // dropped later, off this thread
+                        _ => std::mem::forget(old),                          // never free here
                     }
                 }
             }
+        }
+        while let Ok((sound, vel)) = self.play_rx.try_recv() {
+            player.play(&sound, vel, 0);
         }
         player.set_trim(self.params.gain.value() as f64);
 
@@ -188,6 +239,10 @@ impl Plugin for KickLab {
             tempo: tr.tempo.unwrap_or(120.0),
             beat,
         });
+        if let Some(t) = &transport {
+            self.shared.beat.store(t.beat.to_bits(), Ordering::Relaxed);
+            self.shared.playing.store(t.playing, Ordering::Relaxed);
+        }
         let slices = buffer.as_slice();
         if let [l, r, ..] = slices {
             player.process(l, r, transport);

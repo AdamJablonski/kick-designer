@@ -1,6 +1,6 @@
 // Sequencer runtime: schedules the chain step by step ~120 ms ahead (or steps on MIDI clock), turning
 // each step into hits (seq.ts) and each hit into a resolved Sound (state.noteSound).
-import { Player } from './player';
+import type { AudioOut } from './player';
 import { lab, noteSound, syncLocks } from './state';
 import { STEPS, barDur, chainOf, stepHits, stepStart } from './seq';
 
@@ -15,7 +15,7 @@ export class Transport {
   private raf = 0;
   private shown: { t: number; pattern: number; step: number }[] = [];
   private clockTicks = 0;
-  constructor(private player: Player, private onStep: (pattern: number, step: number) => void) {}
+  constructor(private player: AudioOut, private onStep: (pattern: number, step: number) => void) {}
 
   get pattern() { const c = chainOf(lab.seq); return c[this.chainPos % c.length]; }
 
