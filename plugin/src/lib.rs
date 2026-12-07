@@ -62,6 +62,19 @@ fn bundle_file() -> Option<std::path::PathBuf> {
 }
 
 /// State shared between the audio thread, the editor (GUI thread) and the host callbacks.
+/// A new player. The engine is large (voices, reverb and Haas buffers): building it on the calling thread
+/// overflowed the 512 KB stack of Live's audio IO thread (the host may call `initialize` / `reset` from
+/// there), so it is built on a short-lived thread with a roomy stack.
+fn make_player(sr: f64) -> Player {
+    std::thread::Builder::new()
+        .name("kick-lab-init".into())
+        .stack_size(16 << 20)
+        .spawn(move || Player::new(sr))
+        .ok()
+        .and_then(|h| h.join().ok())
+        .unwrap_or_else(|| Player::new(sr))
+}
+
 pub struct Shared {
     sr: AtomicU32,
     /// A parsed bundle waiting to be taken by the audio thread.
@@ -166,7 +179,7 @@ impl Plugin for KickLab {
     ) -> bool {
         self.sr = config.sample_rate as f64;
         self.shared.sr.store(config.sample_rate.to_bits(), Ordering::Relaxed);
-        self.player = Some(Player::new(self.sr));
+        self.player = Some(make_player(self.sr));
         let saved = self.params.bundle.read().unwrap().clone();
         let json = if saved.is_empty() {
             bundle_file().and_then(|p| std::fs::read_to_string(p).ok())
@@ -190,7 +203,7 @@ impl Plugin for KickLab {
     fn reset(&mut self) {
         // a new Player forgets sounding voices and scheduled hits (transport restart, sample rate change)
         if self.player.is_some() {
-            self.player = Some(Player::new(self.sr));
+            self.player = Some(make_player(self.sr));
             self.sustain = false;
         }
     }
