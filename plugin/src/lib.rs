@@ -211,8 +211,14 @@ impl Plugin for KickLab {
 
     fn reset(&mut self) {
         // a new Player forgets sounding voices and scheduled hits (transport restart, sample rate change)
-        if self.player.is_some() {
-            self.player = Some(make_player(self.sr));
+        // (the bundle is kept: the host calls this right after `initialize`, once processing starts)
+        if let Some(old) = self.player.as_ref() {
+            let baked = old.baked();
+            let mut fresh = make_player(self.sr);
+            if let Some(b) = baked {
+                fresh.set_baked(b);
+            }
+            self.player = Some(fresh);
             self.sustain = false;
         }
     }

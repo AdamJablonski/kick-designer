@@ -58,6 +58,11 @@ impl Player {
 
     /// Use a new bundle (its bus settings are loaded into the engine). Returns the previous one so the
     /// caller can drop it off the audio thread.
+    /// The current bundle (a clone of the handle), to carry it over to a fresh player.
+    pub fn baked(&self) -> Option<Arc<Baked>> {
+        self.baked.clone()
+    }
+
     pub fn set_baked(&mut self, b: Arc<Baked>) -> Option<Arc<Baked>> {
         b.bus.load(&mut self.engine);
         self.base_master = b.bus.master;

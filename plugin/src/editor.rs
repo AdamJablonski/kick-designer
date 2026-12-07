@@ -124,10 +124,12 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                     Some("drag") => {
                         let path = v.get("path").and_then(Value::as_str).unwrap_or("");
                         // only files this editor wrote itself
-                        let ok = std::path::Path::new(path).starts_with(export_dir())
-                            && !path.contains("..")
-                            && crate::drag::start_file_drag(path);
-                        ctx.send_json(json!({ "type": "dragged", "ok": ok }));
+                        let r = if std::path::Path::new(path).starts_with(export_dir()) && !path.contains("..") {
+                            crate::drag::start_file_drag(path)
+                        } else {
+                            Err("not a file this editor exported")
+                        };
+                        ctx.send_json(json!({ "type": "dragged", "ok": r.is_ok(), "why": r.err().unwrap_or("") }));
                     }
                     _ => {}
                 }

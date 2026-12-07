@@ -24,7 +24,10 @@ export async function deliverAudio(blob: Blob, name: string, mime = 'audio/wav')
   c.hidden = false; c.textContent = `⠿ ${name}`; c.classList.remove('wait');
   if (connected()) {
     c.classList.add('wait'); c.title = 'Saving…';
+    status(`${name}: saving for the drag…`);
+    const mine = current;
     send({ type: 'export', name, data: await toBase64(blob) });
+    setTimeout(() => { if (current === mine && !mine.path) status(`${name}: the plugin has not answered the export (no file saved, so there is nothing to drag)`); }, 4000);
   } else {
     c.title = 'Drag into a folder or the desktop (Chrome); the file was also downloaded';
     download(blob, name);
@@ -41,8 +44,10 @@ export function bindHandoff() {
   });
   // plugin: the native drag has to start while the mouse button is still down
   c.addEventListener('pointerdown', e => {
-    if (!connected() || !current?.path || e.button !== 0) return;
+    if (!connected() || e.button !== 0) return;
+    if (!current?.path) { status(current ? 'the file is not saved yet: wait for "ready" (or export again)' : 'export a WAV / AIFF / Loop WAV first'); return; }
     e.preventDefault();
+    status('starting the drag…');
     send({ type: 'drag', path: current.path });
   });
   onHostEvent((name, m) => {
@@ -50,6 +55,6 @@ export function bindHandoff() {
       current.path = m.path; c.classList.remove('wait');
       c.title = 'Drag this into your DAW'; status(`${current.name} ready: drag ⠿ into your DAW (saved at ${m.path})`);
     } else if (name === 'export_failed') { c.classList.add('wait'); c.title = String(m.error ?? 'save failed'); status('export failed: ' + (m.error ?? '')); }
-    else if (name === 'dragged' && !m.ok) status(`drag did not start; the file is at ${current?.path ?? ''}`);
+    else if (name === 'dragged' && !m.ok) status(`drag did not start (${m.why ?? 'unknown'}); the file is at ${current?.path ?? ''}`);
   });
 }

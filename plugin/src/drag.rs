@@ -5,7 +5,7 @@
 
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // the objc macros test a cfg of their own
-pub fn start_file_drag(path: &str) -> bool {
+pub fn start_file_drag(path: &str) -> Result<(), &'static str> {
     use cocoa::base::{id, nil};
     use cocoa::foundation::{NSPoint, NSRect, NSSize, NSString};
     use objc::declare::ClassDecl;
@@ -72,7 +72,7 @@ pub fn start_file_drag(path: &str) -> bool {
                 found = msg_send![app, keyWindow];
             }
             if found == nil {
-                return false;
+                return Err("no window under the pointer");
             }
             let rect = NSRect::new(screen, NSSize::new(0.0, 0.0));
             let in_win: NSRect = msg_send![found, convertRectFromScreen: rect];
@@ -90,13 +90,13 @@ pub fn start_file_drag(path: &str) -> bool {
                 clickCount: 1isize
                 pressure: 1.0f32];
             if ev == nil {
-                return false;
+                return Err("could not build a mouse event");
             }
             (ev, found)
         };
         let view: id = msg_send![window, contentView];
         if view == nil {
-            return false;
+            return Err("window has no content view");
         }
         let ns_path = NSString::alloc(nil).init_str(path);
         let url: id = msg_send![class!(NSURL), fileURLWithPath: ns_path];
@@ -110,11 +110,11 @@ pub fn start_file_drag(path: &str) -> bool {
         let _: () = msg_send![item, setDraggingFrame: frame contents: icon];
         let items: id = msg_send![class!(NSArray), arrayWithObject: item];
         let _: id = msg_send![view, beginDraggingSessionWithItems: items event: event source: source()];
-        true
+        Ok(())
     }
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn start_file_drag(_path: &str) -> bool {
-    false
+pub fn start_file_drag(_path: &str) -> Result<(), &'static str> {
+    Err("native drag is only implemented on macOS")
 }
