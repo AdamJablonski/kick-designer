@@ -58,6 +58,14 @@ impl Player {
 
     /// Use a new bundle (its bus settings are loaded into the engine). Returns the previous one so the
     /// caller can drop it off the audio thread.
+    /// Forget sounding voices, the reverb tail and every scheduled hit (a transport restart), keeping the
+    /// bundle and settings. Allocation-free and cheap, so a host may call it from its audio thread.
+    pub fn reset(&mut self) {
+        self.pending.clear();
+        self.origin = None;
+        self.engine.reset();
+    }
+
     pub fn set_baked(&mut self, b: Arc<Baked>) -> Option<Arc<Baked>> {
         b.bus.load(&mut self.engine);
         self.base_master = b.bus.master;
@@ -230,5 +238,25 @@ mod tests {
         assert!(l[..100].iter().all(|v| *v == 0.0) && l[100..].iter().any(|v| *v != 0.0));
         p.note(5, 1.0, false, 0); // not in the bundle: ignored
         assert_eq!(p.frames(), 400);
+    }
+
+    #[test]
+    fn reset_clears_hits_but_keeps_the_bundle() {
+        let mut p = Player::new(48000.0);
+        p.set_baked(bundle());
+        p.note(0, 1.0, false, 100);
+        p.reset();
+        let (mut l, mut r) = (vec![0.0f32; 400], vec![0.0f32; 400]);
+        p.process(&mut l, &mut r, None);
+        assert!(
+            l.iter().all(|v| *v == 0.0),
+            "scheduled hit survived the reset"
+        );
+        p.note(0, 1.0, false, 0);
+        p.process(&mut l, &mut r, None);
+        assert!(
+            l.iter().any(|v| *v != 0.0),
+            "the bundle was lost by the reset"
+        );
     }
 }

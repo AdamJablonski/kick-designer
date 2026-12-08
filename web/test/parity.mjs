@@ -87,6 +87,27 @@ else {
     if (!(rel < 0.02)) fail.push(`morph baked loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
   }
 }
+// chords: together on one step, strummed on another; the host must play what the lab's loop plays
+{
+  await p.uncheck('#aphex'); await p.click('#seqclear'); await p.fill('#chain', 'A'); await p.press('#chain', 'Enter');
+  for (const s of [0, 6]) await p.locator('#seqgrid .stepbtn').nth(s).click();
+  const noteCell = s => p.locator(`#seqgrid tr:nth-child(2) td:nth-child(${s + 2}) input`);
+  await noteCell(0).fill('0,4,7'); await p.keyboard.press('Enter');
+  await noteCell(6).fill('0,3,7'); await p.keyboard.press('Enter');
+  await p.locator('#seqgrid tr:nth-child(5) td:nth-child(8) input').fill('3'); await p.keyboard.press('Enter'); // ratchet 3 on step 7: strum
+  const wavC = await dl('#seqwav'), bakeC = await dl('#bake'), hostC = `${out}/baked_chord.wav`;
+  const r4 = spawnSync(bin, [bakeC, hostC, '--baked'], { encoding: 'utf8' });
+  if (r4.status !== 0) fail.push('kd-render --baked (chord) failed: ' + r4.stderr);
+  else {
+    const rd = f => { const buf = fs.readFileSync(f); const n = Math.floor((buf.length - 44) / 6); const a = new Float64Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607; return a; };
+    const A = rd(wavC), B = rd(hostC);
+    let ea = 0, ed = 0; for (let i = 0; i < Math.min(A.length, B.length); i++) { ea += A[i] ** 2; ed += (A[i] - B[i]) ** 2; }
+    const rel = Math.sqrt(ed / ea);
+    console.log(`chord loop, baked vs lab: difference ${(rel * 100).toFixed(2)} %`);
+    if (!(ea > 0.01)) fail.push('chord loop is silent');
+    if (!(rel < 0.02)) fail.push(`chord baked loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
+  }
+}
 console.log(fail.length ? fail : 'parity ok');
 srv.kill(); await b.close();
 process.exit(fail.length ? 1 : 0);

@@ -11,6 +11,7 @@
 //!
 //! | plugin -> page | meaning |
 //! |----------------|---------|
+//! | `{type:"info", version, build}` | which plugin build this is (shown in the header) |
 //! | `{type:"restore", state}` | the saved lab state (a patch file) |
 //! | `{type:"transport", playing, beat}` | the host transport, for the playhead |
 //! | `{type:"exported", name, path}` / `{type:"export_failed", error}` | the answer to `export` |
@@ -90,6 +91,7 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
             while let Ok(v) = ctx.next_event() {
                 match v.get("type").and_then(Value::as_str) {
                     Some("hello") => {
+                        ctx.send_json(json!({ "type": "info", "version": env!("CARGO_PKG_VERSION"), "build": env!("KD_BUILD") }));
                         let state = params.lab.read().unwrap().clone();
                         if !state.is_empty() {
                             ctx.send_json(json!({ "type": "restore", "state": state }));
@@ -124,10 +126,12 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                     Some("drag") => {
                         let path = v.get("path").and_then(Value::as_str).unwrap_or("");
                         // only files this editor wrote itself
-                        let ok = std::path::Path::new(path).starts_with(export_dir())
-                            && !path.contains("..")
-                            && crate::drag::start_file_drag(path);
-                        ctx.send_json(json!({ "type": "dragged", "ok": ok }));
+                        let r = if std::path::Path::new(path).starts_with(export_dir()) && !path.contains("..") {
+                            crate::drag::start_file_drag(path)
+                        } else {
+                            Err("not a file this editor exported")
+                        };
+                        ctx.send_json(json!({ "type": "dragged", "ok": r.is_ok(), "why": r.err().unwrap_or("") }));
                     }
                     _ => {}
                 }

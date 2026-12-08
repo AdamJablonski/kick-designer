@@ -254,6 +254,20 @@ if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not s
   await cellN().fill('3'); await cellN().press('Enter');
   if ((await cellN().inputValue()) !== '3') fail.push('typing a number did not clear M');
 }
+// chords: "0,2,4" in the note cell shows as typed, survives a re-render, a number turns it back into one note,
+// Shift-click puts the last played chord on a step, junk is refused
+{
+  const cellN = () => p.locator('#seqgrid tr:nth-child(2) td:nth-child(6) input');
+  await cellN().fill('0, 2,4'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== '0,2,4') fail.push('chord not shown normalised: ' + await cellN().inputValue());
+  await p.locator('#patbtns .patbtn').nth(1).click(); await p.locator('#patbtns .patbtn').nth(0).click();
+  if ((await cellN().inputValue()) !== '0,2,4') fail.push('chord lost on re-render');
+  await cellN().fill('0,x'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== '0,2,4') fail.push('bad chord accepted: ' + await cellN().inputValue());
+  await cellN().fill('5'); await cellN().press('Enter');
+  if ((await cellN().inputValue()) !== '5') fail.push('a single number did not replace the chord');
+  await cellN().fill('3'); await cellN().press('Enter');
+}
 // MIDI controllers: defaults (CC1 mod knob, CC7 master), MIDI learn, and the map survives in the saved patch
 {
   await p.evaluate(() => window.__midi([0xb0, 1, 127]));

@@ -40,6 +40,9 @@ struct StepJ {
     nudge: f64,
     #[serde(default)]
     sound: usize,
+    /// Further sounds of a chord (the step plays `sound` and these together, or strums them with a ratchet).
+    #[serde(default)]
+    chord: Vec<usize>,
 }
 fn d09() -> f64 {
     0.9
@@ -87,7 +90,13 @@ struct Step {
     ratchet: usize,
     nudge: f64,
     sound: usize,
+    /// Chord: further sounds (`extra_n` used); `sound` is the first note.
+    extra: [usize; MAX_CHORD - 1],
+    extra_n: usize,
 }
+
+/// Most notes in one step's chord.
+pub const MAX_CHORD: usize = 8;
 
 /// A parsed bundle: sounds are prepared (normalisation gains known) so the audio thread only copies.
 pub struct Baked {
@@ -150,12 +159,20 @@ impl Baked {
             ratchet: 1,
             nudge: 0.0,
             sound: 0,
+            extra: [0; MAX_CHORD - 1],
+            extra_n: 0,
         }; STEPS]; PATTERNS];
         for (p, pat) in j.seq.patterns.iter().take(PATTERNS).enumerate() {
             for (i, s) in pat.iter().take(STEPS).enumerate() {
                 if s.sound >= sounds.len() {
                     return Err(format!("pattern {p} step {i}: sound {} missing", s.sound));
                 }
+                if let Some(&bad) = s.chord.iter().find(|&&c| c >= sounds.len()) {
+                    return Err(format!("pattern {p} step {i}: chord sound {bad} missing"));
+                }
+                let mut extra = [0; MAX_CHORD - 1];
+                let extra_n = s.chord.len().min(MAX_CHORD - 1);
+                extra[..extra_n].copy_from_slice(&s.chord[..extra_n]);
                 steps[p][i] = Step {
                     on: s.on,
                     vel: s.vel.clamp(0.0, 1.0),
@@ -163,6 +180,8 @@ impl Baked {
                     ratchet: s.ratchet.round().clamp(1.0, 4.0) as usize,
                     nudge: s.nudge.clamp(-0.5, 0.5),
                     sound: s.sound,
+                    extra,
+                    extra_n,
                 };
             }
         }
@@ -199,11 +218,27 @@ impl Baked {
 
     /// The sound for a played note (`ghost` = sustain pedal down: falls back to the plain note).
     pub fn note(&self, note: i32, ghost: bool) -> Option<&Prepared> {
-        ghost
-            .then(|| self.ghost.get(&note))
-            .flatten()
-            .or_else(|| self.notes.get(&note))
-            .map(|&i| &self.sounds[i])
+        let find = |n: i32| {
+            ghost
+                .then(|| self.ghost.get(&n))
+                .flatten()
+                .or_else(|| self.notes.get(&n))
+                .map(|&i| &self.sounds[i])
+        };
+        if let Some(s) = find(note) {
+            return Some(s);
+        }
+        // a key outside the baked range (a drum rack's C1, say) plays the nearest baked octave of it
+        let lo = self.notes.keys().min().copied()?;
+        let hi = self.notes.keys().max().copied()?;
+        let mut n = note;
+        while n < lo {
+            n += 12;
+        }
+        while n > hi {
+            n -= 12;
+        }
+        find(n)
     }
 
     /// Number of distinct sounds in the bundle.
@@ -236,11 +271,23 @@ impl Baked {
                 let step = 0.25;
                 let t0 = bar as f64 * 4.0
                     + (i as f64 + if i % 2 == 1 { self.swing } else { 0.0 } + st.nudge) * step;
+                // a chord plays together (level shared) or, with a ratchet, one note per hit across the step
+                let k = 1 + st.extra_n;
+                let note = |n: usize| &self.sounds[if n == 0 { st.sound } else { st.extra[n - 1] }];
+                if k > 1 && st.ratchet == 1 {
+                    let t = t0.max(0.0);
+                    if t >= b0 && t < b1 {
+                        for n in 0..k {
+                            f(t, note(n), st.vel / (k as f64).sqrt());
+                        }
+                    }
+                    continue;
+                }
                 for j in 0..st.ratchet {
                     let t = (t0 + j as f64 * step / st.ratchet as f64).max(0.0);
                     if t >= b0 && t < b1 {
                         let vel = if j == 0 { st.vel } else { st.vel * 0.75 };
-                        f(t, &self.sounds[st.sound], vel);
+                        f(t, note(j % k), vel);
                     }
                 }
             }
@@ -286,11 +333,45 @@ mod tests {
             "notes":{{"0":0,"3":1}},"ghost":{{"0":1}},"sounds":{sounds}}}"#
         )
     }
+    #[test]
+    fn notes_outside_the_baked_range_fold_by_octaves() {
+        let b = Baked::parse(&bundle("", ""), 48000.0).unwrap();
+        let near = b.note(3, false).unwrap() as *const _;
+        assert!(std::ptr::eq(b.note(3 - 24, false).unwrap(), near)); // two octaves down plays the baked 3
+        assert!(std::ptr::eq(b.note(3 + 12, false).unwrap(), near));
+        assert!(b.note(5, false).is_none()); // no octave of 5 lies in 0..=3
+    }
+
     fn four_floor() -> String {
         (0..16)
             .map(|i| format!(r#"{{"on":{},"sound":{}}}"#, i % 4 == 0, i / 8))
             .collect::<Vec<_>>()
             .join(",")
+    }
+
+    #[test]
+    fn chords_play_together_or_strum_with_a_ratchet() {
+        // sound 0 has gain 1, sound 1 gain 0.5 (see `sound`): a step with notes [0, 1]
+        let together = r#"{"on":true,"sound":0,"chord":[1]}"#;
+        let b = Baked::parse(&bundle(together, ""), 48000.0).unwrap();
+        let mut h = vec![];
+        b.hits_in(0.0, 0.25, 7, |t, s, v| h.push((t, s.elements[0].gain, v)));
+        assert_eq!(h.len(), 2, "two notes");
+        assert!(h[0].0 == 0.0 && h[1].0 == 0.0, "together");
+        assert!(h[0].1 != h[1].1, "different sounds");
+        assert!((h[0].2 - 0.9 / 2f64.sqrt()).abs() < 1e-9, "level shared");
+        let strum = r#"{"on":true,"sound":0,"chord":[1],"ratchet":4}"#;
+        let b = Baked::parse(&bundle(strum, ""), 48000.0).unwrap();
+        let mut h = vec![];
+        b.hits_in(0.0, 0.25, 7, |t, s, _| h.push((t, s.elements[0].gain)));
+        assert_eq!(h.len(), 4, "one hit per ratchet");
+        assert!(
+            h[0].1 != h[1].1 && h[0].1 == h[2].1,
+            "notes alternate across the step: {h:?}"
+        );
+        assert!(h.windows(2).all(|w| w[1].0 > w[0].0), "in succession");
+        let bad = r#"{"on":true,"sound":0,"chord":[9]}"#;
+        assert!(Baked::parse(&bundle(bad, ""), 48000.0).is_err());
     }
 
     #[test]
