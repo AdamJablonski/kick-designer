@@ -2,7 +2,7 @@
 // p-locks) and pattern tools. Playback lives in transport.ts; this only edits `lab.seq`.
 import { Recorder, capture } from '../capture';
 import { noteLabel } from '../notes';
-import { PATTERN_NAMES, Step, newPattern } from '../seq';
+import { MAX_CHORD, PATTERN_NAMES, Step, newPattern, parseChord, stepNotes } from '../seq';
 import { changed, lab, setEdit, syncLocks } from '../state';
 import { $, attachDrag, cell, clamp, num, rng, status } from '../ui';
 
@@ -29,7 +29,7 @@ export function renderSeq() {
     b.onclick = e => {
       if (e.shiftKey) {
         // Shift-click: the last played note goes on this step, and the panels show the step's sound (its locks)
-        st.note = lab.chord[0]; st.on = true;
+        st.note = lab.chord[0]; st.chord = lab.chord.length > 1 ? lab.chord.slice(1, MAX_CHORD) : undefined; st.morph = undefined; st.on = true;
         setEdit({ kind: 'lockstep', pattern: lab.seq.edit, step: i });
         renderSeq(); changed();
         return;
@@ -45,18 +45,29 @@ export function renderSeq() {
     pat().steps.forEach(st => {
       const inp = document.createElement('input');
       const isInt = key === 'note' || key === 'ratchet';
-      inp.value = key === 'note' && st.morph ? 'M' : String(st[key]);
-      if (key === 'note') inp.title = st.morph ? 'Morph step: glides from the previous note step to the next one (Aphex mode). Type a number to make it a note again' : noteLabel([st.note]);
+      const noteText = () => (st.morph ? 'M' : stepNotes(st).join(','));
+      const noteTip = () => (st.morph ? 'Morph step: glides from the previous note step to the next one (Aphex mode). Type a number to make it a note again' : stepNotes(st).length > 1 ? `Chord ${noteLabel(stepNotes(st))}: plays together, or strummed with a ratchet` : noteLabel([st.note]) + ' · type "0,2,4" for a chord');
+      inp.value = key === 'note' ? noteText() : String(st[key]);
+      if (key === 'note') inp.title = noteTip();
       inp.onchange = () => {
+        if (key === 'note' && /[,;\s]/.test(inp.value.trim())) {
+          // a chord: "0,2,4" (first note = the step's note), played together or strummed with a ratchet
+          const c = parseChord(inp.value);
+          if (!c) { status(`chord: type up to ${MAX_CHORD} notes separated by commas, e.g. 0,4,7`); inp.value = noteText(); return; }
+          st.morph = undefined; st.note = c[0]; st.chord = c.length > 1 ? c.slice(1) : undefined;
+          inp.value = noteText(); inp.title = noteTip();
+          if (lab.edit.kind === 'lock' && lab.edit.pattern === lab.seq.edit && st === pat().steps[lab.edit.step]) { setEdit({ kind: 'lockstep', pattern: lab.edit.pattern, step: lab.edit.step }); return; }
+          changed(); return;
+        }
         if (key === 'note' && /^\s*m\s*$/i.test(inp.value)) {
           // morph step: needs the per-note variations of Aphex mode to glide between
           if (!lab.aphex.on) { status('morph steps (M) need Aphex mode: every note then has its own variation to glide between'); inp.value = st.morph ? 'M' : String(st.note); return; }
           st.morph = true; inp.value = 'M'; inp.title = 'Morph step'; changed(); return;
         }
-        if (key === 'note') st.morph = undefined;
+        if (key === 'note') { st.morph = undefined; st.chord = undefined; }
         const v = clamp(num(inp.value, st[key] as number), lo, hi);
         (st as any)[key] = isInt ? Math.round(v) : +v.toFixed(3);
-        inp.value = String(st[key]); if (key === 'note') inp.title = noteLabel([st.note]);
+        inp.value = String(st[key]); if (key === 'note') inp.title = noteTip();
         // the step's locks are relative to its note's sound (kit slot or patch): reopen them on the new one
         if (key === 'note' && lab.edit.kind === 'lock' && lab.edit.pattern === lab.seq.edit && st === pat().steps[lab.edit.step]) { setEdit({ kind: 'lockstep', pattern: lab.edit.pattern, step: lab.edit.step }); return; }
         changed();

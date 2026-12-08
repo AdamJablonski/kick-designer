@@ -11,7 +11,7 @@ export const LIVE_NOTES: [number, number] = [-24, 36];
 
 export interface Baked {
   format: string; version: 1; name: string; master: number;
-  seq: { bpm: number; swing: number; chain: string; patterns: { on: boolean; vel: number; prob: number; ratchet: number; nudge: number; sound: number }[][] };
+  seq: { bpm: number; swing: number; chain: string; patterns: { on: boolean; vel: number; prob: number; ratchet: number; nudge: number; sound: number; chord?: number[] }[][] };
   notes: Record<string, number>; ghost: Record<string, number>;
   sounds: number[][];
 }
@@ -38,8 +38,10 @@ export function bake(lab: Lab): Baked {
   const inChain = new Set(chain);
   const bakePattern = (pi: number, pos: number) => lab.seq.patterns[pi].steps.slice(0, STEPS).map((st, i) => {
     const nt = st.on ? stepNote(lab.seq, pi, pos, i) : { note: 0, morph: undefined };
+    // a chord's further notes become further sounds (played together, or strummed by a ratchet)
+    const chord = st.on && !st.morph && st.chord?.length ? st.chord.map(n => add(n, st.locks, st.ghost)) : undefined;
     return { on: st.on, vel: st.vel, prob: st.prob, ratchet: st.ratchet, nudge: st.nudge,
-      sound: st.on ? add(nt.note, st.locks, st.ghost, nt.morph) : 0 };
+      sound: st.on ? add(nt.note, st.locks, st.ghost, nt.morph) : 0, ...(chord ? { chord } : {}) };
   });
   for (let pi = 0; pi < lab.seq.patterns.length; pi++) { // A-D keep their letters (unused ones too)
     const pos = chain.indexOf(pi);
