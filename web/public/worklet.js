@@ -13,6 +13,7 @@ class KD extends AudioWorkletProcessor {
         const { instance } = await WebAssembly.instantiate(m.module, {});
         this.x = instance.exports;
         this.x.kd_init(sampleRate);
+        this.port.postMessage({ type: 'ready' });
       } else if (!this.x) return;
       else if (m.type === 'clear') this.q.length = 0; // sequencer stopped: drop pending steps
       else if (typeof m.at === 'number' && m.at > currentFrame) {
