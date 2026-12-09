@@ -4180,6 +4180,176 @@
    ]
   },
   {
+   "name": "Metal \u00b7 808 hat",
+   "group": "Metal cluster",
+   "inspiration": "Six 808 squares, band-passed: the classic closed hat",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      205,
+      1.0,
+      2,
+      0.07,
+      0.0,
+      4000,
+      12000,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Metal \u00b7 open hat",
+   "group": "Metal cluster",
+   "inspiration": "The same cluster with a long decay",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      205,
+      1.0,
+      2,
+      0.5,
+      0.0,
+      3500,
+      13000,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Metal \u00b7 cowbell",
+   "group": "Metal cluster",
+   "inspiration": "Low, narrow cluster: two bands of clang",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      205,
+      1.0,
+      2,
+      0.35,
+      0.0,
+      600,
+      3000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Metal \u00b7 warped clang",
+   "group": "Metal cluster",
+   "inspiration": "Ratios stretched (warp 0.6) so nothing sits on a harmonic",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.45,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      140,
+      1.4,
+      6,
+      0.7,
+      0.6,
+      1200,
+      9000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.6,
+    "mix": 0.1,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Metal \u00b7 clang kick",
+   "group": "Metal cluster",
+   "inspiration": "Sine kick with a short metal burst on top",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      52,
+      4.0,
+      6,
+      0.3,
+      0.1,
+      2828.42712474619,
+      2,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 100,
+     "attack_ms": 0.0,
+     "params": [
+      330,
+      1.0,
+      2,
+      0.05,
+      0.3,
+      2000,
+      9000,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
    "name": "Stack \u00b7 FM skin + Duffing body",
    "group": "Hybrid stacks",
    "inspiration": "FM attack, nonlinear spring body, shell ring",

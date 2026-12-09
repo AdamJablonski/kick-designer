@@ -27,9 +27,10 @@ pub enum Method {
     Reson = 5,
     Fm = 6,
     Fm4 = 7,
+    Metal = 8,
 }
 
-pub const METHODS: [Method; 8] = [
+pub const METHODS: [Method; 9] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -38,6 +39,7 @@ pub const METHODS: [Method; 8] = [
     Method::Reson,
     Method::Fm,
     Method::Fm4,
+    Method::Metal,
 ];
 
 impl Method {
@@ -54,10 +56,11 @@ impl Method {
             "reson",
             "fm",
             "fm4",
+            "metal",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 24, 11, 18][self as usize]
+        [8, 7, 9, 25, 22, 24, 11, 18, 10][self as usize]
     }
 }
 
@@ -592,6 +595,86 @@ impl Fm4 {
     }
 }
 
+// --------------------------------------------------------------------------- metal
+/// The TR-808 hat / cowbell oscillator ratios, normalised to the first (205.3 Hz).
+const METAL_RATIOS: [f64; 6] = [
+    1.0,
+    304.4 / 205.3,
+    369.6 / 205.3,
+    522.7 / 205.3,
+    540.0 / 205.3,
+    800.0 / 205.3,
+];
+
+/// Six square waves at warped 808 ratios, band-passed (two one-pole high-pass + two low-pass
+/// sections), one exponential decay. Params: f_end, ratio, tau_ms, t60, warp, lo, hi, click,
+/// click_ms, drive.
+#[derive(Clone)]
+struct Metal {
+    sr: f64,
+    f_end: f64,
+    ratio_m1: f64,
+    env: f64,
+    env_mul: f64,
+    amp: f64,
+    amp_mul: f64,
+    r: [f64; 6],
+    phase: [f64; 6],
+    g_lo: f64,
+    g_hi: f64,
+    s: [f64; 4],
+}
+
+impl Metal {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut r = [0.0; 6];
+        for (k, rk) in r.iter_mut().enumerate() {
+            *rk = libm::pow(METAL_RATIOS[k], 1.0 + p[4]);
+        }
+        let hi = if p[6] < 0.45 * sr { p[6] } else { 0.45 * sr };
+        Metal {
+            sr,
+            f_end: p[0],
+            ratio_m1: p[1] - 1.0,
+            env: 1.0,
+            env_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            amp: 1.0,
+            amp_mul: decay_mul(p[3], sr),
+            r,
+            phase: [0.0; 6],
+            g_lo: 1.0 - exp(-TAU * p[5] / sr),
+            g_hi: 1.0 - exp(-TAU * hi / sr),
+            s: [0.0; 4],
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let f = self.f_end * (1.0 + self.ratio_m1 * self.env);
+        let mut x = 0.0;
+        for k in 0..6 {
+            self.phase[k] += f * self.r[k] / self.sr;
+            x += if self.phase[k] - libm::floor(self.phase[k]) < 0.5 {
+                1.0
+            } else {
+                -1.0
+            };
+        }
+        x /= 6.0;
+        self.s[0] += self.g_lo * (x - self.s[0]);
+        x -= self.s[0];
+        self.s[1] += self.g_lo * (x - self.s[1]);
+        x -= self.s[1];
+        self.s[2] += self.g_hi * (x - self.s[2]);
+        x = self.s[2];
+        self.s[3] += self.g_hi * (x - self.s[3]);
+        x = self.s[3];
+        let y = x * self.amp;
+        decay(&mut self.env, self.env_mul);
+        decay(&mut self.amp, self.amp_mul);
+        y
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -605,6 +688,7 @@ enum Src {
     Reson(Reson),
     Fm(Fm),
     Fm4(Fm4),
+    Metal(Metal),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -631,7 +715,12 @@ impl Hit {
             Method::Duffing => Duffing::norm(p, sr),
             Method::Dispersion => Dispersion::norm(p, sr),
             Method::Modal => Modal::norm(p, sr),
-            Method::Osc | Method::Cycle | Method::Reson | Method::Fm | Method::Fm4 => 1.0,
+            Method::Osc
+            | Method::Cycle
+            | Method::Reson
+            | Method::Fm
+            | Method::Fm4
+            | Method::Metal => 1.0,
         }
     }
 
@@ -676,6 +765,11 @@ impl Hit {
                 Click::new(p[15], p[16], 3000.0, sr, seed),
                 p[17],
             ),
+            Method::Metal => (
+                Src::Metal(Metal::new(p, sr)),
+                Click::new(p[7], p[8], 3000.0, sr, seed),
+                p[9],
+            ),
         };
         Hit {
             src,
@@ -702,6 +796,7 @@ impl Hit {
             Src::Reson(s) => s.tick(exc),
             Src::Fm(s) => s.tick(),
             Src::Fm4(s) => s.tick(),
+            Src::Metal(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();

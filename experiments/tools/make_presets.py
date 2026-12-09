@@ -280,6 +280,23 @@ add("Vogel · glitch zap", "Laser dive through maximal index and feedback, plus 
     el("dispersion", gain=0.4, dur=150, pulse_ms=0.3, sections=110, a0=-0.9, a1=-0.5, t60=0.15, tail_level=0.0, drive=2.0),
     master=0.55)
 
+# ---- atonal clang: the metal cluster source (docs/synthesis.md section 17) -------------------
+group("Metal cluster")
+add("Metal · 808 hat", "Six 808 squares, band-passed: the classic closed hat",
+    el("metal", gain=0.5, dur=120, f_end=205, ratio=1.0, tau_ms=2, t60=0.07, warp=0.0, lo=4000, hi=12000, drive=1.5),
+    reverb=dict(kind="off"))
+add("Metal · open hat", "The same cluster with a long decay",
+    el("metal", gain=0.5, dur=700, f_end=205, ratio=1.0, tau_ms=2, t60=0.5, warp=0.0, lo=3500, hi=13000, drive=1.5),
+    reverb=dict(kind="off"))
+add("Metal · cowbell", "Low, narrow cluster: two bands of clang",
+    el("metal", gain=0.5, dur=500, f_end=205, ratio=1.0, tau_ms=2, t60=0.35, warp=0.0, lo=600, hi=1800, drive=2.0))
+add("Metal · warped clang", "Ratios stretched (warp 0.6) so nothing sits on a harmonic",
+    el("metal", gain=0.45, dur=900, f_end=140, ratio=1.4, tau_ms=6, t60=0.7, warp=0.6, lo=1200, hi=9000, drive=2.0),
+    reverb=dict(kind="plate", time=1.6, mix=0.1, damp=0.45))
+add("Metal · clang kick", "Sine kick with a short metal burst on top",
+    el("osc", dur=350, f_end=52, ratio=4.0, tau_ms=6, t60=0.3, click=0.1, click_ms=2, drive=2.0),
+    el("metal", gain=0.25, dur=100, f_end=330, ratio=1.0, tau_ms=2, t60=0.05, warp=0.3, lo=2000, hi=9000, drive=1.5))
+
 # ---- hybrid stacks: several methods in one voice ----------------------------------------------
 group("Hybrid stacks")
 add("Stack · FM skin + Duffing body", "FM attack, nonlinear spring body, shell ring",

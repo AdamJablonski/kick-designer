@@ -769,6 +769,69 @@
     "hi": 6,
     "scale": "log"
    }
+  ],
+  "metal": [
+   {
+    "name": "f_end",
+    "lo": 40,
+    "hi": 1200,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "ratio",
+    "lo": 1.0,
+    "hi": 8.0,
+    "scale": "log"
+   },
+   {
+    "name": "tau_ms",
+    "lo": 2,
+    "hi": 80,
+    "scale": "log"
+   },
+   {
+    "name": "t60",
+    "lo": 0.05,
+    "hi": 1.8,
+    "scale": "log"
+   },
+   {
+    "name": "warp",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "lo",
+    "lo": 500,
+    "hi": 6000,
+    "scale": "log"
+   },
+   {
+    "name": "hi",
+    "lo": 3000,
+    "hi": 16000,
+    "scale": "log"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
   ]
  }
 }
