@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
           cargo clippy -p kd-host --features live --all-targets -- -D warnings
       - run: cargo build --release --target wasm32-unknown-unknown -p kd-wasm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: node web/test/wasm_golden.mjs
       - run: node web/test/presets.mjs
@@ -48,7 +48,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
         working-directory: web
@@ -68,7 +68,7 @@ jobs:
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: plugin }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - name: build the editor UI (embedded in the plugin)
         working-directory: web
