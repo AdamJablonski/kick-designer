@@ -36,6 +36,10 @@ if (!play) fail.push('key press sent no play message');
 else if (play.data.length !== 10 * 43 + 11 || !(play.velocity > 0)) fail.push(`play message: ${play.data.length} numbers, vel ${play.velocity}`);
 if (await p.evaluate(() => window.__audio)) fail.push('the page created a browser AudioContext inside the plugin');
 
+// the host reports which build this is: shown in the header and the tab title
+await p.evaluate(() => window.kdHostEvent('info', { version: '0.1.0', build: 'build 7 · abc1234' }));
+if (!(await p.textContent('header h1')).includes('build 7 · abc1234')) fail.push('build id not shown in the header');
+
 // a change pushes a bake (resolved sounds + the full state) after the debounce
 await p.evaluate(() => { window.__sent.length = 0; });
 await p.selectOption('#preset', { index: 3 });

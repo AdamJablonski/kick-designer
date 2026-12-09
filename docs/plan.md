@@ -442,6 +442,15 @@ chain (bundles hold up to 16 patterns, chain letters A-P), because a morph's tar
 `kd-play` / patch-file path (`seq.rs`) does not know morph steps yet (it plays them as their stored note).
 Tests: `web/test/morph.mjs` (model, bake), `lab.mjs` (the cell) and the baked-vs-lab parity with a morph chain.
 
+**Chord steps.** Type `0,2,4` (commas, spaces or semicolons; up to 8 notes, each -36..36) in a step's note cell:
+the first number is the step's note, the rest are `Step.chord`. Without a ratchet the notes play together (each at
+`vel / sqrt(n)`); with a ratchet the hits strum through the chord instead (hit j plays note j mod n, so ratchet 3 on
+`0,2,4` is 0, 2, 4 across the step; softer after the first as for any roll). A single number in the cell makes it a
+plain note again; Shift-click puts the last played chord on a step. Locks and ghost apply to every note; a morph step
+ignores a chord. The bake adds one sound per further note (`chord: [sound index]` per step, the Rust `Step.extra`),
+so the plugin and `kd-render --baked` play exactly the lab's loop (parity test). `seq.rs` (patch-file path) ignores
+chords. Tests: `web/test/chord.mjs`, `lab.mjs` (the cell), `kd-host` `chords_play_together_or_strum_with_a_ratchet`.
+
 
 In Aphex mode every note number already maps to its own deterministic variation of the patch (all parameters
 of all elements, Aphex depth). A **morph step** turns a run of steps into a glide from one such variation to
