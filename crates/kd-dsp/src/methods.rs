@@ -832,8 +832,8 @@ impl Rattle {
             self.gap *= self.p[1];
         }
         let mut s = 0.0;
-        for k in 0..N_RATTLE {
-            let x = if hit[k] { 1.0 } else { 0.0 };
+        for (k, &h) in hit.iter().enumerate() {
+            let x = if h { 1.0 } else { 0.0 };
             let y = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k] + self.b[k] * x;
             self.y2[k] = self.y1[k];
             self.y1[k] = flush(y);
