@@ -832,6 +832,132 @@
     "hi": 6,
     "scale": "log"
    }
+  ],
+  "hat": [
+   {
+    "name": "f_lo",
+    "lo": 200,
+    "hi": 9000,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "span",
+    "lo": 0.5,
+    "hi": 5.0,
+    "scale": "lin"
+   },
+   {
+    "name": "chaos",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "t60",
+    "lo": 0.03,
+    "hi": 2.5,
+    "scale": "log"
+   },
+   {
+    "name": "damp",
+    "lo": 0.0,
+    "hi": 2.0,
+    "scale": "lin"
+   },
+   {
+    "name": "edge",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "bloom",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "snap",
+    "lo": 0.0,
+    "hi": 4.0,
+    "scale": "lin"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 30,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "rattle": [
+   {
+    "name": "rate",
+    "lo": 3,
+    "hi": 300,
+    "scale": "log"
+   },
+   {
+    "name": "accel",
+    "lo": 0.5,
+    "hi": 1.5,
+    "scale": "lin"
+   },
+   {
+    "name": "jitter",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "f_lo",
+    "lo": 200,
+    "hi": 8000,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "f_span",
+    "lo": 0.0,
+    "hi": 4.0,
+    "scale": "lin"
+   },
+   {
+    "name": "hit_t60",
+    "lo": 0.004,
+    "hi": 0.4,
+    "scale": "log"
+   },
+   {
+    "name": "amp_var",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "t60",
+    "lo": 0.1,
+    "hi": 4.0,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
   ]
  }
 }

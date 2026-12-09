@@ -4352,22 +4352,124 @@
   {
    "name": "Press \u00b7 50 t stamp",
    "group": "Industrial press",
-   "inspiration": "Ram strikes the die: floor thump, steel frame ring, die clank, hydraulic hiss",
-   "master": 0.55,
+   "inspiration": "Ram hits the die: 22 Hz floor boom, groaning frame, steel clank, hiss, concrete hall",
+   "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "duffing",
-     "gain": 0.9,
+     "method": "osc",
+     "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 900,
+     "dur_ms": 3200,
      "attack_ms": 0.0,
      "params": [
-      34,
-      0.04,
-      18,
+      28,
+      2.4,
+      70,
+      1.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.6
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.3
+     }
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      31,
+      0.012,
+      45,
       0.3,
       2828.42712474619,
+      4.47213595499958,
+      2.5
+     ],
+     "shape": {
+      "kind": "fold",
+      "amount": 0.35
+     }
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.7,
+     "delay_ms": 1,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      47,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      1.7,
+      1.3,
+      1.0,
+      0.8,
+      1.0,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.25
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.5,
+     "delay_ms": 2,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      200,
+      3.2,
+      0.9,
+      2.2,
+      0.9,
+      0.15,
+      0.7,
+      1.5,
+      0.0,
+      5.477225575051661,
+      2.2
+     ],
+     "width": 0.8
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.35,
+     "delay_ms": 3,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      70,
+      1.0,
+      2,
+      1.0,
+      0.7,
+      500,
+      4000,
+      0.3,
       4.47213595499958,
       2.5
      ]
@@ -4375,101 +4477,89 @@
     {
      "enabled": true,
      "method": "osc",
-     "gain": 0.7,
-     "delay_ms": 1,
-     "dur_ms": 500,
+     "gain": 0.2,
+     "delay_ms": 5,
+     "dur_ms": 900,
      "attack_ms": 0.0,
      "params": [
-      28,
-      3.0,
-      14,
+      60,
+      1.0,
+      2,
+      0.05,
       0.6,
-      0.35,
-      1500,
-      6,
-      2.0
-     ]
+      5500,
+      20,
+      1.0
+     ],
+     "width": 1.0
     },
     {
      "enabled": true,
-     "method": "reson",
+     "method": "duffing",
      "gain": 0.5,
-     "delay_ms": 2,
+     "delay_ms": 190,
      "dur_ms": 1600,
      "attack_ms": 0.0,
      "params": [
-      70,
-      2.76,
-      5.4,
-      8.93,
-      1.59,
-      4.1,
-      6.7,
-      10.4,
-      1.4,
-      1.2,
-      1.0,
-      0.9,
-      0.7,
-      0.5,
-      0.4,
+      36,
+      0.02,
+      40,
       0.3,
-      1.0,
-      0.7,
-      0.55,
-      0.45,
-      0.35,
-      0.25,
-      0.2,
-      0.15
-     ]
+      2828.42712474619,
+      4.47213595499958,
+      2.2
+     ],
+     "shape": {
+      "kind": "fold",
+      "amount": 0.25
+     }
     },
     {
      "enabled": true,
      "method": "metal",
-     "gain": 0.35,
-     "delay_ms": 3,
+     "gain": 0.3,
+     "delay_ms": 190,
      "dur_ms": 700,
      "attack_ms": 0.0,
      "params": [
-      95,
+      110,
       1.0,
       2,
-      0.5,
+      0.45,
       0.5,
       500,
       5000,
       0.3,
-      12,
+      4.47213595499958,
       2.0
      ]
     }
    ],
    "reverb": {
     "kind": "hall",
-    "time": 2.4,
-    "mix": 0.2,
-    "damp": 0.6
+    "time": 5.5,
+    "mix": 0.3,
+    "damp": 0.55
    },
    "beater": {
     "kind": "metal ball",
-    "hardness": 0.9,
-    "layer": 0.6,
-    "tone": 0.6
+    "hardness": 0.95,
+    "layer": 0.9,
+    "tone": 0.5
    }
   },
   {
    "name": "Press \u00b7 50 t blanking",
    "group": "Industrial press",
-   "inspiration": "Punch through sheet: crack, then the snap-back of the released frame",
-   "master": 0.55,
+   "inspiration": "Punch through plate: whip-crack, then the frame unloads with a groaning rebound",
+   "master": 0.5,
    "patch": [
     {
      "enabled": true,
      "method": "osc",
      "gain": 0.5,
      "delay_ms": 0.0,
-     "dur_ms": 60,
+     "dur_ms": 80,
      "attack_ms": 0.0,
      "params": [
       420,
@@ -4477,153 +4567,126 @@
       2,
       0.05,
       0.6,
-      3500,
-      2,
-      1.7320508075688772
+      3000,
+      3,
+      2.0
      ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 2,
+     "dur_ms": 2800,
+     "attack_ms": 0.0,
+     "params": [
+      28,
+      2.8,
+      40,
+      1.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.8
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.35
+     }
     },
     {
      "enabled": true,
      "method": "duffing",
      "gain": 0.9,
      "delay_ms": 1,
-     "dur_ms": 700,
+     "dur_ms": 1800,
      "attack_ms": 0.0,
      "params": [
-      40,
-      0.06,
-      30,
+      38,
+      0.02,
+      55,
       0.3,
       2828.42712474619,
       4.47213595499958,
       3.0
-     ]
+     ],
+     "shape": {
+      "kind": "fold",
+      "amount": 0.4
+     }
     },
     {
      "enabled": true,
      "method": "reson",
-     "gain": 0.45,
+     "gain": 0.6,
      "delay_ms": 2,
-     "dur_ms": 1200,
+     "dur_ms": 2600,
      "attack_ms": 0.0,
      "params": [
-      95,
+      62,
+      1.0,
       2.76,
       5.4,
       8.93,
-      1.59,
-      4.1,
-      6.7,
-      10.4,
-      1.0,
+      12.0,
+      12.0,
+      12.0,
+      2.0,
+      2.0,
+      1.8,
+      1.5,
+      1.2,
       0.9,
-      0.8,
       0.7,
       0.5,
-      0.4,
-      0.3,
-      0.2,
       1.0,
       0.8,
+      0.7,
       0.6,
       0.5,
       0.4,
       0.3,
-      0.2,
-      0.1
+      0.2
      ]
     },
     {
      "enabled": true,
-     "method": "metal",
-     "gain": 0.3,
-     "delay_ms": 30,
-     "dur_ms": 500,
-     "attack_ms": 0.0,
-     "params": [
-      150,
-      1.0,
-      2,
-      0.35,
-      0.4,
-      800,
-      7000,
-      0.3,
-      4.47213595499958,
-      1.8
-     ]
-    }
-   ],
-   "reverb": {
-    "kind": "hall",
-    "time": 1.8,
-    "mix": 0.15,
-    "damp": 0.6
-   },
-   "beater": {
-    "kind": "metal ball",
-    "hardness": 1.0,
-    "layer": 0.7,
-    "tone": 0.5
-   }
-  },
-  {
-   "name": "Press \u00b7 hydraulic descent",
-   "group": "Industrial press",
-   "inspiration": "Slow ram: valve hiss and pump drone building into a soft contact thud",
-   "master": 0.55,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "osc",
+     "method": "hat",
      "gain": 0.5,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 60.0,
+     "delay_ms": 40,
+     "dur_ms": 2400,
+     "attack_ms": 20,
      "params": [
-      46,
+      220,
+      3.0,
       1.0,
-      10,
-      1.2,
-      0.4,
-      1000,
-      20,
-      1.5
-     ]
+      1.8,
+      0.8,
+      0.3,
+      1.0,
+      0.5,
+      0.0,
+      5.477225575051661,
+      2.0
+     ],
+     "width": 0.9
     },
     {
      "enabled": true,
      "method": "metal",
      "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 1000,
-     "attack_ms": 80.0,
-     "params": [
-      60,
-      1.0,
-      2,
-      0.9,
-      0.8,
-      500,
-      3500,
-      0.3,
-      20,
-      1.5
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "duffing",
-     "gain": 0.9,
-     "delay_ms": 120,
-     "dur_ms": 800,
+     "delay_ms": 35,
+     "dur_ms": 900,
      "attack_ms": 0.0,
      "params": [
-      32,
-      0.05,
-      12,
+      130,
+      1.0,
+      2,
+      0.6,
+      0.6,
+      600,
+      6000,
       0.3,
-      2828.42712474619,
       4.47213595499958,
       2.0
      ]
@@ -4631,29 +4694,213 @@
    ],
    "reverb": {
     "kind": "hall",
-    "time": 2.0,
-    "mix": 0.15,
-    "damp": 0.6
+    "time": 4.5,
+    "mix": 0.25,
+    "damp": 0.55
+   },
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 1.0,
+    "layer": 1.0,
+    "tone": 0.4
+   }
+  },
+  {
+   "name": "Press \u00b7 hydraulic descent",
+   "group": "Industrial press",
+   "inspiration": "Pump drone and valve hiss building for 400 ms, then a slow, massive contact",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 2400,
+     "attack_ms": 400.0,
+     "params": [
+      48,
+      1.0,
+      10,
+      1.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 300.0,
+     "params": [
+      96,
+      1.0,
+      10,
+      1.2,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      3.0
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.5
+     }
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 5.0,
+     "params": [
+      60,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      4500,
+      20,
+      1.2
+     ],
+     "width": 1.0
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 2400,
+     "attack_ms": 250.0,
+     "params": [
+      300,
+      2.5,
+      0.8,
+      1.6,
+      0.6,
+      0.4,
+      1.0,
+      2.0,
+      0.0,
+      5.477225575051661,
+      1.6
+     ],
+     "width": 0.7
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 430,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      28,
+      2.5,
+      80,
+      1.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.5
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.3
+     }
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.7,
+     "delay_ms": 430,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      30,
+      0.012,
+      40,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      2.4
+     ],
+     "shape": {
+      "kind": "fold",
+      "amount": 0.3
+     }
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.6,
+     "delay_ms": 430,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      45,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      2.0,
+      2.0,
+      2.0,
+      1.8,
+      1.5,
+      1.2,
+      0.9,
+      0.7,
+      1.0,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.25
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 6.0,
+    "mix": 0.3,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.2,
+    "layer": 0.5,
+    "tone": 0.5
    }
   },
   {
    "name": "Press \u00b7 forge hammer",
    "group": "Industrial press",
-   "inspiration": "Drop hammer: shorter, harder, more clank, less floor",
-   "master": 0.55,
+   "inspiration": "Drop hammer on an anvil: bright steel strike, ringing anvil, short body",
+   "master": 0.5,
    "patch": [
     {
      "enabled": true,
      "method": "osc",
-     "gain": 0.8,
+     "gain": 0.7,
      "delay_ms": 0.0,
-     "dur_ms": 250,
+     "dur_ms": 500,
      "attack_ms": 0.0,
      "params": [
-      62,
+      58,
       3.5,
       8,
-      0.3,
+      0.4,
       0.5,
       2500,
       3,
@@ -4663,51 +4910,73 @@
     {
      "enabled": true,
      "method": "reson",
-     "gain": 0.5,
+     "gain": 0.7,
      "delay_ms": 1,
-     "dur_ms": 1000,
+     "dur_ms": 2200,
      "attack_ms": 0.0,
      "params": [
-      130,
+      150,
+      1.0,
       2.76,
       5.4,
       8.93,
-      1.59,
-      4.1,
-      6.7,
-      10.4,
+      12.0,
+      12.0,
+      12.0,
+      1.8,
+      1.5,
+      1.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      1.0,
+      0.9,
       0.8,
       0.7,
       0.6,
       0.5,
       0.4,
-      0.3,
-      0.2,
-      0.15,
-      1.0,
-      0.8,
-      0.7,
-      0.55,
-      0.45,
-      0.35,
-      0.25,
-      0.2
+      0.3
      ]
     },
     {
      "enabled": true,
-     "method": "metal",
-     "gain": 0.4,
+     "method": "hat",
+     "gain": 0.5,
      "delay_ms": 1,
-     "dur_ms": 600,
+     "dur_ms": 2200,
      "attack_ms": 0.0,
      "params": [
-      180,
+      900,
+      3.5,
+      0.7,
+      1.6,
+      0.5,
+      0.7,
+      0.2,
+      2.5,
+      0.0,
+      5.477225575051661,
+      2.0
+     ],
+     "width": 0.6
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.35,
+     "delay_ms": 1,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      210,
       1.0,
       2,
-      0.4,
+      0.35,
       0.3,
-      1000,
+      1200,
       9000,
       0.3,
       4.47213595499958,
@@ -4717,15 +4986,1572 @@
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
+    "time": 2.2,
+    "mix": 0.15,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 1.0,
+    "layer": 1.0,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate closed",
+   "group": "Hats and cymbals",
+   "inspiration": "32-mode plate, very short: tight, bright, no pitch",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      3500,
+      2.3,
+      0.8,
+      0.06,
+      0.8,
+      0.65,
+      0.0,
+      1.5,
+      0.15,
+      8,
+      1.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.9,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate pedal chick",
+   "group": "Hats and cymbals",
+   "inspiration": "Closed with a foot-chick body",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      2200,
+      2.8,
+      1.0,
+      0.05,
+      1.0,
+      0.4,
+      0.0,
+      3.0,
+      0.1,
+      5,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 50,
+     "attack_ms": 0.0,
+     "params": [
+      300,
+      1.0,
+      2,
+      0.05,
+      0.4,
+      1500,
+      6,
+      1.7320508075688772
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.8,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate half-open",
+   "group": "Hats and cymbals",
+   "inspiration": "Sizzling half-open: slower decay with a swelling shimmer",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      3200,
+      2.5,
+      0.9,
+      0.35,
+      0.7,
+      0.6,
+      0.5,
+      1.0,
+      0.1,
+      20,
+      1.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.9,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate open",
+   "group": "Hats and cymbals",
+   "inspiration": "Long open hat: dense, washy, decays high-first",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      3000,
+      2.6,
+      1.0,
+      0.9,
+      0.8,
+      0.6,
+      0.4,
+      0.8,
+      0.08,
+      30,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.9,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate ride",
+   "group": "Hats and cymbals",
+   "inspiration": "Ride: low bell body plus a long wash",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      1800,
+      3.0,
+      0.6,
+      1.7,
+      0.9,
+      0.45,
+      0.3,
+      1.5,
+      0.0,
+      5.477225575051661,
+      1.4
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      580,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      1.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      1.0,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.25,
+      0.2,
+      0.15
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.6,
+    "mix": 0.08,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.9,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate crash",
+   "group": "Hats and cymbals",
+   "inspiration": "Crash: wide span, strong bloom, long tail",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 3500,
+     "attack_ms": 0.0,
+     "params": [
+      1100,
+      3.8,
+      1.0,
+      2.3,
+      0.9,
+      0.5,
+      1.0,
+      2.0,
+      0.15,
+      30,
+      1.8
+     ],
+     "width": 0.7
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.0,
+    "mix": 0.1,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.7,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 plate splash",
+   "group": "Hats and cymbals",
+   "inspiration": "Small thin cymbal: high, fast bloom",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.65,
+     "delay_ms": 0.0,
+     "dur_ms": 1300,
+     "attack_ms": 0.0,
+     "params": [
+      4200,
+      2.2,
+      1.0,
+      0.55,
+      0.7,
+      0.7,
+      0.8,
+      2.0,
+      0.1,
+      25,
+      1.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 1.0,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 soft-mallet gong",
+   "group": "Hats and cymbals",
+   "inspiration": "Low plate struck with felt: the beater decides everything",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3500,
+     "attack_ms": 0.0,
+     "params": [
+      260,
+      2.8,
+      0.5,
+      2.4,
+      0.6,
+      0.2,
+      0.8,
+      0.0,
+      0.0,
+      5.477225575051661,
+      1.3
+     ],
+     "width": 0.6
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.0,
     "mix": 0.12,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.3,
+    "layer": 0.6,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Hat \u00b7 808 + plate",
+   "group": "Hats and cymbals",
+   "inspiration": "Square cluster for the chick, plate for the air",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      205,
+      1.0,
+      2,
+      0.08,
+      0.0,
+      4000,
+      12000,
+      0.3,
+      4.47213595499958,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      5000,
+      1.8,
+      1.0,
+      0.12,
+      0.6,
+      0.8,
+      0.0,
+      1.0,
+      0.2,
+      10,
+      1.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.7,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 anvil",
+   "group": "Foley and found sounds",
+   "inspiration": "Steel anvil struck with a hammer",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      700,
+      3.2,
+      0.5,
+      1.8,
+      0.4,
+      0.55,
+      0.0,
+      3.0,
+      0.0,
+      5.477225575051661,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      1.0,
+      2.76,
+      5.4,
+      8.93,
+      12.0,
+      12.0,
+      12.0,
+      1.6,
+      1.4,
+      1.2,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      1.0,
+      0.9,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.1,
     "damp": 0.5
    },
    "beater": {
     "kind": "metal ball",
     "hardness": 1.0,
+    "layer": 1.0,
+    "tone": 0.7
+   }
+  },
+  {
+   "name": "Foley \u00b7 garbage can lid",
+   "group": "Foley and found sounds",
+   "inspiration": "Thin sheet-metal lid dropped on concrete: wobble then rattle",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      380,
+      3.4,
+      1.0,
+      1.3,
+      0.7,
+      0.5,
+      0.3,
+      3.0,
+      0.1,
+      15,
+      2.2
+     ],
+     "width": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.3,
+     "delay_ms": 90,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      180,
+      1.0,
+      2,
+      0.3,
+      0.6,
+      800,
+      7000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.2,
+     "delay_ms": 160,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      200,
+      1.0,
+      2,
+      0.22,
+      0.6,
+      800,
+      7000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.0,
+    "mix": 0.12,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.8,
+    "layer": 0.5,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 steel pipe",
+   "group": "Foley and found sounds",
+   "inspiration": "Hollow pipe: tube modes and a long dull ring",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.9,
+     "delay_ms": 0.0,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      240,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      1.8,
+      1.6,
+      1.4,
+      1.2,
+      1.0,
+      0.8,
+      0.7,
+      0.6,
+      1.0,
+      0.7,
+      0.5,
+      0.45,
+      0.4,
+      0.3,
+      0.25,
+      0.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      1500,
+      2.0,
+      0.4,
+      0.5,
+      0.5,
+      0.7,
+      0.5,
+      2.0,
+      0.0,
+      5.477225575051661,
+      1.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 2.5,
+    "mix": 0.12,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.8,
     "layer": 0.8,
     "tone": 0.8
+   }
+  },
+  {
+   "name": "Foley \u00b7 glass shatter",
+   "group": "Foley and found sounds",
+   "inspiration": "Crack, bright fall, then tinkling fragments",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      5500,
+      1.8,
+      1.0,
+      0.7,
+      0.4,
+      0.9,
+      0.3,
+      3.5,
+      0.3,
+      30,
+      2.5
+     ],
+     "width": 1.0
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 120,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      6500,
+      1.4,
+      1.0,
+      0.25,
+      0.4,
+      0.9,
+      0.5,
+      3.0,
+      0.1,
+      10,
+      2.0
+     ],
+     "pan": -0.4
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.25,
+     "delay_ms": 210,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      7500,
+      1.2,
+      1.0,
+      0.18,
+      0.4,
+      0.9,
+      0.5,
+      3.0,
+      0.1,
+      10,
+      2.0
+     ],
+     "pan": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.2,
+     "delay_ms": 330,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      6000,
+      1.6,
+      1.0,
+      0.15,
+      0.4,
+      0.9,
+      0.5,
+      3.0,
+      0.05,
+      10,
+      2.0
+     ],
+     "pan": 0.2
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.9,
+    "mix": 0.1,
+    "damp": 0.3
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 1.0,
+    "layer": 0.6,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 steel door slam",
+   "group": "Foley and found sounds",
+   "inspiration": "Heavy door in a concrete corridor: boom, latch clank, ringing leaf",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      32,
+      3.0,
+      30,
+      1.4,
+      0.4,
+      1000,
+      20,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.5,
+     "delay_ms": 2,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      200,
+      3.2,
+      0.8,
+      1.6,
+      0.9,
+      0.3,
+      0.5,
+      2.0,
+      0.0,
+      5.477225575051661,
+      2.2
+     ],
+     "width": 0.7
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.45,
+     "delay_ms": 60,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      240,
+      1.0,
+      2,
+      0.25,
+      0.2,
+      1500,
+      9000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.2,
+    "mix": 0.22,
+    "damp": 0.45
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.7,
+    "layer": 0.6,
+    "tone": 0.6
+   }
+  },
+  {
+   "name": "Foley \u00b7 chain drop",
+   "group": "Foley and found sounds",
+   "inspiration": "Chain falling onto steel: staggered clanks of random pitch",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.35,
+     "delay_ms": 0,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      230,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1000,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.32999999999999996,
+     "delay_ms": 38,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1080,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": -0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.31,
+     "delay_ms": 71,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      260,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1160,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.29,
+     "delay_ms": 96,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      210,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1240,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": -0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.26999999999999996,
+     "delay_ms": 118,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      300,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1320,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.24999999999999997,
+     "delay_ms": 136,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      240,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1400,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": -0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.22999999999999998,
+     "delay_ms": 151,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      280,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1480,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": 0.5
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.20999999999999996,
+     "delay_ms": 163,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      320,
+      1.0,
+      2,
+      0.28,
+      0.4,
+      1560,
+      8000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ],
+     "pan": -0.5
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.0,
+    "mix": 0.12,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.9,
+    "layer": 0.4,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 rusty hinge",
+   "group": "Foley and found sounds",
+   "inspiration": "Slow metallic squeal: a chaotic FM wobble on a plate",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 60.0,
+     "params": [
+      520,
+      1.0,
+      80,
+      1.5,
+      3,
+      2.41,
+      3.17,
+      0.5,
+      3.0,
+      2.0,
+      2.5,
+      900,
+      500,
+      700,
+      0.6,
+      0.0,
+      4.47213595499958,
+      3.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 40.0,
+     "params": [
+      900,
+      2.0,
+      1.0,
+      1.4,
+      0.3,
+      0.6,
+      1.0,
+      0.0,
+      0.2,
+      30,
+      2.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.2,
+    "mix": 0.15,
+    "damp": 0.4
+   }
+  },
+  {
+   "name": "Foley \u00b7 boiler tank",
+   "group": "Foley and found sounds",
+   "inspiration": "Steel tank hit from inside: very low plate modes, long boom, no brightness",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.9,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      44,
+      0.015,
+      25,
+      0.3,
+      2828.42712474619,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      200,
+      2.6,
+      0.7,
+      2.5,
+      0.5,
+      0.1,
+      0.8,
+      0.5,
+      0.0,
+      5.477225575051661,
+      2.0
+     ],
+     "width": 0.8
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      78,
+      2.76,
+      5.4,
+      8.93,
+      1.59,
+      4.1,
+      6.7,
+      10.4,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      1.9,
+      1.5,
+      1.1,
+      0.8,
+      1.0,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.25
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.25,
+    "damp": 0.6
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.3,
+    "layer": 0.5,
+    "tone": 0.5
+   }
+  },
+  {
+   "name": "Foley \u00b7 bowed saw",
+   "group": "Foley and found sounds",
+   "inspiration": "Musical saw bent into S-curve: pitched glassy partials, slow swell",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 5.0,
+     "params": [
+      520,
+      2.0,
+      3.01,
+      4.02,
+      5.04,
+      6.08,
+      7.15,
+      8.3,
+      2.0,
+      2.0,
+      1.6,
+      1.3,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      1.0,
+      0.45,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.08,
+      0.06
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.15,
+     "delay_ms": 0.0,
+     "dur_ms": 3000,
+     "attack_ms": 300.0,
+     "params": [
+      520,
+      1.0,
+      2,
+      1.8,
+      1.003,
+      1.5,
+      400,
+      0.0,
+      0.3,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.0,
+    "mix": 0.2,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "brush",
+    "hardness": 0.5,
+    "layer": 0.6,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Foley \u00b7 bouncing ball",
+   "group": "Foley and found sounds",
+   "inspiration": "Steel ball bouncing to rest: gaps shrink geometrically, each bounce rings",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      5,
+      0.78,
+      0.0,
+      900,
+      0.3,
+      0.08,
+      0.0,
+      1.6,
+      1.5
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      80,
+      1.0,
+      2,
+      0.4,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.9,
+    "mix": 0.12,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "metal ball",
+    "hardness": 0.8,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 gravel pour",
+   "group": "Foley and found sounds",
+   "inspiration": "Dense random pebbles that thin out",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      260,
+      1.003,
+      1.0,
+      1500,
+      2.5,
+      0.012,
+      0.9,
+      1.4,
+      2.0
+     ],
+     "width": 1.0
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.08,
+    "damp": 0.4
+   }
+  },
+  {
+   "name": "Foley \u00b7 rattling can",
+   "group": "Foley and found sounds",
+   "inspiration": "A can rolling on its edge: a slow irregular rattle",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      22,
+      0.99,
+      0.7,
+      700,
+      1.2,
+      0.09,
+      0.6,
+      2.2,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      500,
+      2.0,
+      0.9,
+      0.9,
+      0.6,
+      0.4,
+      0.2,
+      1.0,
+      0.0,
+      5.477225575051661,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.0,
+    "mix": 0.1,
+    "damp": 0.4
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.5,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Foley \u00b7 coin spin",
+   "group": "Foley and found sounds",
+   "inspiration": "Coin settling on a table: accelerating chatter that ends in a buzz",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      9,
+      0.84,
+      0.0,
+      2400,
+      0.15,
+      0.05,
+      0.2,
+      1.8,
+      1.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.6,
+    "mix": 0.08,
+    "damp": 0.4
+   }
+  },
+  {
+   "name": "Foley \u00b7 chain on concrete",
+   "group": "Foley and found sounds",
+   "inspiration": "Heavy chain dragged: dense clanks of different links",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      48,
+      1.0,
+      0.9,
+      500,
+      2.2,
+      0.07,
+      0.7,
+      1.6,
+      2.5
+     ],
+     "width": 0.8
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.15,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      160,
+      1.0,
+      2,
+      0.9,
+      0.5,
+      700,
+      6000,
+      0.3,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 2.2,
+    "mix": 0.15,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Foley \u00b7 steam release",
+   "group": "Foley and found sounds",
+   "inspiration": "Pressure venting: a swelling high noise hiss with a metallic whistle edge",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 5.0,
+     "params": [
+      50,
+      1.0,
+      2,
+      0.05,
+      0.6,
+      6000,
+      20,
+      1.2
+     ],
+     "width": 1.0
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 200.0,
+     "params": [
+      6000,
+      1.5,
+      1.0,
+      1.5,
+      0.2,
+      0.9,
+      1.0,
+      2.0,
+      0.3,
+      30,
+      1.8
+     ],
+     "width": 1.0
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.5,
+    "mix": 0.18,
+    "damp": 0.3
    }
   },
   {

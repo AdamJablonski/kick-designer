@@ -13,11 +13,13 @@ from kdeval.synth.beater import KINDS, RESON, contact, render_reson, tone_filter
 from kdeval.synth.experiments import EXPERIMENTS
 from kdeval.synth.fm import FM, FM4, render_fm, render_fm4
 from kdeval.synth.metal import METAL, render_metal
+from kdeval.synth.hat import HAT, render_hat
+from kdeval.synth.rattle import RATTLE, render_rattle
 
 NO_CLICK = {"click": 0.0}
 # parameters that scale with pitch when a note is transposed (single source for the lab and kd-host)
 PITCH = {"osc": ["f_end"], "duffing": ["f0"], "dispersion": ["tail_f"], "cycle": ["f_start", "f_end"],
-         "modal": ["f0"], "reson": ["f0"], "fm": ["f_end"], "fm4": ["f_end"], "metal": ["f_end"]}
+         "modal": ["f0"], "reson": ["f0"], "fm": ["f_end"], "fm4": ["f_end"], "metal": ["f_end"], "hat": ["f_lo"], "rattle": ["f_lo"]}
 
 
 def case(spec, render, u):
@@ -49,7 +51,7 @@ def main(out):
     rng = np.random.default_rng(2024)
     doc = {"sr": SR, "n": N, "methods": {}}
     # the resonator bank and FM are methods here but not a kdeval fitting target (it needs an excitation)
-    for name, (spec, render) in {**EXPERIMENTS, "reson": (RESON, render_reson), "fm": (FM, render_fm), "fm4": (FM4, render_fm4), "metal": (METAL, render_metal)}.items():
+    for name, (spec, render) in {**EXPERIMENTS, "reson": (RESON, render_reson), "fm": (FM, render_fm), "fm4": (FM4, render_fm4), "metal": (METAL, render_metal), "hat": (HAT, render_hat), "rattle": (RATTLE, render_rattle)}.items():
         cases = [case(spec, render, np.full(spec.dim, 0.5))]
         for _ in range(3):
             cases.append(case(spec, render, rng.uniform(0.05, 0.95, spec.dim)))
