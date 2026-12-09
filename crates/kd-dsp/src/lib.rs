@@ -8,7 +8,7 @@ pub mod reverb;
 pub mod shaper;
 pub mod util;
 
-pub use beater::{BeaterKind, Contact, ToneFilter};
+pub use beater::{BeaterKind, BodyRing, Contact, ToneFilter};
 pub use methods::{Hit, Method, MAX_PARAMS};
 pub use reverb::{Reverb, ReverbKind, ReverbSettings};
 pub use shaper::{Shape, ShapeKind, Shaper};

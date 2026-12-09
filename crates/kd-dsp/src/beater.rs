@@ -11,7 +11,7 @@
 //! Pulse: `sin(pi (k+0.5)/len)^1.5` (Hertzian contact), normalised to unit area, so every
 //! beater delivers the same impulse and only the spectrum changes. Python reference:
 //! `experiments/kdeval/synth/beater.py`; the deterministic parts are checked in `tests/parity.rs`.
-use libm::{exp, pow, rint, sin, sqrt};
+use libm::{cos, exp, pow, rint, sin, sqrt};
 
 use crate::util::{decay_mul, Rng, TAU};
 
@@ -237,5 +237,107 @@ impl ToneFilter {
         self.z1 = crate::util::flush((1.0 - self.a) * x + self.a * self.z1);
         self.z2 = crate::util::flush((1.0 - self.a) * self.z1 + self.a * self.z2);
         x + self.mix * (self.z2 - x)
+    }
+}
+
+const RING_MODES: usize = 4;
+
+/// The beater's own ring: (Hz, T60 s, level) of four modes per beater kind, excited by the contact
+/// force. A metal ball sings at 2-9 kHz for a third of a second, a stick knocks at 0.6-5 kHz for
+/// 30 ms, felt thuds at 90-400 Hz, plastic ticks high and short. The brush has no ring (its force
+/// already is the swish). Levels were measured so that `layer = 1` gives a ring peak of about 1.
+fn ring_modes(kind: BeaterKind) -> [(f64, f64, f64); RING_MODES] {
+    match kind {
+        BeaterKind::Felt => [
+            (90.0, 0.14, 0.9),
+            (190.0, 0.09, 0.6),
+            (390.0, 0.05, 0.35),
+            (700.0, 0.03, 0.2),
+        ],
+        BeaterKind::Wood => [
+            (620.0, 0.07, 0.9),
+            (1480.0, 0.05, 0.7),
+            (2900.0, 0.03, 0.5),
+            (4700.0, 0.02, 0.3),
+        ],
+        BeaterKind::Plastic => [
+            (1800.0, 0.05, 0.8),
+            (3300.0, 0.035, 0.6),
+            (5100.0, 0.025, 0.45),
+            (7400.0, 0.02, 0.3),
+        ],
+        BeaterKind::MetalBall => [
+            (2400.0, 0.4, 0.8),
+            (3870.0, 0.32, 0.7),
+            (6720.0, 0.25, 0.55),
+            (9400.0, 0.2, 0.4),
+        ],
+        _ => [(1000.0, 0.01, 0.0); RING_MODES],
+    }
+}
+
+/// Four resonators driven by the contact force: the beater rings, not only ticks. Harder beaters
+/// ring higher and brighter, velocity lengthens and strengthens the ring.
+#[derive(Clone)]
+pub struct BodyRing {
+    on: bool,
+    c1: [f64; RING_MODES],
+    c2: [f64; RING_MODES],
+    b: [f64; RING_MODES],
+    y1: [f64; RING_MODES],
+    y2: [f64; RING_MODES],
+}
+
+impl BodyRing {
+    pub const OFF: BodyRing = BodyRing {
+        on: false,
+        c1: [0.0; RING_MODES],
+        c2: [0.0; RING_MODES],
+        b: [0.0; RING_MODES],
+        y1: [0.0; RING_MODES],
+        y2: [0.0; RING_MODES],
+    };
+
+    pub fn new(kind: BeaterKind, hardness: f64, velocity: f64, sr: f64) -> BodyRing {
+        if matches!(kind, BeaterKind::None | BeaterKind::Brush) {
+            return BodyRing::OFF;
+        }
+        let v = clamp_vel(velocity);
+        let mut r = BodyRing::OFF;
+        r.on = true;
+        for (i, (f, t60, g)) in ring_modes(kind).into_iter().enumerate() {
+            let f = (f * pow(2.0, hardness - 0.5) * (0.9 + 0.2 * v)).min(0.45 * sr);
+            let w = TAU * f / sr;
+            let rad = decay_mul(t60 * (0.6 + 0.8 * v), sr);
+            r.c1[i] = 2.0 * rad * cos(w);
+            r.c2[i] = rad * rad;
+            r.b[i] = g * sin(w) * (0.4 + 0.6 * v);
+        }
+        r
+    }
+
+    /// Still ringing audibly (the voice must outlive its elements while this holds).
+    pub fn alive(&self) -> bool {
+        self.on
+            && self
+                .y1
+                .iter()
+                .zip(&self.y2)
+                .any(|(a, b)| a.abs() > 1e-6 || b.abs() > 1e-6)
+    }
+
+    #[inline]
+    pub fn tick(&mut self, x: f64) -> f64 {
+        if !self.on {
+            return 0.0;
+        }
+        let mut s = 0.0;
+        for i in 0..RING_MODES {
+            let y = self.c1[i] * self.y1[i] - self.c2[i] * self.y2[i] + self.b[i] * x;
+            self.y2[i] = self.y1[i];
+            self.y1[i] = crate::util::flush(y);
+            s += y;
+        }
+        s
     }
 }

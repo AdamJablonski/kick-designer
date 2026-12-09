@@ -8,7 +8,7 @@ SPEC = json.loads((root / "spec/methods.json").read_text())["methods"]
 def default(m):
     return {p["name"]: (math.sqrt(p["lo"] * p["hi"]) if p["scale"] == "log" else (p["lo"] + p["hi"]) / 2) for p in SPEC[m]}
 
-def el(method, gain=1.0, delay=0.0, dur=400.0, attack=0.0, **kw):
+def el(method, gain=1.0, delay=0.0, dur=400.0, attack=0.0, pan=None, width=None, shape=None, **kw):
     d = default(method)
     for k, v in kw.items():
         assert k in d, (method, k)
@@ -16,7 +16,14 @@ def el(method, gain=1.0, delay=0.0, dur=400.0, attack=0.0, **kw):
     params = []
     for p in SPEC[method]:
         params.append(min(p["hi"], max(p["lo"], d[p["name"]])))
-    return dict(enabled=True, method=method, gain=gain, delay_ms=delay, dur_ms=dur, attack_ms=attack, params=params)
+    e = dict(enabled=True, method=method, gain=gain, delay_ms=delay, dur_ms=dur, attack_ms=attack, params=params)
+    if pan is not None:
+        e["pan"] = pan
+    if width is not None:
+        e["width"] = width
+    if shape is not None:
+        e["shape"] = dict(kind=shape[0], amount=shape[1])
+    return e
 
 def modal(f0, ratios, t60s, gains, **kw):
     kw.update({f"r{i+1}": r for i, r in enumerate(ratios)})
@@ -300,28 +307,139 @@ add("Metal · clang kick", "Sine kick with a short metal burst on top",
 # ---- industrial: a 50 t stamping press (docs/synthesis.md section 18) ------------------------
 group("Industrial press")
 FRAME = [2.76, 5.40, 8.93, 1.59, 4.1, 6.7, 10.4]   # free-plate ratios: a thick steel frame / bed
-add("Press · 50 t stamp", "Ram strikes the die: floor thump, steel frame ring, die clank, hydraulic hiss",
-    el("duffing", gain=0.9, dur=900, f0=34, zeta=0.04, nl=18, drive=2.5),
-    el("osc", gain=0.7, delay=1, dur=500, f_end=28, ratio=3.0, tau_ms=14, t60=0.6, click=0.35, click_hp=1500, click_ms=6, drive=2.0),
-    el("reson", gain=0.5, delay=2, dur=1600, **reson(70, FRAME, [1.4, 1.2, 1.0, 0.9, 0.7, 0.5, 0.4, 0.3], [1.0, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2, 0.15])),
-    el("metal", gain=0.35, delay=3, dur=700, f_end=95, ratio=1.0, tau_ms=2, t60=0.5, warp=0.5, lo=500, hi=5000, click=0.3, click_ms=12, drive=2.0),
-    master=0.55, beater=("metal ball", 0.9, 0.6, 0.6), reverb=dict(kind="hall", time=2.4, mix=0.2, damp=0.6))
-add("Press · 50 t blanking", "Punch through sheet: crack, then the snap-back of the released frame",
-    el("osc", gain=0.5, dur=60, f_end=420, ratio=1.0, tau_ms=2, t60=0.04, click=0.6, click_hp=3500, click_ms=2),
-    el("duffing", gain=0.9, delay=1, dur=700, f0=40, zeta=0.06, nl=30, drive=3.0),
-    el("reson", gain=0.45, delay=2, dur=1200, **reson(95, FRAME, [1.0, 0.9, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2], [1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1])),
-    el("metal", gain=0.3, delay=30, dur=500, f_end=150, ratio=1.0, tau_ms=2, t60=0.35, warp=0.4, lo=800, hi=7000, drive=1.8),
-    master=0.55, beater=("metal ball", 1.0, 0.7, 0.5), reverb=dict(kind="hall", time=1.8, mix=0.15, damp=0.6))
-add("Press · hydraulic descent", "Slow ram: valve hiss and pump drone building into a soft contact thud",
-    el("osc", gain=0.5, attack=60.0, dur=900, f_end=46, ratio=1.0, tau_ms=10, t60=1.2, click=0.4, click_hp=900, click_ms=30, drive=1.5),
-    el("metal", gain=0.3, attack=80.0, dur=1000, f_end=60, ratio=1.0, tau_ms=2, t60=0.9, warp=0.8, lo=400, hi=3500, click=0.3, click_ms=20, drive=1.5),
-    el("duffing", gain=0.9, delay=120, dur=800, f0=32, zeta=0.05, nl=12, drive=2.0),
-    master=0.55, reverb=dict(kind="hall", time=2.0, mix=0.15, damp=0.6))
-add("Press · forge hammer", "Drop hammer: shorter, harder, more clank, less floor",
-    el("osc", gain=0.8, dur=250, f_end=62, ratio=3.5, tau_ms=8, t60=0.3, click=0.5, click_hp=2500, click_ms=3, drive=4.0),
-    el("reson", gain=0.5, delay=1, dur=1000, **reson(130, FRAME, [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.15], [1.0, 0.8, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2])),
-    el("metal", gain=0.4, delay=1, dur=600, f_end=180, ratio=1.0, tau_ms=2, t60=0.4, warp=0.3, lo=1000, hi=9000, drive=2.0),
-    master=0.55, beater=("metal ball", 1.0, 0.8, 0.8), reverb=dict(kind="plate", time=1.4, mix=0.12, damp=0.5))
+BEAM = [1.0, 2.76, 5.40, 8.93, 13.3, 18.6, 25.0]    # free-free beam / thick plate, widely spaced
+add("Press · 50 t stamp", "Ram hits the die: 22 Hz floor boom, groaning frame, steel clank, hiss, concrete hall",
+    el("osc", gain=1.0, dur=3200, f_end=21, ratio=2.4, tau_ms=70, t60=2.8, click=0.0, drive=1.6, shape=("asym", 0.3)),
+    el("duffing", gain=0.8, dur=2200, f0=31, zeta=0.012, nl=45, drive=2.5, shape=("fold", 0.35)),
+    el("reson", gain=0.7, delay=1, dur=3000, **reson(47, FRAME, [3.2, 2.8, 2.4, 2.0, 1.7, 1.3, 1.0, 0.8], [1.0, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25])),
+    el("hat", gain=0.5, delay=2, dur=3000, f_lo=140, span=3.2, chaos=0.9, t60=2.2, damp=0.9, edge=0.15, bloom=0.7, snap=1.5, click=0.0, drive=2.2, width=0.8),
+    el("metal", gain=0.35, delay=3, dur=1200, f_end=70, ratio=1.0, tau_ms=2, t60=1.0, warp=0.7, lo=300, hi=4000, drive=2.5),
+    el("osc", gain=0.2, delay=5, dur=900, f_end=60, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=5500, click_ms=450, drive=1.0, width=1.0),
+    el("duffing", gain=0.5, delay=190, dur=1600, f0=36, zeta=0.02, nl=40, drive=2.2, shape=("fold", 0.25)),
+    el("metal", gain=0.3, delay=190, dur=700, f_end=110, ratio=1.0, tau_ms=2, t60=0.45, warp=0.5, lo=500, hi=5000, drive=2.0),
+    master=0.5, beater=("metal ball", 0.95, 0.9, 0.5), reverb=dict(kind="hall", time=5.5, mix=0.3, damp=0.55))
+add("Press · 50 t blanking", "Punch through plate: whip-crack, then the frame unloads with a groaning rebound",
+    el("osc", gain=0.5, dur=80, f_end=500, ratio=1.0, tau_ms=2, t60=0.05, click=0.7, click_hp=3000, click_ms=3, drive=2.0),
+    el("osc", gain=1.0, delay=2, dur=2800, f_end=24, ratio=2.8, tau_ms=40, t60=2.2, click=0.0, drive=1.8, shape=("asym", 0.35)),
+    el("duffing", gain=0.9, delay=1, dur=1800, f0=38, zeta=0.02, nl=55, drive=3.0, shape=("fold", 0.4)),
+    el("reson", gain=0.6, delay=2, dur=2600, **reson(62, BEAM, [2.4, 2.0, 1.8, 1.5, 1.2, 0.9, 0.7, 0.5], [1.0, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2])),
+    el("hat", gain=0.5, delay=40, attack=20, dur=2400, f_lo=220, span=3.0, chaos=1.0, t60=1.8, damp=0.8, edge=0.3, bloom=1.0, snap=0.5, click=0.0, drive=2.0, width=0.9),
+    el("metal", gain=0.3, delay=35, dur=900, f_end=130, ratio=1.0, tau_ms=2, t60=0.6, warp=0.6, lo=600, hi=6000, drive=2.0),
+    master=0.5, beater=("metal ball", 1.0, 1.0, 0.4), reverb=dict(kind="hall", time=4.5, mix=0.25, damp=0.55))
+add("Press · hydraulic descent", "Pump drone and valve hiss building for 400 ms, then a slow, massive contact",
+    el("osc", gain=0.5, attack=400.0, dur=2400, f_end=48, ratio=1.0, tau_ms=10, t60=2.0, click=0.0, drive=1.5),
+    el("osc", gain=0.25, attack=300.0, dur=1800, f_end=96, ratio=1.0, tau_ms=10, t60=1.2, click=0.0, drive=3.0, shape=("asym", 0.5)),
+    el("osc", gain=0.3, attack=5.0, dur=1800, f_end=60, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=4500, click_ms=700, drive=1.2, width=1.0),
+    el("hat", gain=0.4, attack=250.0, dur=2400, f_lo=300, span=2.5, chaos=0.8, t60=1.6, damp=0.6, edge=0.4, bloom=1.0, click=0.0, drive=1.6, width=0.7),
+    el("osc", gain=1.0, delay=430, dur=3200, f_end=20, ratio=2.5, tau_ms=80, t60=3.0, click=0.0, drive=1.5, shape=("asym", 0.3)),
+    el("duffing", gain=0.7, delay=430, dur=2200, f0=30, zeta=0.012, nl=40, drive=2.4, shape=("fold", 0.3)),
+    el("reson", gain=0.6, delay=430, dur=3000, **reson(45, FRAME, [3.0, 2.6, 2.2, 1.8, 1.5, 1.2, 0.9, 0.7], [1.0, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25])),
+    master=0.5, beater=("felt", 0.2, 0.5, 0.5), reverb=dict(kind="hall", time=6.0, mix=0.3, damp=0.5))
+add("Press · forge hammer", "Drop hammer on an anvil: bright steel strike, ringing anvil, short body",
+    el("osc", gain=0.7, dur=500, f_end=58, ratio=3.5, tau_ms=8, t60=0.4, click=0.5, click_hp=2500, click_ms=3, drive=4.0),
+    el("reson", gain=0.7, delay=1, dur=2200, **reson(150, BEAM, [1.8, 1.5, 1.2, 1.0, 0.8, 0.6, 0.5, 0.4], [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3])),
+    el("hat", gain=0.5, delay=1, dur=2200, f_lo=900, span=3.5, chaos=0.7, t60=1.6, damp=0.5, edge=0.7, bloom=0.2, snap=2.5, click=0.0, drive=2.0, width=0.6),
+    el("metal", gain=0.35, delay=1, dur=500, f_end=210, ratio=1.0, tau_ms=2, t60=0.35, warp=0.3, lo=1200, hi=9000, drive=2.0),
+    master=0.5, beater=("metal ball", 1.0, 1.0, 0.8), reverb=dict(kind="plate", time=2.2, mix=0.15, damp=0.45))
+
+# ---- hats and cymbals: the dense plate source (docs/synthesis.md section 19) ------------------
+group("Hats and cymbals")
+add("Hat · plate closed", "32-mode plate, very short: tight, bright, no pitch",
+    el("hat", gain=0.7, dur=300, f_lo=3500, span=2.3, chaos=0.8, t60=0.06, damp=0.8, edge=0.65, bloom=0.0, snap=1.5, click=0.15, click_ms=8, drive=1.8),
+    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
+add("Hat · plate pedal chick", "Closed with a foot-chick body",
+    el("hat", gain=0.7, dur=300, f_lo=2200, span=2.8, chaos=1.0, t60=0.05, damp=1.0, edge=0.4, bloom=0.0, snap=3.0, click=0.1, click_ms=5, drive=2.0),
+    el("osc", gain=0.25, dur=50, f_end=300, ratio=1.0, tau_ms=2, t60=0.03, click=0.4, click_hp=1500, click_ms=6),
+    beater=("plastic", 0.8, 0.4, 1.0), reverb=dict(kind="off"))
+add("Hat · plate half-open", "Sizzling half-open: slower decay with a swelling shimmer",
+    el("hat", gain=0.7, dur=900, f_lo=3200, span=2.5, chaos=0.9, t60=0.35, damp=0.7, edge=0.6, bloom=0.5, snap=1.0, click=0.1, click_ms=20, drive=1.8),
+    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
+add("Hat · plate open", "Long open hat: dense, washy, decays high-first",
+    el("hat", gain=0.7, dur=1800, f_lo=3000, span=2.6, chaos=1.0, t60=0.9, damp=0.8, edge=0.6, bloom=0.4, snap=0.8, click=0.08, click_ms=30, drive=1.6),
+    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
+add("Hat · plate ride", "Ride: low bell body plus a long wash",
+    el("hat", gain=0.7, dur=2500, f_lo=1800, span=3.0, chaos=0.6, t60=1.7, damp=0.9, edge=0.45, bloom=0.3, snap=1.5, click=0.0, drive=1.4),
+    el("reson", gain=0.3, dur=1500, **reson(580, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [1.2, 1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2], [1.0, 0.7, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15])),
+    beater=("plastic", 0.9, 0.5, 1.0), reverb=dict(kind="plate", time=1.6, mix=0.08, damp=0.5))
+add("Hat · plate crash", "Crash: wide span, strong bloom, long tail",
+    el("hat", gain=0.6, dur=3500, f_lo=1100, span=3.8, chaos=1.0, t60=2.3, damp=0.9, edge=0.5, bloom=1.0, snap=2.0, click=0.15, click_ms=40, drive=1.8, width=0.7),
+    beater=("plastic", 0.7, 0.4, 1.0), reverb=dict(kind="plate", time=2.0, mix=0.1, damp=0.5))
+add("Hat · plate splash", "Small thin cymbal: high, fast bloom",
+    el("hat", gain=0.65, dur=1300, f_lo=4200, span=2.2, chaos=1.0, t60=0.55, damp=0.7, edge=0.7, bloom=0.8, snap=2.0, click=0.1, click_ms=25, drive=1.8),
+    beater=("plastic", 1.0, 0.3, 1.0), reverb=dict(kind="off"))
+add("Hat · soft-mallet gong", "Low plate struck with felt: the beater decides everything",
+    el("hat", gain=0.7, dur=3500, f_lo=260, span=2.8, chaos=0.5, t60=2.4, damp=0.6, edge=0.2, bloom=0.8, snap=0.0, click=0.0, drive=1.3, width=0.6),
+    beater=("felt", 0.3, 0.6, 1.0), reverb=dict(kind="hall", time=3.0, mix=0.12, damp=0.5))
+add("Hat · 808 + plate", "Square cluster for the chick, plate for the air",
+    el("metal", gain=0.35, dur=200, f_end=205, ratio=1.0, tau_ms=2, t60=0.08, warp=0.0, lo=4000, hi=12000, drive=1.5),
+    el("hat", gain=0.5, dur=400, f_lo=5000, span=1.8, chaos=1.0, t60=0.12, damp=0.6, edge=0.8, bloom=0.0, snap=1.0, click=0.2, click_ms=10, drive=1.8),
+    beater=("plastic", 0.7, 0.3, 1.0), reverb=dict(kind="off"))
+
+# ---- foley and sound design: found sounds, mostly out of the plate and cluster sources ---------
+group("Foley and found sounds")
+add("Foley · anvil", "Steel anvil struck with a hammer",
+    el("hat", gain=0.7, dur=2500, f_lo=700, span=3.2, chaos=0.5, t60=1.8, damp=0.4, edge=0.55, bloom=0.0, snap=3.0, click=0.0, drive=1.8),
+    el("reson", gain=0.6, dur=2200, **reson(420, BEAM, [1.6, 1.4, 1.2, 1.0, 0.8, 0.6, 0.5, 0.4], [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3])),
+    beater=("metal ball", 1.0, 1.0, 0.7), reverb=dict(kind="room", time=0.8, mix=0.1, damp=0.5))
+add("Foley · garbage can lid", "Thin sheet-metal lid dropped on concrete: wobble then rattle",
+    el("hat", gain=0.7, dur=2200, f_lo=380, span=3.4, chaos=1.0, t60=1.3, damp=0.7, edge=0.5, bloom=0.3, snap=3.0, click=0.1, click_ms=15, drive=2.2, width=0.5),
+    el("metal", gain=0.3, delay=90, dur=500, f_end=180, ratio=1.0, tau_ms=2, t60=0.3, warp=0.6, lo=800, hi=7000, drive=2.0),
+    el("metal", gain=0.2, delay=160, dur=400, f_end=200, ratio=1.0, tau_ms=2, t60=0.22, warp=0.6, lo=800, hi=7000, drive=2.0),
+    beater=("plastic", 0.8, 0.5, 1.0), reverb=dict(kind="room", time=1.0, mix=0.12, damp=0.4))
+add("Foley · steel pipe", "Hollow pipe: tube modes and a long dull ring",
+    el("reson", gain=0.9, dur=3000, **reson(240, [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], [1.8, 1.6, 1.4, 1.2, 1.0, 0.8, 0.7, 0.6], [1.0, 0.7, 0.5, 0.45, 0.4, 0.3, 0.25, 0.2])),
+    el("hat", gain=0.3, dur=1500, f_lo=1500, span=2.0, chaos=0.4, t60=0.5, damp=0.5, edge=0.7, snap=2.0, click=0.0, drive=1.5),
+    beater=("metal ball", 0.8, 0.8, 0.8), reverb=dict(kind="hall", time=2.5, mix=0.12, damp=0.5))
+add("Foley · glass shatter", "Crack, bright fall, then tinkling fragments",
+    el("hat", gain=0.5, dur=1800, f_lo=5500, span=1.8, chaos=1.0, t60=0.7, damp=0.4, edge=0.9, bloom=0.3, snap=3.5, click=0.3, click_ms=60, drive=2.5, width=1.0),
+    el("hat", gain=0.3, delay=120, dur=900, f_lo=6500, span=1.4, chaos=1.0, t60=0.25, damp=0.4, edge=0.9, snap=3.0, click=0.1, click_ms=10, drive=2.0, pan=-0.4),
+    el("hat", gain=0.25, delay=210, dur=700, f_lo=7500, span=1.2, chaos=1.0, t60=0.18, damp=0.4, edge=0.9, snap=3.0, click=0.1, click_ms=10, drive=2.0, pan=0.5),
+    el("hat", gain=0.2, delay=330, dur=600, f_lo=6000, span=1.6, chaos=1.0, t60=0.15, damp=0.4, edge=0.9, snap=3.0, click=0.05, click_ms=10, drive=2.0, pan=0.2),
+    beater=("plastic", 1.0, 0.6, 1.0), reverb=dict(kind="room", time=0.9, mix=0.1, damp=0.3))
+add("Foley · steel door slam", "Heavy door in a concrete corridor: boom, latch clank, ringing leaf",
+    el("osc", gain=1.0, dur=1800, f_end=32, ratio=3.0, tau_ms=30, t60=1.4, click=0.4, click_hp=300, click_ms=40, drive=2.0),
+    el("hat", gain=0.5, delay=2, dur=2200, f_lo=190, span=3.2, chaos=0.8, t60=1.6, damp=0.9, edge=0.3, bloom=0.5, snap=2.0, click=0.0, drive=2.2, width=0.7),
+    el("metal", gain=0.45, delay=60, dur=500, f_end=240, ratio=1.0, tau_ms=2, t60=0.25, warp=0.2, lo=1500, hi=9000, drive=2.0),
+    beater=("felt", 0.7, 0.6, 0.6), reverb=dict(kind="hall", time=3.2, mix=0.22, damp=0.45))
+add("Foley · chain drop", "Chain falling onto steel: staggered clanks of random pitch",
+    *[el("metal", gain=0.35 - 0.02 * i, delay=d, dur=450, f_end=f, ratio=1.0, tau_ms=2, t60=0.28, warp=0.4, lo=1000 + 80 * i, hi=8000, drive=2.0, pan=(-0.5 if i % 2 else 0.5))
+      for i, (d, f) in enumerate([(0, 230), (38, 190), (71, 260), (96, 210), (118, 300), (136, 240), (151, 280), (163, 320)])],
+    beater=("plastic", 0.9, 0.4, 1.0), reverb=dict(kind="room", time=1.0, mix=0.12, damp=0.4))
+add("Foley · rusty hinge", "Slow metallic squeal: a chaotic FM wobble on a plate",
+    el("fm4", gain=0.4, attack=60.0, dur=1800, f_end=520, ratio=1.0, tau_ms=300, t60=1.5, algo=3, r2=2.41, r3=3.17, r4=0.5, i2=3.0, i3=2.0, i4=2.5, d2=900, d3=500, d4=700, fb=0.6, click=0.0, drive=3.0),
+    el("hat", gain=0.4, attack=40.0, dur=1800, f_lo=900, span=2.0, chaos=1.0, t60=1.4, damp=0.3, edge=0.6, bloom=1.0, snap=0.0, click=0.2, click_ms=200, drive=2.5),
+    master=0.5, reverb=dict(kind="room", time=1.2, mix=0.15, damp=0.4))
+add("Foley · boiler tank", "Steel tank hit from inside: very low plate modes, long boom, no brightness",
+    el("duffing", gain=0.9, dur=3200, f0=44, zeta=0.015, nl=25, drive=2.0),
+    el("hat", gain=0.7, dur=3200, f_lo=95, span=2.6, chaos=0.7, t60=2.6, damp=0.5, edge=0.1, bloom=0.8, snap=0.5, click=0.0, drive=2.0, width=0.8),
+    el("reson", gain=0.5, dur=3000, **reson(78, FRAME, [3.0, 2.8, 2.5, 2.2, 1.9, 1.5, 1.1, 0.8], [1.0, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25])),
+    beater=("felt", 0.3, 0.5, 0.5), master=0.55, reverb=dict(kind="hall", time=4.0, mix=0.25, damp=0.6))
+add("Foley · bowed saw", "Musical saw bent into S-curve: pitched glassy partials, slow swell",
+    el("reson", gain=0.7, attack=5.0, dur=3200, **reson(520, [2.0, 3.01, 4.02, 5.04, 6.08, 7.15, 8.3], [2.5, 2.0, 1.6, 1.3, 1.0, 0.8, 0.6, 0.5], [1.0, 0.45, 0.3, 0.2, 0.15, 0.1, 0.08, 0.06])),
+    el("fm", gain=0.15, attack=300.0, dur=3000, f_end=520, ratio=1.0, tau_ms=2, t60=2.5, mod_ratio=1.003, index=1.5, index_ms=800, fb=0.0, drive=1.0),
+    beater=("brush", 0.5, 0.6, 0.8), reverb=dict(kind="hall", time=3.0, mix=0.2, damp=0.4))
+add("Foley · bouncing ball", "Steel ball bouncing to rest: gaps shrink geometrically, each bounce rings",
+    el("rattle", gain=0.7, dur=2500, rate=5, accel=0.78, jitter=0.0, f_lo=900, f_span=0.3, hit_t60=0.08, amp_var=0.0, t60=1.6, drive=1.5),
+    el("osc", gain=0.3, dur=1500, f_end=80, ratio=1.0, tau_ms=2, t60=0.4, click=0.0, drive=1.0),
+    beater=("metal ball", 0.8, 0.3, 1.0), reverb=dict(kind="room", time=0.9, mix=0.12, damp=0.4))
+add("Foley · gravel pour", "Dense random pebbles that thin out",
+    el("rattle", gain=0.5, dur=2500, rate=260, accel=1.003, jitter=1.0, f_lo=1500, f_span=2.5, hit_t60=0.012, amp_var=0.9, t60=1.4, drive=2.0, width=1.0),
+    reverb=dict(kind="room", time=0.8, mix=0.08, damp=0.4))
+add("Foley · rattling can", "A can rolling on its edge: a slow irregular rattle",
+    el("rattle", gain=0.6, dur=3000, rate=22, accel=0.99, jitter=0.7, f_lo=700, f_span=1.2, hit_t60=0.09, amp_var=0.6, t60=2.2, drive=2.0),
+    el("hat", gain=0.3, dur=2500, f_lo=500, span=2.0, chaos=0.9, t60=0.9, damp=0.6, edge=0.4, bloom=0.2, snap=1.0, click=0.0, drive=1.6),
+    beater=("plastic", 0.5, 0.3, 1.0), reverb=dict(kind="room", time=1.0, mix=0.1, damp=0.4))
+add("Foley · coin spin", "Coin settling on a table: accelerating chatter that ends in a buzz",
+    el("rattle", gain=0.6, dur=2500, rate=9, accel=0.84, jitter=0.0, f_lo=2400, f_span=0.15, hit_t60=0.05, amp_var=0.2, t60=1.8, drive=1.8),
+    reverb=dict(kind="room", time=0.6, mix=0.08, damp=0.4))
+add("Foley · chain on concrete", "Heavy chain dragged: dense clanks of different links",
+    el("rattle", gain=0.5, dur=2500, rate=48, accel=1.0, jitter=0.9, f_lo=500, f_span=2.2, hit_t60=0.07, amp_var=0.7, t60=1.6, drive=2.5, width=0.8),
+    el("metal", gain=0.15, dur=2000, f_end=160, ratio=1.0, tau_ms=2, t60=0.9, warp=0.5, lo=700, hi=6000, drive=2.0),
+    reverb=dict(kind="hall", time=2.2, mix=0.15, damp=0.5))
+add("Foley · steam release", "Pressure venting: a swelling high noise hiss with a metallic whistle edge",
+    el("osc", gain=0.5, attack=5.0, dur=2500, f_end=50, ratio=1.0, tau_ms=2, t60=0.05, click=0.6, click_hp=6000, click_ms=1200, drive=1.2, width=1.0),
+    el("hat", gain=0.3, attack=200.0, dur=2500, f_lo=6000, span=1.5, chaos=1.0, t60=1.5, damp=0.2, edge=0.9, bloom=1.0, click=0.3, click_ms=900, drive=1.8, width=1.0),
+    master=0.5, reverb=dict(kind="room", time=1.5, mix=0.18, damp=0.3))
 
 # ---- hybrid stacks: several methods in one voice ----------------------------------------------
 group("Hybrid stacks")

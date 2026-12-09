@@ -28,9 +28,11 @@ pub enum Method {
     Fm = 6,
     Fm4 = 7,
     Metal = 8,
+    Hat = 9,
+    Rattle = 10,
 }
 
-pub const METHODS: [Method; 9] = [
+pub const METHODS: [Method; 11] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -40,6 +42,8 @@ pub const METHODS: [Method; 9] = [
     Method::Fm,
     Method::Fm4,
     Method::Metal,
+    Method::Hat,
+    Method::Rattle,
 ];
 
 impl Method {
@@ -57,10 +61,12 @@ impl Method {
             "fm",
             "fm4",
             "metal",
+            "hat",
+            "rattle",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 24, 11, 18, 10][self as usize]
+        [8, 7, 9, 25, 22, 24, 11, 18, 10, 11, 9][self as usize]
     }
 }
 
@@ -675,6 +681,171 @@ impl Metal {
     }
 }
 
+// ----------------------------------------------------------------------------- hat
+const N_PLATE: usize = 32;
+
+/// Dense inharmonic plate: 32 resonators on a jittered log lattice, driven by the contact force
+/// (a unit impulse without a beater). Params: f_lo, span, chaos, t60, damp, edge, bloom, snap,
+/// click, click_ms, drive. Mirrors `experiments/kdeval/synth/hat.py` (same integer LCG).
+#[derive(Clone)]
+struct Hat {
+    c1: [f64; N_PLATE],
+    c2: [f64; N_PLATE],
+    b: [f64; N_PLATE],
+    y1: [f64; N_PLATE],
+    y2: [f64; N_PLATE],
+    /// Swell: `rem` is the part of the swell still to come (1 -> 0), `keep` its per-sample factor.
+    rem: [f64; N_PLATE],
+    keep: [f64; N_PLATE],
+    norm: f64,
+    snap: f64,
+    snap_env: f64,
+    snap_mul: f64,
+}
+
+impl Hat {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut h = Hat {
+            c1: [0.0; N_PLATE],
+            c2: [0.0; N_PLATE],
+            b: [0.0; N_PLATE],
+            y1: [0.0; N_PLATE],
+            y2: [0.0; N_PLATE],
+            rem: [1.0; N_PLATE],
+            keep: [0.0; N_PLATE],
+            norm: 0.0,
+            snap: p[7],
+            snap_env: 1.0,
+            snap_mul: exp(-1.0 / (0.002 * sr)),
+        };
+        let mut s: u32 = 12345;
+        let mut energy = 0.0;
+        for k in 0..N_PLATE {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            let ja = s as f64 / 4294967296.0;
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            let gb = s as f64 / 4294967296.0;
+            let pos = ((k as f64 + (ja - 0.5) * p[2] * 2.4) / (N_PLATE - 1) as f64).clamp(0.0, 1.0);
+            let f = (p[0] * libm::exp2(p[1] * pos)).min(0.45 * sr);
+            let t60 = (p[3] * libm::pow(p[0] / f, p[4])).max(0.004);
+            let g = (0.35 + 0.65 * gb) * libm::pow(f / p[0], p[5] - 0.5);
+            let w = TAU * f / sr;
+            let rad = decay_mul(t60, sr);
+            h.c1[k] = 2.0 * rad * cos(w);
+            h.c2[k] = rad * rad;
+            h.b[k] = g * sin(w);
+            let tau = p[6] * 0.03 * pos;
+            h.keep[k] = if tau <= 0.0 {
+                0.0
+            } else {
+                exp(-1.0 / (tau * sr))
+            };
+            energy += g * g;
+        }
+        h.norm = 1.5 / libm::sqrt(energy);
+        h
+    }
+    #[inline]
+    fn tick(&mut self, x: f64) -> f64 {
+        let mut s = 0.0;
+        for k in 0..N_PLATE {
+            let y = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k] + self.b[k] * x;
+            self.y2[k] = self.y1[k];
+            self.y1[k] = flush(y);
+            self.rem[k] *= self.keep[k];
+            s += y * (1.0 - self.rem[k]);
+        }
+        let out = s * self.norm * (1.0 + self.snap * self.snap_env);
+        self.snap_env *= self.snap_mul;
+        out
+    }
+}
+
+// --------------------------------------------------------------------------- rattle
+const N_RATTLE: usize = 16;
+
+/// Stream of micro-impacts (bouncing ball, gravel, chain, rattling can). Params: rate, accel,
+/// jitter, f_lo, f_span, hit_t60, amp_var, t60, drive. Mirrors `experiments/kdeval/synth/rattle.py`
+/// (same integer LCG, so the stream is identical).
+#[derive(Clone)]
+struct Rattle {
+    sr: f64,
+    p: [f64; 9],
+    seed: u32,
+    next: f64,
+    gap: f64,
+    voice: usize,
+    i: f64,
+    c1: [f64; N_RATTLE],
+    c2: [f64; N_RATTLE],
+    b: [f64; N_RATTLE],
+    y1: [f64; N_RATTLE],
+    y2: [f64; N_RATTLE],
+    amp: f64,
+    amp_mul: f64,
+}
+
+impl Rattle {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut q = [0.0; 9];
+        q.copy_from_slice(&p[..9]);
+        Rattle {
+            sr,
+            p: q,
+            seed: 987654321,
+            next: 0.0,
+            gap: sr / p[0],
+            voice: 0,
+            i: 0.0,
+            c1: [0.0; N_RATTLE],
+            c2: [0.0; N_RATTLE],
+            b: [0.0; N_RATTLE],
+            y1: [0.0; N_RATTLE],
+            y2: [0.0; N_RATTLE],
+            amp: 1.0,
+            amp_mul: decay_mul(p[7], sr),
+        }
+    }
+    #[inline]
+    fn rnd(&mut self) -> f64 {
+        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        self.seed as f64 / 4294967296.0
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let mut hit = [false; N_RATTLE];
+        while self.i >= self.next && self.gap >= 2.0 {
+            let f = (self.p[3] * libm::exp2(self.p[4] * self.rnd())).min(0.45 * self.sr);
+            let a = 1.0 - self.p[6] * self.rnd();
+            let w = TAU * f / self.sr;
+            let rad = decay_mul(self.p[5], self.sr);
+            let v = self.voice;
+            self.c1[v] = 2.0 * rad * cos(w);
+            self.c2[v] = rad * rad;
+            self.b[v] = a * sin(w);
+            self.y1[v] = 0.0;
+            self.y2[v] = 0.0;
+            hit[v] = true;
+            self.voice = (v + 1) % N_RATTLE;
+            let j = 1.0 + self.p[2] * (self.rnd() - 0.5) * 2.0;
+            self.next += self.gap * j;
+            self.gap *= self.p[1];
+        }
+        let mut s = 0.0;
+        for k in 0..N_RATTLE {
+            let x = if hit[k] { 1.0 } else { 0.0 };
+            let y = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k] + self.b[k] * x;
+            self.y2[k] = self.y1[k];
+            self.y1[k] = flush(y);
+            s += y;
+        }
+        self.i += 1.0;
+        let out = s * self.amp;
+        decay(&mut self.amp, self.amp_mul);
+        out
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -689,6 +860,8 @@ enum Src {
     Fm(Fm),
     Fm4(Fm4),
     Metal(Metal),
+    Hat(Hat),
+    Rattle(Rattle),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -720,7 +893,9 @@ impl Hit {
             | Method::Reson
             | Method::Fm
             | Method::Fm4
-            | Method::Metal => 1.0,
+            | Method::Metal
+            | Method::Hat
+            | Method::Rattle => 1.0,
         }
     }
 
@@ -770,12 +945,26 @@ impl Hit {
                 Click::new(p[7], p[8], 3000.0, sr, seed),
                 p[9],
             ),
+            // the plate is driven by the contact force; its own hiss comes from the click
+            Method::Hat => (
+                Src::Hat(Hat::new(p, sr)),
+                Click::new(p[8], p[9], 7000.0, sr, seed),
+                p[10],
+            ),
+            Method::Rattle => (Src::Rattle(Rattle::new(p, sr)), Click::off(), p[8]),
         };
         Hit {
             src,
             click,
             drive,
             age: 0,
+        }
+    }
+
+    /// Beater coupling: a harder or faster strike overdrives the source more (a softer one less).
+    pub fn scale_drive(&mut self, s: f64) {
+        if self.drive > 0.0 {
+            self.drive = (self.drive * s).clamp(0.3, 12.0);
         }
     }
 
@@ -797,6 +986,8 @@ impl Hit {
             Src::Fm(s) => s.tick(),
             Src::Fm4(s) => s.tick(),
             Src::Metal(s) => s.tick(),
+            Src::Hat(s) => s.tick(exc),
+            Src::Rattle(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();

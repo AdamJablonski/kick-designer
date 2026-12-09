@@ -2226,20 +2226,117 @@ drive`. Reference: `experiments/kdeval/synth/metal.py`; Rust `Metal` in `crates/
 checked against `spec/golden.json`. Presets: group "Metal cluster". The squares are naive (aliased);
 the band-pass hides most of it, and the aliasing is part of the sound of the original circuit.
 
-## 18. Industrial press, 50 t (presets, no new method)
+## 18. Industrial press, 50 t (presets)
 
-A stamping press hit is four overlapping events, each already covered by an existing source:
+A stamping press hit is several overlapping events, each covered by a source:
 
 | physical event | model | why |
 |----------------|-------|-----|
-| ram and bed compressing the floor / foundation | `duffing` at 32–40 Hz with high drive | a heavy, slightly nonlinear low resonance; the stiffening spring gives the "thud with a bend" |
-| contact transient (steel on steel, sheet shearing) | `osc` click (HP 1.5–3.5 kHz) and a beater layer ("metal ball", hard) | short broadband impact |
-| frame and bed ringing | `reson` bank at 70–130 Hz with free-plate ratios (1, 2.76, 5.40, 8.93, …) and 0.3–1.4 s decays | a thick steel plate rings inharmonically and long at the bottom, shorter above |
-| die / tooling clank, hydraulic hiss | `metal` (section 17), low `f_end`, warp 0.3–0.8, band 0.5–7 kHz | dense atonal metal without a pitch |
+| ram and bed pressing the foundation | `osc` at 20-24 Hz with a slow drop (2-3 s T60) and asymmetric shaping, plus `duffing` at 30-38 Hz (zeta 0.012, high nonlinearity, fold shaper) | the "depth": most of the energy sits below 40 Hz (measured: 67 % of the energy under 40 Hz, 23 % at 40-120 Hz) and rings for seconds; the stiffening spring bends the pitch |
+| steel frame and bed ringing | `reson` at 45-62 Hz with free-plate or free-beam ratios, 0.25-3.2 s decays | thick steel is inharmonic and long at the bottom |
+| frame groan and sheet-metal mass | `hat` at 140-220 Hz, span 3 octaves, chaos 0.9-1.0, damp 0.8-0.9, bloom 0.7-1.0, width | a dense low cloud of plate modes that swells and darkens: the "industrial" body |
+| die / tooling clank | `metal` at 70-210 Hz, warp 0.5-0.7 | dense atonal metal |
+| hydraulics | long high-passed noise (`osc` click, 450-700 ms), `hat` with `bloom` 1 | valve hiss |
+| the building | hall reverb 4.5-6 s, mix 0.25-0.3, and a hard "metal ball" beater with layer 0.9 | concrete space, plus the beater's 2-9 kHz ring (section 20) |
 
-Presets (group "Industrial press"): **50 t stamp** (the full chain), **50 t blanking** (crack first,
-frame snap-back and a late clank 30 ms later), **hydraulic descent** (slow ram: 60–120 ms attack,
-valve noise building into a soft thud), **forge hammer** (harder, shorter, more clank, less floor).
-A larger press means lower `f0` and longer frame decay times; scale the `duffing` and `reson` `f0`
-down and `t60` up. At these frequencies the sound lives below 150 Hz: check on speakers that can
-play 30 Hz, and keep the output limiter in mind (master 0.55).
+Presets (group "Industrial press"): **50 t stamp** (full chain with a second, smaller rebound 190 ms later),
+**50 t blanking** (crack, then frame rebound), **hydraulic descent** (400 ms of pump drone and hiss, then a
+slow contact), **forge hammer** (bright steel strike, ringing anvil). A bigger press: scale the `osc`,
+`duffing` and `reson` `f0` down and the decays up. The tools: `experiments/tools/audition.py "Press"` renders
+presets with `kd-render` and prints peak, time to -40 dB and the energy per band.
+
+## 19. Dense plate source: `hat`
+
+The `metal` cluster (section 17) is dense but static: all six squares decay together and nothing darkens.
+A real hat or cymbal is a thin plate: hundreds of modes whose density grows with frequency, whose high modes
+die first, and which are excited by a contact that is not a click. `hat` models exactly that
+(`experiments/kdeval/synth/hat.py`, Rust `Hat`):
+
+* 32 two-pole resonators on a log-spaced lattice of `span` octaves above `f_lo`, each moved by a deterministic
+  jitter (`chaos`, integer LCG: identical in Python and Rust);
+* T60 per mode = `t60 * (f_lo / f) ^ damp` (high modes die first: the sound darkens like a real plate);
+* level per mode skewed by `edge` (0 = a hit on the bell: low modes; 1 = the edge: high modes);
+* `bloom`: each mode swells in over up to 30 ms, higher ones later (the crash shimmer);
+* `snap`: a 2 ms boost of the contact; `click`: high-passed noise (7 kHz) for the stick's air;
+* the resonators are driven by the **beater's contact force** (a unit impulse without a beater): a plastic
+  or metal-ball beater makes a bright hat, a felt beater a dull gong. A wood stick is too soft for a
+  closed hat (its pulse is a low-pass; 98 % of the energy falls under 3 kHz), so the hat presets use
+  hard plastic.
+
+With `f_lo` 150-300 Hz, a wide `span` and a long `t60` the same source is sheet metal, garbage-can lids,
+tanks, glass (high, short, `edge` 0.9). Presets: group "Hats and cymbals" (closed, pedal, half-open, open, ride,
+crash, splash, soft-mallet gong, 808 + plate).
+
+## 20. Beater influence
+
+The beater used to touch the sound only through the contact force (resonator elements), a quiet tick and
+a tone filter, so on most methods it was almost inaudible. Three additions:
+
+* **Beater ring (`BodyRing`)**: four resonators per beater, driven by the contact force and scaled by `layer`
+  (`RING_GAIN` 2). Metal ball: 2.4 / 3.9 / 6.7 / 9.4 kHz, 0.2-0.4 s; wood stick: 0.6 / 1.5 / 2.9 / 4.7 kHz, 20-70 ms;
+  plastic: 1.8-7.4 kHz, 20-50 ms; felt: 90-700 Hz thud. Hardness raises the ring frequencies by `2^(h-0.5)`,
+  velocity lengthens and strengthens it. A voice stays alive while the ring is audible (the cut used to
+  depend on the block size; a test checks block-size independence).
+* **Drive coupling**: each element's output drive is scaled by `2^(c (1.5 (hardness-0.5) + (velocity-0.8)))`
+  with `c = min(1, 2 layer)`: a hard, fast strike overdrives the source more, a soft one less.
+* **Hat source** driven by the contact force (above).
+
+## 21. Weaknesses of the current methods and what to do about them
+
+`experiments/clang/audit.py` draws random parameters inside each method's range, renders through the Rust engine
+and measures peaks (richness), inharmonicity, dominance of one partial, `evolve` (spectral centroid early /
+late: real objects darken, > 1.3), `beat` (3-40 Hz amplitude modulation in the late 1-8 kHz band: beating of
+close modes), the share of draws still ringing at 400 ms, and noisiness (flatness at 200-500 ms). 16 draws each:
+
+| method | peaks | inharm | dom | evolve | beat | rings | noisy | clang |
+|--------|------:|-------:|----:|-------:|-----:|------:|------:|------:|
+| osc | 1 | 0.02 | 0.81 | 0.24 | 0.41 | 0.44 | 0.44 | 0.00 |
+| duffing | 1 | 0.02 | 0.72 | 1.26 | 0.91 | 0.31 | 0.45 | 0.00 |
+| dispersion | 4 | 0.05 | 0.72 | 0.59 | - | 0.00 | 0.40 | 0.00 |
+| cycle | 5 | 0.15 | 0.75 | 0.55 | 0.60 | 0.31 | 0.52 | 0.00 |
+| modal | 3 | 0.15 | 0.83 | 0.41 | 0.14 | 0.75 | 0.29 | 0.00 |
+| reson | 4 | 0.19 | 0.78 | 0.73 | 0.03 | 0.88 | 0.22 | 0.00 |
+| fm | 56 | 0.15 | 0.58 | 2.27 | 0.51 | 0.25 | 0.33 | 0.00 |
+| fm4 | 63 | 0.18 | 0.48 | 2.33 | 0.11 | 0.25 | 0.19 | 0.02 |
+| metal | 322 | 0.24 | 0.14 | 0.89 | 0.07 | 0.19 | 0.37 | 0.03 |
+| hat | 34 | 0.23 | 0.28 | 1.56 | 0.05 | 0.25 | 0.14 | 0.04 |
+| rattle | 159 | 0.25 | 0.34 | 0.68 | 2.50 | 0.44 | 0.21 | 0.09 |
+
+Weaknesses (from the table and from listening to what the presets do), with the improvement each suggests:
+
+1. **Too few partials in the physical-modelling methods.** `modal` (6 modes) and `reson` (8) have 3-4 peaks and one
+   dominant partial: bar/bell-like, never plate-like or "wooden-box". *Improve*: a mode-cloud option (the `hat` lattice
+   with per-mode level from a physical law), or raising `N_MODES` with a smooth parametrisation (spacing law + decay
+   law) instead of 22 free numbers.
+2. **No beating.** `reson` (0.03), `hat` (0.05), `metal` (0.07): real plates and bells have near-degenerate mode pairs
+   (a crack, an asymmetry) that beat at 1-15 Hz, which is a large part of "realistic". *Improve*: doublets: each mode
+   becomes two resonators detuned by `d` Hz (`doublet` parameter), with independent decay. Cost doubles, realism gain is large.
+3. **Brightness does not evolve everywhere.** `metal` (0.89) and `osc` do not darken. *Improve*: frequency-dependent decay
+   in `metal` (per-oscillator band-pass sweeping down, or a decaying low-pass cutoff); an exponential `tone_decay` on `osc`.
+4. **Every hit is identical.** Same parameters give the same samples, the "machine-gun" effect. *Improve*: per-hit
+   humanisation seeded by the voice (mode frequencies +-0.1-0.5 %, level +-1 dB, `chaos`), a `variation` knob on the plate
+   and cluster sources; `seq` could also add a round-robin of two or three variants.
+5. **No noise-like sustained texture** except the click burst: friction, hiss, rustle, wind, scraping cannot be made.
+   *Improve*: a stochastic source: noise through a modal bank or an STFT-shaped spectrum with an envelope follower of
+   its own, "granular" textures from the `rattle` stream with much higher rates, and a bowed/friction excitation
+   (stick-slip) for squeals and groans.
+6. **Excitation is only an impulse or a contact pulse.** Real hits have sustained contact, bounces, scrapes and
+   re-strikes (the flam of a stick on a ride). *Improve*: contact models (Hertz with a restitution bounce) as a general
+   excitation shared by all resonant sources; `rattle` is the first step (random re-strikes), the next is a coupled
+   stick-plate system.
+7. **No nonlinearity in the resonators.** Real cymbals shift pitch with amplitude (tension modulation) and spread
+   energy upward over time (wave turbulence, the crash "bloom"); `hat` fakes the swell with a per-mode ramp. *Improve*:
+   a weak amplitude-dependent frequency shift per mode (cubic-ish), or a nonlinear coupling between neighbouring modes
+   (a small waveshaper between mode groups).
+8. **FM sources are the only dense ones but are all-or-nothing**: `fm`/`fm4` have 56-63 peaks but also the highest
+   dominance of the carrier and an unnatural clean/dirty switch with the index. *Improve*: inharmonic ratio presets drawn
+   from physical lattices (plate, bar, bell) and index envelopes tied to the amplitude envelope (brightness follows level).
+9. **Dry mono-ish sources.** All resonant sources are mono sums; a plate sounds different at the two ears.
+   *Improve*: a per-mode pan or phase spread (a free decorrelation: modes alternate between channels), as in `width`
+   but per mode.
+10. **The beater's spectrum is fixed by the table.** Section 20's ring has constants per kind; *Improve*: let the user
+    edit the four ring modes (a miniature `reson` for the beater) and add a bounce/flam amount.
+
+Implemented from this list in this round: the dense plate source (1), per-mode swell and decay law (3, 7 partly), the
+random re-strike stream (5, 6 partly), and the stronger beater (10 partly). Next in line by value: doublets (2),
+per-hit humanisation (4), per-mode stereo (9).

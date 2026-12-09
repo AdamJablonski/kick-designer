@@ -9,10 +9,10 @@
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
-    BeaterKind, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
+    BeaterKind, BodyRing, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
     ToneFilter, MAX_PARAMS,
 };
-use libm::{cos, exp, log10, tanh};
+use libm::{cos, exp, log10, pow, tanh};
 
 pub mod layout;
 
@@ -130,6 +130,7 @@ struct Voice {
     contact: Contact,
     tone: ToneFilter,
     tone_r: ToneFilter,
+    ring: BodyRing,
     layer: f64,
     /// Choke group (0 = none); a new hit in the same group fades this voice out.
     choke: u8,
@@ -161,12 +162,18 @@ const IDLE: Voice = Voice {
     contact: Contact::IDLE,
     tone: ToneFilter::OFF,
     tone_r: ToneFilter::OFF,
+    ring: BodyRing::OFF,
     layer: 0.0,
     choke: 0,
     releasing: false,
     rel: 1.0,
     level: 0.0,
 };
+
+/// How loud the beater's own ring is relative to its tick at the same `layer`.
+/// A ringing beater never keeps a voice alive longer than this many samples (about 10 s at 48 kHz).
+const MAX_VOICE_AGE: usize = 480_000;
+const RING_GAIN: f64 = 2.0;
 
 const COMP_THRESH_DB: f64 = -3.0;
 const COMP_KNEE_DB: f64 = 6.0;
@@ -308,6 +315,7 @@ impl Engine {
         voice.contact = Contact::new(b.kind, b.hardness, velocity, sr, self.seed >> 11);
         voice.tone = ToneFilter::new(b.kind, b.hardness, velocity, b.tone, sr);
         voice.tone_r = voice.tone.clone();
+        voice.ring = BodyRing::new(b.kind, b.hardness, velocity, sr);
         voice.choke = self.choke;
         voice.releasing = false;
         voice.rel = 1.0;
@@ -320,6 +328,13 @@ impl Engine {
         voice.active = true;
         voice.started = self.clock;
         voice.age = 0;
+        // beater coupling into every source: harder / faster strikes overdrive it more
+        let couple = if b.kind == BeaterKind::None {
+            0.0
+        } else {
+            (b.layer * 2.0).clamp(0.0, 1.0)
+        };
+        let drive_scale = pow(2.0, couple * (1.5 * (b.hardness - 0.5) + (velocity - 0.8)));
         for (e, el) in patch.iter().enumerate() {
             if el.enabled {
                 self.seed = self
@@ -333,6 +348,9 @@ impl Engine {
                     self.seed >> 11,
                     (el.norm > 0.0).then_some(el.norm),
                 ));
+                if let Some(h) = voice.hits[e].as_mut() {
+                    h.scale_drive(drive_scale);
+                }
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
                 voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
@@ -460,7 +478,7 @@ impl Engine {
                         }
                     }
                 }
-                let lay = v.layer * layer;
+                let lay = v.layer * (layer + v.ring.tick(force) * RING_GAIN);
                 let (mut yl, mut yr) = (v.tone.tick(al) + lay, v.tone_r.tick(ar) + lay);
                 if v.releasing {
                     v.rel *= rel_mul;
@@ -471,6 +489,9 @@ impl Engine {
                 *ol += yl as f32;
                 *or += yr as f32;
             }
+            // the beater's own ring outlives the elements: a voice ends only once it has died away
+            // (otherwise the cut would depend on the block size)
+            any |= v.ring.alive() && v.age < MAX_VOICE_AGE;
             v.age += l.len();
             v.level = level;
             if !any || (v.releasing && v.rel < 1e-4) {
@@ -648,48 +669,96 @@ mod tests {
     #[test]
     fn all_methods_run_as_elements_with_delay() {
         let mut e = Engine::new_const();
-        for (i, m) in kd_dsp::methods::METHODS.iter().enumerate() {
-            let mut p = [0.0; MAX_PARAMS];
-            // mid-range-ish safe values per method, click off
-            let set: &[f64] = match m {
-                Method::Osc => &[50.0, 4.0, 15.0, 0.4, 0.0, 3000.0, 6.0, 2.0],
-                Method::Duffing => &[60.0, 0.05, 10.0, 0.0, 3000.0, 6.0, 2.0],
-                Method::Dispersion => &[0.5, 80.0, -0.9, -0.6, 0.4, 60.0, 0.4, 0.5, 2.0],
-                Method::Cycle => &[200.0, 50.0, 5.0, 0.5, 0.5, 8.0, 0.0, 5.0, 2.0],
-                Method::Modal => &[
-                    80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2,
-                    0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
-                ],
-                Method::Reson => &[
-                    150.0, 2.0, 3.1, 4.7, 6.3, 7.9, 9.4, 11.0, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2, 0.15,
-                    0.1, 1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
-                ],
-                Method::Fm => &[60.0, 3.0, 10.0, 0.4, 1.41, 4.0, 40.0, 0.3, 0.0, 5.0, 2.0],
-                Method::Fm4 => &[
-                    60.0, 3.0, 10.0, 0.4, 2.0, 1.41, 2.0, 3.5, 4.0, 2.0, 3.0, 40.0, 80.0, 30.0,
-                    0.3, 0.0, 5.0, 2.0,
-                ],
-                Method::Metal => &[200.0, 2.0, 10.0, 0.4, 0.2, 1500.0, 9000.0, 0.0, 5.0, 2.0],
-            };
-            p[..set.len()].copy_from_slice(set);
-            e.patch[i] = Element {
-                enabled: true,
-                method: *m,
-                gain: 0.3,
-                delay_ms: 2.0 * i as f64,
-                dur_ms: 300.0,
-                attack_ms: 0.0,
-                params: p,
-                norm: 0.0,
-                shape: Shape::OFF,
-                pan: 0.0,
-                width: 0.0,
-            };
+        for chunk in kd_dsp::methods::METHODS.chunks(MAX_ELEMENTS) {
+            for e_ in e.patch.iter_mut() {
+                e_.enabled = false;
+            }
+            for (i, m) in chunk.iter().enumerate() {
+                let mut p = [0.0; MAX_PARAMS];
+                // mid-range-ish safe values per method, click off
+                let set: &[f64] = match m {
+                    Method::Osc => &[50.0, 4.0, 15.0, 0.4, 0.0, 3000.0, 6.0, 2.0],
+                    Method::Duffing => &[60.0, 0.05, 10.0, 0.0, 3000.0, 6.0, 2.0],
+                    Method::Dispersion => &[0.5, 80.0, -0.9, -0.6, 0.4, 60.0, 0.4, 0.5, 2.0],
+                    Method::Cycle => &[200.0, 50.0, 5.0, 0.5, 0.5, 8.0, 0.0, 5.0, 2.0],
+                    Method::Modal => &[
+                        80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2,
+                        0.2, 0.1, 1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
+                    ],
+                    Method::Reson => &[
+                        150.0, 2.0, 3.1, 4.7, 6.3, 7.9, 9.4, 11.0, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2,
+                        0.15, 0.1, 1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
+                    ],
+                    Method::Fm => &[60.0, 3.0, 10.0, 0.4, 1.41, 4.0, 40.0, 0.3, 0.0, 5.0, 2.0],
+                    Method::Fm4 => &[
+                        60.0, 3.0, 10.0, 0.4, 2.0, 1.41, 2.0, 3.5, 4.0, 2.0, 3.0, 40.0, 80.0, 30.0,
+                        0.3, 0.0, 5.0, 2.0,
+                    ],
+                    Method::Metal => &[200.0, 2.0, 10.0, 0.4, 0.2, 1500.0, 9000.0, 0.0, 5.0, 2.0],
+                    Method::Rattle => &[30.0, 0.9, 0.3, 1500.0, 2.0, 0.05, 0.5, 0.8, 2.0],
+                    Method::Hat => &[3000.0, 2.5, 0.5, 0.3, 0.5, 0.6, 0.3, 1.0, 0.0, 5.0, 2.0],
+                };
+                p[..set.len()].copy_from_slice(set);
+                e.patch[i] = Element {
+                    enabled: true,
+                    method: *m,
+                    gain: 0.3,
+                    delay_ms: 2.0 * i as f64,
+                    dur_ms: 300.0,
+                    attack_ms: 0.0,
+                    params: p,
+                    norm: 0.0,
+                    shape: Shape::OFF,
+                    pan: 0.0,
+                    width: 0.0,
+                };
+            }
+            e.trigger(1.0);
+            let out = render(&mut e, 24000);
+            assert!(out.iter().all(|x| x.is_finite()));
+            assert!(out.iter().any(|&x| x.abs() > 0.1));
         }
-        e.trigger(1.0);
-        let out = render(&mut e, 24000);
-        assert!(out.iter().all(|x| x.is_finite()));
-        assert!(out.iter().any(|&x| x.abs() > 0.1));
+    }
+
+    #[test]
+    fn the_beater_rings_on_every_method_and_independently_of_the_block_size() {
+        let render = |block: usize, kind: BeaterKind| {
+            let mut e = Engine::new_const();
+            kick(&mut e);
+            e.patch[0].dur_ms = 30.0; // elements end long before the beater's ring does
+            e.beater = Beater {
+                kind,
+                hardness: 0.8,
+                layer: 0.8,
+                tone: 0.0,
+            };
+            e.trigger(1.0);
+            let mut out = Vec::new();
+            while out.len() < 24000 {
+                let mut b = vec![0.0f32; block];
+                e.process(&mut b);
+                out.extend(b);
+            }
+            out.truncate(24000);
+            out
+        };
+        let (a, b) = (
+            render(64, BeaterKind::MetalBall),
+            render(512, BeaterKind::MetalBall),
+        );
+        let diff = a
+            .iter()
+            .zip(&b)
+            .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+        assert!(diff < 1e-4, "block size changes the output by {diff}");
+        // 200 ms after the 30 ms element, the metal ball still rings; with no beater it is silent
+        let late = |x: &[f32]| x[9600..12000].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert!(
+            late(&a) > 0.01,
+            "the metal ball should still ring: {}",
+            late(&a)
+        );
+        assert!(late(&render(128, BeaterKind::None)) < 1e-3);
     }
 
     #[test]
