@@ -280,6 +280,49 @@ add("Vogel · glitch zap", "Laser dive through maximal index and feedback, plus 
     el("dispersion", gain=0.4, dur=150, pulse_ms=0.3, sections=110, a0=-0.9, a1=-0.5, t60=0.15, tail_level=0.0, drive=2.0),
     master=0.55)
 
+# ---- atonal clang: the metal cluster source (docs/synthesis.md section 17) -------------------
+group("Metal cluster")
+add("Metal · 808 hat", "Six 808 squares, band-passed: the classic closed hat",
+    el("metal", gain=0.5, dur=120, f_end=205, ratio=1.0, tau_ms=2, t60=0.07, warp=0.0, lo=4000, hi=12000, drive=1.5),
+    reverb=dict(kind="off"))
+add("Metal · open hat", "The same cluster with a long decay",
+    el("metal", gain=0.5, dur=700, f_end=205, ratio=1.0, tau_ms=2, t60=0.5, warp=0.0, lo=3500, hi=13000, drive=1.5),
+    reverb=dict(kind="off"))
+add("Metal · cowbell", "Low, narrow cluster: two bands of clang",
+    el("metal", gain=0.5, dur=500, f_end=205, ratio=1.0, tau_ms=2, t60=0.35, warp=0.0, lo=600, hi=1800, drive=2.0))
+add("Metal · warped clang", "Ratios stretched (warp 0.6) so nothing sits on a harmonic",
+    el("metal", gain=0.45, dur=900, f_end=140, ratio=1.4, tau_ms=6, t60=0.7, warp=0.6, lo=1200, hi=9000, drive=2.0),
+    reverb=dict(kind="plate", time=1.6, mix=0.1, damp=0.45))
+add("Metal · clang kick", "Sine kick with a short metal burst on top",
+    el("osc", dur=350, f_end=52, ratio=4.0, tau_ms=6, t60=0.3, click=0.1, click_ms=2, drive=2.0),
+    el("metal", gain=0.25, dur=100, f_end=330, ratio=1.0, tau_ms=2, t60=0.05, warp=0.3, lo=2000, hi=9000, drive=1.5))
+
+# ---- industrial: a 50 t stamping press (docs/synthesis.md section 18) ------------------------
+group("Industrial press")
+FRAME = [2.76, 5.40, 8.93, 1.59, 4.1, 6.7, 10.4]   # free-plate ratios: a thick steel frame / bed
+add("Press · 50 t stamp", "Ram strikes the die: floor thump, steel frame ring, die clank, hydraulic hiss",
+    el("duffing", gain=0.9, dur=900, f0=34, zeta=0.04, nl=18, drive=2.5),
+    el("osc", gain=0.7, delay=1, dur=500, f_end=28, ratio=3.0, tau_ms=14, t60=0.6, click=0.35, click_hp=1500, click_ms=6, drive=2.0),
+    el("reson", gain=0.5, delay=2, dur=1600, **reson(70, FRAME, [1.4, 1.2, 1.0, 0.9, 0.7, 0.5, 0.4, 0.3], [1.0, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2, 0.15])),
+    el("metal", gain=0.35, delay=3, dur=700, f_end=95, ratio=1.0, tau_ms=2, t60=0.5, warp=0.5, lo=500, hi=5000, click=0.3, click_ms=12, drive=2.0),
+    master=0.55, beater=("metal ball", 0.9, 0.6, 0.6), reverb=dict(kind="hall", time=2.4, mix=0.2, damp=0.6))
+add("Press · 50 t blanking", "Punch through sheet: crack, then the snap-back of the released frame",
+    el("osc", gain=0.5, dur=60, f_end=420, ratio=1.0, tau_ms=2, t60=0.04, click=0.6, click_hp=3500, click_ms=2),
+    el("duffing", gain=0.9, delay=1, dur=700, f0=40, zeta=0.06, nl=30, drive=3.0),
+    el("reson", gain=0.45, delay=2, dur=1200, **reson(95, FRAME, [1.0, 0.9, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2], [1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1])),
+    el("metal", gain=0.3, delay=30, dur=500, f_end=150, ratio=1.0, tau_ms=2, t60=0.35, warp=0.4, lo=800, hi=7000, drive=1.8),
+    master=0.55, beater=("metal ball", 1.0, 0.7, 0.5), reverb=dict(kind="hall", time=1.8, mix=0.15, damp=0.6))
+add("Press · hydraulic descent", "Slow ram: valve hiss and pump drone building into a soft contact thud",
+    el("osc", gain=0.5, attack=60.0, dur=900, f_end=46, ratio=1.0, tau_ms=10, t60=1.2, click=0.4, click_hp=900, click_ms=30, drive=1.5),
+    el("metal", gain=0.3, attack=80.0, dur=1000, f_end=60, ratio=1.0, tau_ms=2, t60=0.9, warp=0.8, lo=400, hi=3500, click=0.3, click_ms=20, drive=1.5),
+    el("duffing", gain=0.9, delay=120, dur=800, f0=32, zeta=0.05, nl=12, drive=2.0),
+    master=0.55, reverb=dict(kind="hall", time=2.0, mix=0.15, damp=0.6))
+add("Press · forge hammer", "Drop hammer: shorter, harder, more clank, less floor",
+    el("osc", gain=0.8, dur=250, f_end=62, ratio=3.5, tau_ms=8, t60=0.3, click=0.5, click_hp=2500, click_ms=3, drive=4.0),
+    el("reson", gain=0.5, delay=1, dur=1000, **reson(130, FRAME, [0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.15], [1.0, 0.8, 0.7, 0.55, 0.45, 0.35, 0.25, 0.2])),
+    el("metal", gain=0.4, delay=1, dur=600, f_end=180, ratio=1.0, tau_ms=2, t60=0.4, warp=0.3, lo=1000, hi=9000, drive=2.0),
+    master=0.55, beater=("metal ball", 1.0, 0.8, 0.8), reverb=dict(kind="plate", time=1.4, mix=0.12, damp=0.5))
+
 # ---- hybrid stacks: several methods in one voice ----------------------------------------------
 group("Hybrid stacks")
 add("Stack · FM skin + Duffing body", "FM attack, nonlinear spring body, shell ring",

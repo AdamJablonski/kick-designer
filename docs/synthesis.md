@@ -2179,3 +2179,67 @@ note or chord, `kd-bench` runs 16 voices × 10 elements, stereo, hall reverb, pe
 
 The worst case (160 `fm4` or `modal` elements at once) is the limit to check on a Pi 4: run
 `cargo run --release -p kd-host --bin kd-bench` there. Real kits rarely use all 10 elements per voice.
+
+## 17. Atonal clang (implemented: `metal`)
+
+Question: which cheap sources give a *metallic, atonal* hit (hat, cowbell, clank) rather than a pitched
+one? `experiments/clang/study.py` draws random parameters for seven recipes and scores each render
+(1 s at 48 kHz) with objective figures; `--wav DIR` writes the renders for listening.
+
+| figure | meaning |
+|--------|---------|
+| peaks | spectral peaks within 30 dB of the maximum (density of partials) |
+| inharm | mean distance of the peaks from an integer harmonic series of the strongest one |
+| dom | share of the 150 Hz – 16 kHz energy in the strongest 60 Hz band (1 = one partial = a pitch) |
+| ring | 1.5–9 kHz energy late / early (does the metal keep ringing) |
+| clang | min(1, peaks/12) · min(1, 2·inharm) · (1 − min(1, 3·dom)) · √ring |
+
+Averages over 24 random draws per recipe:
+
+| recipe | clang | peaks | inharm | dom | ring |
+|--------|------:|------:|-------:|----:|-----:|
+| 808 square cluster, band-passed | **0.16** | 254 | 0.24 | 0.12 | 0.29 |
+| FDN shell (short, noisy) | 0.02 | 42 | 0.24 | 0.31 | 0.03 |
+| noise-excited resonators | 0.02 | 9 | 0.22 | 0.39 | 0.32 |
+| inharmonic 2-op FM (the `fm` method) | 0.01 | 15 | 0.24 | 0.43 | 0.13 |
+| ring modulation | 0.00 | 4 | 0.18 | 0.48 | 0.31 |
+| free-bar / plate ratios (`modal`) | 0.00 | 7 | 0.20 | 0.69 | 0.34 |
+| stiff-string partials | 0.00 | 12 | 0.22 | 0.79 | 0.12 |
+
+Findings:
+
+* Only the square-wave cluster is *dense* (hundreds of peaks) and has no dominant line. Additive, modal,
+  ring-mod and FM recipes give a handful of partials, one of which the ear takes as the pitch: they
+  sound like bells and bars, not like noise-metal. That is useful, but it is what `modal`, `reson`
+  and `fm` already cover.
+* The FDN shell is second (many peaks) but rings little; it needs the longer delay lines of
+  section 14.8 to be worth a method of its own. Left for later.
+* The score is crude (it rewards density over taste); the ranking, not the absolute values, is the result.
+
+### `metal` method
+
+Six squares at the TR-808 ratios (205.3 … 800 Hz, normalised to the first), warped by
+`ratio ** (1 + warp)`, summed, passed through two one-pole high-pass and two one-pole low-pass sections
+(`lo`, `hi`), under one exponential decay (`t60`). `f_end` scales the whole cluster and the usual pitch
+drop (`ratio`, `tau_ms`) applies. Parameters: `f_end, ratio, tau_ms, t60, warp, lo, hi, click, click_ms,
+drive`. Reference: `experiments/kdeval/synth/metal.py`; Rust `Metal` in `crates/kd-dsp/src/methods.rs`,
+checked against `spec/golden.json`. Presets: group "Metal cluster". The squares are naive (aliased);
+the band-pass hides most of it, and the aliasing is part of the sound of the original circuit.
+
+## 18. Industrial press, 50 t (presets, no new method)
+
+A stamping press hit is four overlapping events, each already covered by an existing source:
+
+| physical event | model | why |
+|----------------|-------|-----|
+| ram and bed compressing the floor / foundation | `duffing` at 32–40 Hz with high drive | a heavy, slightly nonlinear low resonance; the stiffening spring gives the "thud with a bend" |
+| contact transient (steel on steel, sheet shearing) | `osc` click (HP 1.5–3.5 kHz) and a beater layer ("metal ball", hard) | short broadband impact |
+| frame and bed ringing | `reson` bank at 70–130 Hz with free-plate ratios (1, 2.76, 5.40, 8.93, …) and 0.3–1.4 s decays | a thick steel plate rings inharmonically and long at the bottom, shorter above |
+| die / tooling clank, hydraulic hiss | `metal` (section 17), low `f_end`, warp 0.3–0.8, band 0.5–7 kHz | dense atonal metal without a pitch |
+
+Presets (group "Industrial press"): **50 t stamp** (the full chain), **50 t blanking** (crack first,
+frame snap-back and a late clank 30 ms later), **hydraulic descent** (slow ram: 60–120 ms attack,
+valve noise building into a soft thud), **forge hammer** (harder, shorter, more clank, less floor).
+A larger press means lower `f0` and longer frame decay times; scale the `duffing` and `reson` `f0`
+down and `t60` up. At these frequencies the sound lives below 150 Hz: check on speakers that can
+play 30 Hz, and keep the output limiter in mind (master 0.55).
