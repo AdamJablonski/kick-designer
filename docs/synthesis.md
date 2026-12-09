@@ -2225,3 +2225,21 @@ drop (`ratio`, `tau_ms`) applies. Parameters: `f_end, ratio, tau_ms, t60, warp, 
 drive`. Reference: `experiments/kdeval/synth/metal.py`; Rust `Metal` in `crates/kd-dsp/src/methods.rs`,
 checked against `spec/golden.json`. Presets: group "Metal cluster". The squares are naive (aliased);
 the band-pass hides most of it, and the aliasing is part of the sound of the original circuit.
+
+## 18. Industrial press, 50 t (presets, no new method)
+
+A stamping press hit is four overlapping events, each already covered by an existing source:
+
+| physical event | model | why |
+|----------------|-------|-----|
+| ram and bed compressing the floor / foundation | `duffing` at 32–40 Hz with high drive | a heavy, slightly nonlinear low resonance; the stiffening spring gives the "thud with a bend" |
+| contact transient (steel on steel, sheet shearing) | `osc` click (HP 1.5–3.5 kHz) and a beater layer ("metal ball", hard) | short broadband impact |
+| frame and bed ringing | `reson` bank at 70–130 Hz with free-plate ratios (1, 2.76, 5.40, 8.93, …) and 0.3–1.4 s decays | a thick steel plate rings inharmonically and long at the bottom, shorter above |
+| die / tooling clank, hydraulic hiss | `metal` (section 17), low `f_end`, warp 0.3–0.8, band 0.5–7 kHz | dense atonal metal without a pitch |
+
+Presets (group "Industrial press"): **50 t stamp** (the full chain), **50 t blanking** (crack first,
+frame snap-back and a late clank 30 ms later), **hydraulic descent** (slow ram: 60–120 ms attack,
+valve noise building into a soft thud), **forge hammer** (harder, shorter, more clank, less floor).
+A larger press means lower `f0` and longer frame decay times; scale the `duffing` and `reson` `f0`
+down and `t60` up. At these frequencies the sound lives below 150 Hz: check on speakers that can
+play 30 Hz, and keep the output limiter in mind (master 0.55).
