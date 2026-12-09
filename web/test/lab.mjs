@@ -298,6 +298,34 @@ if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not s
   const dt = await p.evaluate(() => { const c = document.getElementById('dragchip'); const e = new DragEvent('dragstart', { dataTransfer: new DataTransfer(), cancelable: true }); c.dispatchEvent(e); return [c.draggable, e.dataTransfer.getData('DownloadURL')]; });
   if (!dt[0] || !/^audio\/wav:.+\.wav:blob:/.test(dt[1])) fail.push('chip DownloadURL: ' + dt);
 }
+// patch browser: filter, search, random / next load a preset (dropdown follows), the search box does not play notes
+{
+  const n0 = +(await p.textContent('#pbcount')).split('/')[1];
+  if (n0 < 170) fail.push('browser lists ' + n0 + ' presets');
+  for (const g of ['Inspired · Dudzic minimal', 'Inspired · Landstrumm raw', 'Inspired · Surgeon industrial'])
+    if (await p.$$eval('#pbgroup option', (o, g) => o.filter(x => x.value === g).length, g) !== 1) fail.push('browser: missing group ' + g);
+  const nIns = await p.$$eval('#preset optgroup', gs => gs.filter(g => g.label.startsWith('Inspired')).reduce((a, g) => a + g.children.length, 0));
+  if (nIns < 45) fail.push('new inspired presets: ' + nIns);
+  await p.selectOption('#pbgroup', 'Inspired · Surgeon industrial');
+  const nS = await p.$$eval('#pblist .pbrow', r => r.length);
+  if (nS < 10 || nS > 25) fail.push('group filter rows: ' + nS);
+  await p.fill('#pbq', 'clank');
+  const nQ = await p.$$eval('#pblist .pbrow', r => r.length);
+  if (nQ < 1 || nQ >= nS) fail.push('search filter rows: ' + nQ + ' of ' + nS);
+  const before = await p.textContent('#status');
+  await p.press('#pbq', 'a'); await p.waitForTimeout(150);   // typing in the search box must not play a note
+  if (await p.textContent('#status') !== before) fail.push('search box keystroke played a note');
+  await p.click('#pbclear');
+  await p.click('#pbrand'); await p.waitForTimeout(300);
+  const r1 = await p.$eval('#preset', s => s.options[s.selectedIndex].text);
+  await p.click('#pbnext'); await p.waitForTimeout(300);
+  const r2 = await p.$eval('#preset', s => s.options[s.selectedIndex].text);
+  if (!r1 || r1 === r2 || r1.startsWith('—')) fail.push('browser random/next: ' + r1 + ' -> ' + r2);
+  if ((await p.textContent('#peaktxt')).includes('—')) fail.push('browser pick did not sound');
+  await p.click('#pblist .pbrow button'); await p.click('#pbfav');
+  if (await p.$$eval('#pblist .pbrow', r => r.length) !== 1) fail.push('favourite filter');
+  await p.click('#pbclear');
+}
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);

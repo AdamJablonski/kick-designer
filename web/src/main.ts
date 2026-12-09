@@ -6,6 +6,7 @@ import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch }
 import { ClockTempo, connectMidi } from './midi';
 import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
+import { bindBrowser } from './panels/browser';
 import { bindKit, presetSound, renderKit } from './panels/kit';
 import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
 import { bindResults } from './panels/results';
@@ -351,6 +352,7 @@ attachDrag(vel, linDrag(0.05, 1));
 
 // ---- build ------------------------------------------------------------------------------------------
 bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
+bindBrowser(loadPreset, hit);
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();
 preview();
