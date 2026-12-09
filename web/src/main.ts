@@ -76,6 +76,13 @@ async function audition(sound: Sound, velocity = lab.vel) {
   player.play(sound, lab.bus, velocity);
 }
 
+// Unlock audio on the first gesture of any kind (click, tap, key), so the very first note (also one from
+// MIDI, which is not a gesture itself) finds a running context.
+const unlockAudio = () => {
+  player.start().then(() => { for (const t of ['pointerdown', 'keydown']) removeEventListener(t, unlockAudio, true); }, () => {});
+};
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlockAudio, true);
+
 // ---- change hub listeners ---------------------------------------------------------------------
 let shownEdit = lab.edit;
 function showEditBar() {

@@ -22,18 +22,31 @@ export class Player implements AudioOut {
   constructor(private wasm: ArrayBuffer, private base: string, private spec: Spec, private onPeak: (p: number) => void) {}
 
   get ready() { return !!this.node; }
-  /** Start audio (needs a user gesture the first time). */
+  /** Start audio (needs a user gesture the first time). The context is created and resumed synchronously,
+   *  before any await, so browsers that only unlock audio inside the gesture handler (Safari, iOS) accept it;
+   *  and it resolves only once the worklet's engine is ready, so the first hit is not dropped. */
   async start() {
-    this.starting ??= (async () => {
+    if (!this.starting) {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      await ctx.audioWorklet.addModule(this.base + 'worklet.js');
-      const node = new AudioWorkletNode(ctx, 'kd', { outputChannelCount: [2] });
-      node.connect(ctx.destination);
-      node.port.onmessage = e => { if (e.data?.type === 'peak') this.onPeak(e.data.value); };
-      this.normer = await Offline.create(this.wasm, ctx.sampleRate);
-      node.port.postMessage({ type: 'init', module: this.wasm });
-      this.ctx = ctx; this.node = node;
-    })();
+      ctx.resume().catch(() => {});
+      this.ctx = ctx;
+      this.starting = (async () => {
+        await ctx.audioWorklet.addModule(this.base + 'worklet.js');
+        const node = new AudioWorkletNode(ctx, 'kd', { outputChannelCount: [2] });
+        node.connect(ctx.destination);
+        const ready = new Promise<void>(res => {
+          node.port.onmessage = e => {
+            if (e.data?.type === 'ready') res();
+            else if (e.data?.type === 'peak') this.onPeak(e.data.value);
+          };
+        });
+        this.normer = await Offline.create(this.wasm, ctx.sampleRate);
+        node.port.postMessage({ type: 'init', module: this.wasm });
+        await ready;
+        this.node = node;
+      })();
+      this.starting.catch(() => { this.starting = null; this.ctx = null; ctx.close().catch(() => {}); });
+    }
     await this.starting;
     await this.ctx!.resume();
   }
