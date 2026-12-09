@@ -338,7 +338,7 @@ Known open items:
 | Playing | Chromatic keys (Z/X octave; Shift = ghost note at 75 % velocity, slightly varied), mod knob keys C V B N M , . / (two together = halfway), chords, pitch scaling, Aphex mode (reroll / adopt), **kit mode (a sound per key; store last note / a preset / a preset group; edit a slot)**, **Web MIDI in + clock sync** | main thread |
 | Sequencer | **Rhythm capture** (play on keys / MIDI, press Capture: tempo detection or kept BPM, bar line from accents, 16th quantising, rolls → ratchets, optional feel → nudge, repeated bars share a pattern); 4 patterns A–D + chain, 16 steps: note, velocity, **probability, ratchet, nudge (micro-timing), parameter locks**; BPM, swing, copy pattern, seamless chain loop WAV | main thread + worklet |
 | Variation | Mod knob + random mod table (save / load), beater wheel | main thread |
-| Presets | 91 in 12 groups, incl. 10 bass guitar, 10 deep drums, 10 minimal / FM-altered, 8 multi-method stacks | `make_presets.py` |
+| Presets | 174 in 20 groups, incl. 50 "Inspired" (Dudzic minimal, Landstrumm raw, Surgeon industrial) browsable in the patch browser (search, group and character filters, favourites, random), incl. 10 bass guitar, 10 deep drums, 10 minimal / FM-altered, 8 multi-method stacks | `make_presets.py` |
 | Export | WAV / AIFF 24-bit 48 kHz **stereo**, note or chord, chain loop; patch JSON v2 (read by `kd-host`) | main thread |
 | Research | **Results sheet**: every preset rendered dry, peak / RMS / attack / centroid / T60 / pitch start–end, sortable, CSV | main thread |
 | Pi target | **`kd-host`: `kd-render` (patch file → WAV), `kd-bench` (16-voice CPU profile)** | std |
