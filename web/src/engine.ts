@@ -42,7 +42,7 @@ export const cloneSound = (s: Sound): Sound => ({
 });
 
 export function defaults(spec: Spec, method: string): number[] {
-  return spec.methods[method].map(p => p.scale === 'log' ? Math.sqrt(p.lo * p.hi) : (p.lo + p.hi) / 2);
+  return spec.methods[method].map(p => p.name === 'doublet' ? 0 : p.scale === 'log' ? Math.sqrt(p.lo * p.hi) : (p.lo + p.hi) / 2);
 }
 
 export function emptyPatch(spec: Spec): Patch {

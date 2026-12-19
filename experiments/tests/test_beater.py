@@ -45,8 +45,21 @@ def test_tone_filter_dulls_soft_beaters_only():
 def test_resonator_bank_rings_at_its_modes():
     p = RESON.decode(np.full(RESON.dim, 0.5))
     p.update({f"g{i}": 0.0 for i in range(8)})
-    p.update({"g0": 1.0, "f0": 300.0, "t0": 1.0})
+    p.update({"g0": 1.0, "f0": 300.0, "t0": 1.0, "doublet": 0.0})
     y = render_reson(p)
     f = np.fft.rfftfreq(len(y), 1 / SR)
     assert abs(f[np.argmax(np.abs(np.fft.rfft(y)))] - 300.0) < 5.0
     assert np.max(np.abs(y)) < 1.2
+
+
+def test_doublet_adds_beating_and_zero_changes_nothing():
+    p = RESON.decode(np.full(RESON.dim, 0.5))
+    p.update({f"g{i}": 0.0 for i in range(8)})
+    p.update({"g0": 1.0, "f0": 3000.0, "t0": 1.5, "doublet": 0.0})
+    plain = render_reson(p)
+    p["doublet"] = 1.0
+    beating = render_reson(p)
+    env = lambda y: np.abs(np.convolve(np.abs(y), np.ones(60) / 60, "same"))[2000:9000:50]
+    # a detuned pair makes the envelope wobble; a single mode decays smoothly
+    wobble = lambda e: np.std(np.diff(np.log(e + 1e-9), 2))
+    assert wobble(env(beating)) > 3 * wobble(env(plain))
