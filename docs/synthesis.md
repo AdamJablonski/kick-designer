@@ -2337,6 +2337,12 @@ Weaknesses (from the table and from listening to what the presets do), with the 
 10. **The beater's spectrum is fixed by the table.** Section 20's ring has constants per kind; *Improve*: let the user
     edit the four ring modes (a miniature `reson` for the beater) and add a bounce/flam amount.
 
-Implemented from this list in this round: the dense plate source (1), per-mode swell and decay law (3, 7 partly), the
+**Doublets (item 2), implemented afterwards:** `reson` and `hat` take a last parameter `doublet` (0 = unchanged, bit-identical).
+Above 0, every mode gets a partner at 80 % level, detuned by up to 0.6 % x `doublet` (integer LCG, same in Python and Rust):
+the pair beats at 1-50 Hz depending on frequency. Measured with `audit.py` (draws at `doublet` 0.5): `beat` 0.03 -> 0.25
+(`reson`), 0.05 -> 0.19 (`hat`). Cost: the resonator count doubles when it is on. `modal` (additive sines) and `metal`
+(squares) do not have it yet. The press, hat and foley presets use 0.35-0.6.
+
+Implemented from this list in the first round: the dense plate source (1), per-mode swell and decay law (3, 7 partly), the
 random re-strike stream (5, 6 partly), and the stronger beater (10 partly). Next in line by value: doublets (2),
 per-hit humanisation (4), per-mode stereo (9).

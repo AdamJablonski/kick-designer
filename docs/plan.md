@@ -599,3 +599,42 @@ does not remove the GPL obligation that comes from the third-party bindings. Thi
   signing follow the standard VST3 / CLAP macOS layout, and the CI job exists to catch build failures, but
   loading in a DAW on macOS 27 has to be tested on a Mac. A web view (WKWebView) inside a plugin window is
   supported by current macOS and the common DAWs, but is exactly the part that needs that real-host testing.
+
+## G. Road to completion (remaining work, ordered)
+
+Status of everything listed as open in E.3, E.5, F.4, F.7 and `docs/synthesis.md` §14, §21. "Me" = can be built and
+verified in this repository; "You" = needs the owner's Mac, Apple account, Pi or ears. One branch per item.
+
+### G.1 Sound quality (from the method audit, synthesis §21)
+| # | Item | Size | Done when | Status |
+|---|------|------|-----------|--------|
+| 1 | **Doublets**: each mode gets a detuned partner (`doublet` 0..1, last parameter of `reson` and `hat`; 0 = unchanged) | M | `beat` in `experiments/clang/audit.py` clearly above the 0.03-0.05 of the single modes; parity vs Python | built (beat 0.03 -> 0.25 `reson`, 0.05 -> 0.19 `hat`; `modal`, `metal` still single) |
+| 2 | Per-hit variation: seeded `variation` (frequency +-0.1-0.5 %, level +-1 dB) on plate / cluster / resonator sources | M | same patch, two hits differ; same seed identical | open |
+| 3 | Per-mode stereo: modes alternate channels | M | stereo correlation of a plate hit < 0.9 and mono mix unchanged in level | open |
+| 4 | Sustained noise source: noise through a resonant bank, friction (stick-slip) excitation | M | new method with parity; presets for rustle, scrape, squeal | open |
+| 5 | Brightness decay for `metal` and `osc` (`evolve` > 1.3) | S | audit `evolve` | open |
+
+### G.2 More sound methods (synthesis §14.10, §13.2A): each runs the §13.1 experiment first, and is dropped, not forced, if it fails
+Chebyshev self-darkening (S) -> short FDN shell (M) -> pulsar / FOF (M) -> scanned synthesis (M) -> wavelet scale-envelope
+noise (M) -> atomic / matching pursuit (L, analysis offline) -> graph drums (L, design note first).
+
+### G.3 Lab and engine
+1. P-locks for method and shaper kind, as "switch at this step" (M).
+2. Morph inside a long step: per-voice parameter ramp in the engine (L).
+3. Multiband ducking (S-M); MIDI out (S).
+4. Cross-element FM with a fixed order (modulators render first) and a test that every existing patch stays bit-identical (L).
+5. `kd-host`: port the ghost-hit variation (S).
+
+### G.4 Plugin (needs You for the host checks)
+1. Mod knob and beater wheel as DAW parameters that re-bake on change (M; I build, You test in Live).
+2. Steinberg validator and `clap-validator` in CI (S-M); fix what they report.
+3. Developer ID signing and notarization workflow (S; You add the Apple secrets).
+4. CLAP in the DMG and CI (S-M); You test in a CLAP host.
+5. Other DAWs (Reaper / Logic / Bitwig): You.
+
+### G.5 Research side
+CC0 reference recordings wired in (You approve sources or send files); check the FDTD tension bug; write `docs/experiments.md`;
+measure `kd-bench` / `kd-play` on a Pi 4 (You).
+
+Order: G.1 first, G.4 in parallel (it mostly waits on You), then G.2, then G.3 (cross-element FM last, after G.2
+settles which methods stay), G.5 as filler.

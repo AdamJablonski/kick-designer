@@ -66,7 +66,7 @@ impl Method {
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 24, 11, 18, 10, 11, 9][self as usize]
+        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9][self as usize]
     }
 }
 
@@ -405,22 +405,34 @@ impl Modal {
 /// peaks at about `g`; a unit-area force pulse therefore excites low modes at full level.
 #[derive(Clone)]
 struct Reson {
-    c1: [f64; N_RES],
-    c2: [f64; N_RES],
-    b: [f64; N_RES],
-    y1: [f64; N_RES],
-    y2: [f64; N_RES],
+    c1: [f64; 2 * N_RES],
+    c2: [f64; 2 * N_RES],
+    b: [f64; 2 * N_RES],
+    y1: [f64; 2 * N_RES],
+    y2: [f64; 2 * N_RES],
+    /// Modes in use: `N_RES`, or twice that with `doublet` (each mode gets a detuned partner).
+    n: usize,
+}
+
+/// Frequency factors of the detuned partners (1 + up to 0.6 % x `doublet`) from an integer LCG;
+/// mirrors `doublet_partners` in `experiments/kdeval/synth/beater.py`.
+fn doublet_factor(seed: &mut u32, doublet: f64) -> f64 {
+    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    1.0 + doublet * 0.006 * (0.4 + 0.6 * (*seed as f64 / 4294967296.0))
 }
 
 impl Reson {
     fn new(p: &[f64], sr: f64) -> Self {
         let mut r = Reson {
-            c1: [0.0; N_RES],
-            c2: [0.0; N_RES],
-            b: [0.0; N_RES],
-            y1: [0.0; N_RES],
-            y2: [0.0; N_RES],
+            c1: [0.0; 2 * N_RES],
+            c2: [0.0; 2 * N_RES],
+            b: [0.0; 2 * N_RES],
+            y1: [0.0; 2 * N_RES],
+            y2: [0.0; 2 * N_RES],
+            n: N_RES,
         };
+        let doublet = p[24];
+        let mut seed: u32 = 2468;
         for i in 0..N_RES {
             let ratio = if i == 0 { 1.0 } else { p[i] };
             let f = (p[0] * ratio).min(0.45 * sr);
@@ -429,13 +441,23 @@ impl Reson {
             r.c1[i] = 2.0 * rad * cos(w);
             r.c2[i] = rad * rad;
             r.b[i] = p[16 + i] * sin(w);
+            let fac = doublet_factor(&mut seed, doublet);
+            if doublet > 0.0 {
+                let w2 = TAU * (f * fac).min(0.45 * sr) / sr;
+                r.c1[N_RES + i] = 2.0 * rad * cos(w2);
+                r.c2[N_RES + i] = rad * rad;
+                r.b[N_RES + i] = 0.8 * p[16 + i] * sin(w2);
+            }
+        }
+        if doublet > 0.0 {
+            r.n = 2 * N_RES;
         }
         r
     }
     #[inline]
     fn tick(&mut self, x: f64) -> f64 {
         let mut s = 0.0;
-        for i in 0..N_RES {
+        for i in 0..self.n {
             let y = self.c1[i] * self.y1[i] - self.c2[i] * self.y2[i] + self.b[i] * x;
             self.y2[i] = self.y1[i];
             self.y1[i] = flush(y);
@@ -689,11 +711,13 @@ const N_PLATE: usize = 32;
 /// click, click_ms, drive. Mirrors `experiments/kdeval/synth/hat.py` (same integer LCG).
 #[derive(Clone)]
 struct Hat {
-    c1: [f64; N_PLATE],
-    c2: [f64; N_PLATE],
-    b: [f64; N_PLATE],
-    y1: [f64; N_PLATE],
-    y2: [f64; N_PLATE],
+    c1: [f64; 2 * N_PLATE],
+    c2: [f64; 2 * N_PLATE],
+    b: [f64; 2 * N_PLATE],
+    y1: [f64; 2 * N_PLATE],
+    y2: [f64; 2 * N_PLATE],
+    /// Modes in use: `N_PLATE`, or twice that with `doublet`.
+    n: usize,
     /// Swell: `rem` is the part of the swell still to come (1 -> 0), `keep` its per-sample factor.
     rem: [f64; N_PLATE],
     keep: [f64; N_PLATE],
@@ -706,11 +730,12 @@ struct Hat {
 impl Hat {
     fn new(p: &[f64], sr: f64) -> Self {
         let mut h = Hat {
-            c1: [0.0; N_PLATE],
-            c2: [0.0; N_PLATE],
-            b: [0.0; N_PLATE],
-            y1: [0.0; N_PLATE],
-            y2: [0.0; N_PLATE],
+            c1: [0.0; 2 * N_PLATE],
+            c2: [0.0; 2 * N_PLATE],
+            b: [0.0; 2 * N_PLATE],
+            y1: [0.0; 2 * N_PLATE],
+            y2: [0.0; 2 * N_PLATE],
+            n: N_PLATE,
             rem: [1.0; N_PLATE],
             keep: [0.0; N_PLATE],
             norm: 0.0,
@@ -720,6 +745,8 @@ impl Hat {
         };
         let mut s: u32 = 12345;
         let mut energy = 0.0;
+        let doublet = p[11];
+        let mut pseed: u32 = 54321;
         for k in 0..N_PLATE {
             s = s.wrapping_mul(1664525).wrapping_add(1013904223);
             let ja = s as f64 / 4294967296.0;
@@ -741,6 +768,17 @@ impl Hat {
                 exp(-1.0 / (tau * sr))
             };
             energy += g * g;
+            let fac = doublet_factor(&mut pseed, doublet);
+            if doublet > 0.0 {
+                let w2 = TAU * (f * fac).min(0.45 * sr) / sr;
+                h.c1[N_PLATE + k] = 2.0 * rad * cos(w2);
+                h.c2[N_PLATE + k] = rad * rad;
+                h.b[N_PLATE + k] = 0.8 * g * sin(w2);
+            }
+        }
+        if doublet > 0.0 {
+            h.n = 2 * N_PLATE;
+            energy *= 1.64;
         }
         h.norm = 1.5 / libm::sqrt(energy);
         h
@@ -752,8 +790,16 @@ impl Hat {
             let y = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k] + self.b[k] * x;
             self.y2[k] = self.y1[k];
             self.y1[k] = flush(y);
+            let mut yy = y;
+            if self.n > N_PLATE {
+                let j = N_PLATE + k;
+                let yp = self.c1[j] * self.y1[j] - self.c2[j] * self.y2[j] + self.b[j] * x;
+                self.y2[j] = self.y1[j];
+                self.y1[j] = flush(yp);
+                yy += yp;
+            }
             self.rem[k] *= self.keep[k];
-            s += y * (1.0 - self.rem[k]);
+            s += yy * (1.0 - self.rem[k]);
         }
         let out = s * self.norm * (1.0 + self.snap * self.snap_env);
         self.snap_env *= self.snap_mul;

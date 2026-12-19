@@ -588,6 +588,12 @@
     "lo": 0.0,
     "hi": 1.0,
     "scale": "lin"
+   },
+   {
+    "name": "doublet",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
    }
   ],
   "fm": [
@@ -900,6 +906,12 @@
     "lo": 0.5,
     "hi": 6,
     "scale": "log"
+   },
+   {
+    "name": "doublet",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
    }
   ],
   "rattle": [

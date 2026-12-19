@@ -6,7 +6,7 @@ root = pathlib.Path(__file__).resolve().parents[2]
 SPEC = json.loads((root / "spec/methods.json").read_text())["methods"]
 
 def default(m):
-    return {p["name"]: (math.sqrt(p["lo"] * p["hi"]) if p["scale"] == "log" else (p["lo"] + p["hi"]) / 2) for p in SPEC[m]}
+    return {p["name"]: (0.0 if p["name"] == "doublet" else math.sqrt(p["lo"] * p["hi"]) if p["scale"] == "log" else (p["lo"] + p["hi"]) / 2) for p in SPEC[m]}
 
 def el(method, gain=1.0, delay=0.0, dur=400.0, attack=0.0, pan=None, width=None, shape=None, **kw):
     d = default(method)
@@ -31,6 +31,7 @@ def modal(f0, ratios, t60s, gains, **kw):
     kw.update({f"g{i}": g for i, g in enumerate(gains)})
     return kw | {"f0": f0}
 
+DOUBLET_GROUPS = {"Industrial press": 0.6, "Hats and cymbals": 0.35, "Foley and found sounds": 0.5}
 KINDS = ["none", "felt", "metal ball", "plastic", "wood stick", "brush"]
 MEMB = [1.59, 2.14, 2.30, 2.65, 2.92]   # circular membrane (Bessel) mode ratios
 P = []
@@ -41,6 +42,13 @@ def group(g):
 def add(name, why, *els, master=0.7, beater=None, reverb=None):
     assert 1 <= len(els) <= 10, name
     assert name not in {x["name"] for x in P}, name
+    if GROUP[0] in DOUBLET_GROUPS:  # plates, frames and pipes beat: give every resonant element detuned partners
+        for e in els:
+            if e["method"] in ("reson", "hat"):
+                names = [q["name"] for q in SPEC[e["method"]]]
+                k = names.index("doublet")
+                if e["params"][k] == 0.0:
+                    e["params"][k] = DOUBLET_GROUPS[GROUP[0]]
     d = dict(name=name, group=GROUP[0], inspiration=why, master=master, patch=list(els))
     if reverb:
         d["reverb"] = reverb
