@@ -115,6 +115,8 @@ public:
 
     bool formatValue(int index, float plain, std::string& out) override
     {
+        // the chord notes' lowest position means "no note"
+        if (param(index).id.compare(0, 5, "chord") == 0 && plain < -36.5f) { out = "off"; return true; }
         if (firstSlot_ < 0 || index < firstSlot_ || index >= firstSlot_ + kSlots) return false;
         const int method = getInt(method_), slot = index - firstSlot_;
         const float v = kd_slot_value(shared_, method, slot, plain);
