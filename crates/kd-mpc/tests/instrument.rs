@@ -1,0 +1,167 @@
+//! The MPC instrument through the same calls the plugin makes.
+use kd_mpc::instrument::{Instrument, Transport, ROOT_KEY};
+use kd_mpc::params::{Key, Kind};
+use kd_mpc::state::State;
+
+const SR: f64 = 44100.0;
+
+fn ix(k: &Instrument, key: Key) -> usize {
+    k.defs.iter().position(|d| d.key == key).expect("parameter")
+}
+fn set(k: &mut Instrument, key: Key, v: f64) {
+    let i = ix(k, key);
+    k.set(i, v);
+}
+fn get(k: &Instrument, key: Key) -> f64 {
+    k.get(ix(k, key))
+}
+fn render(k: &mut Instrument, frames: usize, transport: Option<Transport>) -> Vec<f32> {
+    let (mut l, mut r) = (vec![0.0; frames], vec![0.0; frames]);
+    let mut at = 0;
+    while at < frames {
+        let n = 128.min(frames - at);
+        let t = transport.map(|t| Transport {
+            beat: t.beat + at as f64 / SR * t.tempo / 60.0,
+            ..t
+        });
+        k.process(&mut l[at..at + n], &mut r[at..at + n], t);
+        at += n;
+    }
+    assert!(l.iter().chain(&r).all(|v| v.is_finite()));
+    l
+}
+fn hit(k: &mut Instrument, note: i32) -> Vec<f32> {
+    k.reset();
+    k.midi(0x90, (ROOT_KEY + note) as u8, 110, 0);
+    render(k, 8192, None)
+}
+fn peak(v: &[f32]) -> f32 {
+    v.iter().fold(0.0, |a, x| a.max(x.abs()))
+}
+
+#[test]
+fn every_preset_sounds() {
+    let mut k = Instrument::new(SR);
+    for i in 0..k.presets.list.len() {
+        set(&mut k, Key::Preset, i as f64);
+        let p = peak(&hit(&mut k, 0));
+        assert!(p > 0.01, "{} is silent ({p})", k.presets.list[i].name);
+    }
+}
+
+#[test]
+fn kit_keys_play_their_own_sound() {
+    let mut k = Instrument::new(SR);
+    let plain = hit(&mut k, 3);
+    set(&mut k, Key::KitKey, 3.0);
+    set(&mut k, Key::Preset, 40.0);
+    set(&mut k, Key::KitPreset, 1.0);
+    set(&mut k, Key::Preset, 0.0);
+    let kit = hit(&mut k, 3);
+    assert_ne!(plain, kit);
+    set(&mut k, Key::KitOn, 0.0);
+    assert_eq!(plain.len(), hit(&mut k, 3).len());
+    assert_ne!(kit, hit(&mut k, 3));
+}
+
+#[test]
+fn sequencer_follows_the_transport_and_locks_change_a_step() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::ReverbKind, 0.0);
+    let t = Some(Transport {
+        playing: true,
+        tempo: 120.0,
+        beat: 0.0,
+    });
+    k.reset();
+    assert_eq!(
+        peak(&render(&mut k, 22050, t)),
+        0.0,
+        "off until switched on"
+    );
+    set(&mut k, Key::SeqOn, 1.0);
+    k.reset();
+    let plain = render(&mut k, 22050, t);
+    assert!(peak(&plain) > 0.05);
+    // a lock on step 1 changes that step only, and leaves the patch alone
+    let level = get(&k, Key::Gain);
+    set(&mut k, Key::PLock, 1.0);
+    set(&mut k, Key::Gain, level * 0.25);
+    assert!((get(&k, Key::Gain) - level * 0.25).abs() < 1e-9);
+    set(&mut k, Key::PLock, 0.0);
+    assert_eq!(get(&k, Key::Gain), level);
+    k.reset();
+    let locked = render(&mut k, 22050, t);
+    assert!(peak(&locked[..4000]) < peak(&plain[..4000]));
+}
+
+#[test]
+fn state_survives_save_and_load() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 12.0);
+    set(&mut k, Key::Element, 2.0);
+    set(&mut k, Key::KitKey, 5.0);
+    set(&mut k, Key::KitStore, 1.0);
+    set(&mut k, Key::StepOn(2), 1.0);
+    set(&mut k, Key::Step, 3.0);
+    set(&mut k, Key::PLock, 1.0);
+    set(&mut k, Key::Hardness, 0.9);
+    set(&mut k, Key::RandMods, 1.0);
+    set(&mut k, Key::ModKnob, 0.4);
+    let json = k.state.to_json();
+    let state = State::from_json(&k.shared.spec, &json).expect("loads");
+    let mut other = Instrument::new(SR);
+    other.state.copy_from(&state);
+    for (i, d) in k.defs.iter().enumerate() {
+        assert!((k.get(i) - other.get(i)).abs() < 1e-9, "{}", d.id);
+    }
+    assert_eq!(hit(&mut k, 5), hit(&mut other, 5));
+}
+
+#[test]
+fn played_hits_are_captured_into_a_pattern() {
+    let mut k = Instrument::new(SR);
+    let t = Some(Transport {
+        playing: false,
+        tempo: 120.0,
+        beat: 0.0,
+    });
+    set(&mut k, Key::Record, 1.0);
+    // four on the floor at 120 BPM: a hit every half second
+    for _ in 0..4 {
+        k.midi(0x90, ROOT_KEY as u8, 120, 0);
+        render(&mut k, 22050, t);
+    }
+    set(&mut k, Key::Capture, 1.0);
+    let on: Vec<usize> = (0..16)
+        .filter(|&i| get(&k, Key::StepOn(i as u8)) > 0.5)
+        .collect();
+    assert_eq!(on, [0, 4, 8, 12]);
+}
+
+#[test]
+fn any_control_in_any_order_is_safe() {
+    let mut k = Instrument::new(SR);
+    let mut rng = kd_mpc::sound::Rng::new(3);
+    for n in 0..6000 {
+        let i = rng.below(k.defs.len());
+        let d = &k.defs[i];
+        let v = if d.kind == Kind::Bool {
+            rng.below(2) as f64
+        } else {
+            d.min + rng.uniform() * (d.max - d.min)
+        };
+        k.set(i, v);
+        if n % 40 == 0 {
+            k.midi(0x90, 30 + rng.below(70) as u8, 100, rng.below(64));
+            let t = Transport {
+                playing: true,
+                tempo: 140.0,
+                beat: n as f64 / 100.0,
+            };
+            render(&mut k, 512, Some(t));
+        }
+    }
+    let json = k.state.to_json();
+    assert!(State::from_json(&k.shared.spec, &json).is_some());
+}

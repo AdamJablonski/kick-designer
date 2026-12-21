@@ -1,0 +1,812 @@
+//! The instrument: state, parameter access, note logic, sequencer and engine. It is owned by the
+//! audio thread; `process` and `set` do not allocate.
+use crate::norms::Norms;
+use crate::params::{self, Def, Key, Kind};
+use crate::presets::Presets;
+use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
+use crate::sound::*;
+use crate::state::{State, KEY_HI, KEY_LO};
+use kd_dsp::{BeaterKind, ReverbKind};
+use kd_engine::{Engine, Steal};
+use kd_host::{new_engine, BEATERS};
+use std::sync::{Arc, Mutex};
+
+const PENDING: usize = 128;
+/// MIDI note that plays the patch at its own pitch.
+pub const ROOT_KEY: i32 = 60;
+
+/// What the UI thread may touch: saving reads the mirror, loading stages a state.
+pub struct Shared {
+    pub spec: Spec,
+    pub mirror: Mutex<State>,
+    pub staged: Mutex<(bool, State)>,
+}
+
+#[derive(Clone, Copy)]
+struct Pending {
+    frame: u64,
+    sound: Sound,
+    vel: f64,
+}
+
+#[derive(Clone, Copy)]
+pub struct Transport {
+    pub playing: bool,
+    pub tempo: f64,
+    pub beat: f64,
+}
+
+pub struct Instrument {
+    pub shared: Arc<Shared>,
+    pub defs: Vec<Def>,
+    pub presets: Presets,
+    pub state: State,
+    pub engine: Box<Engine>,
+    norms: Norms,
+    sr: f64,
+    pos: u64,
+    pending: Vec<Pending>,
+    origin: Option<(f64, u64, f64)>,
+    bpm: f64,
+    sustain: bool,
+    last_note: i32,
+    recorded: Vec<Played>,
+    rng: Rng,
+    /// Something changed: the mirror and the parameter values need refreshing.
+    pub dirty: bool,
+}
+
+impl Instrument {
+    pub fn new(sr: f64) -> Instrument {
+        let spec = Spec::load();
+        let presets = Presets::load(&spec);
+        let defs = params::table(
+            (0..spec.len()).map(|m| spec.name(m).to_string()).collect(),
+            presets.list.iter().map(|p| p.name.clone()).collect(),
+            presets.groups.clone(),
+        );
+        let state = State::new(&spec);
+        let mirror = Mutex::new(State::new(&spec));
+        let staged = Mutex::new((false, State::new(&spec)));
+        let mut inst = Instrument {
+            shared: Arc::new(Shared {
+                spec,
+                mirror,
+                staged,
+            }),
+            defs,
+            presets,
+            state,
+            engine: new_engine(sr),
+            norms: Norms::new(sr),
+            sr,
+            pos: 0,
+            pending: Vec::with_capacity(PENDING),
+            origin: None,
+            bpm: 120.0,
+            sustain: false,
+            last_note: 0,
+            recorded: Vec::with_capacity(MAX_PLAYED),
+            rng: Rng::new(0x5eed),
+            dirty: true,
+        };
+        inst.load_preset(0);
+        inst.sync_mirror();
+        inst
+    }
+
+    pub fn set_sample_rate(&mut self, sr: f64) {
+        if sr != self.sr && sr > 0.0 {
+            self.sr = sr;
+            self.engine.set_sample_rate(sr);
+            self.norms = Norms::new(sr);
+        }
+        self.dirty = true;
+    }
+
+    pub fn reset(&mut self) {
+        self.apply_staged();
+        self.pending.clear();
+        self.origin = None;
+        self.sustain = false;
+        self.engine.reset();
+    }
+
+    /// Swap in a state loaded on the UI thread.
+    pub fn apply_staged(&mut self) {
+        if let Ok(mut s) = self.shared.staged.try_lock() {
+            if s.0 {
+                s.0 = false;
+                self.state.copy_from(&s.1);
+                self.dirty = true;
+            }
+        }
+    }
+
+    pub fn sync_mirror(&self) -> bool {
+        match self.shared.mirror.try_lock() {
+            Ok(mut m) => {
+                m.copy_from(&self.state);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    // ---- sounds ------------------------------------------------------------------------------
+
+    /// The sound a note plays (the lab's `resolveNote`).
+    pub fn resolve(&self, note: i32, locks: &Locks, kit: bool) -> Sound {
+        let st = &self.state;
+        let spec = &self.shared.spec;
+        if kit && st.kit_on {
+            if let Some(slot) = st.slot(note) {
+                let mut s = *slot;
+                locks.apply(&mut s);
+                return s;
+            }
+        }
+        let mut s = st.base;
+        apply_mods(spec, &mut s, &st.mods, st.mod_knob);
+        apply_wheel(&mut s, &st.wheel, st.wheel_knob);
+        if st.aphex.on {
+            aphex_vary(spec, &mut s, note, &st.aphex);
+        }
+        locks.apply(&mut s);
+        transpose(spec, &mut s, note as f64 * st.pitch_scale);
+        s
+    }
+
+    fn note_sound(&self, note: i32, locks: &Locks, ghosted: bool, to: Option<(i32, f64)>) -> Sound {
+        let st = &self.state;
+        let in_kit = |n: i32| st.kit_on && st.slot(n).is_some();
+        let mut s = match to {
+            Some((b, f)) if st.aphex.on && !in_kit(note) && !in_kit(b) => {
+                let a = self.resolve(note, &Locks::NONE, true);
+                let b = self.resolve(b, &Locks::NONE, true);
+                let mut s = morph(&self.shared.spec, &a, &b, f);
+                locks.apply(&mut s);
+                s
+            }
+            _ => self.resolve(note, locks, true),
+        };
+        if ghosted {
+            ghost(&self.shared.spec, &mut s, note);
+        }
+        s
+    }
+
+    fn lock_reference(&self) -> Sound {
+        let note = self.step_ref().note as i32;
+        match self.state.slot(note) {
+            Some(s) if self.state.kit_on => *s,
+            _ => self.state.base,
+        }
+    }
+
+    fn step_ref(&self) -> &Step {
+        &self.state.seq.patterns[self.state.seq.edit][self.state.view.step]
+    }
+    fn step_mut(&mut self) -> &mut Step {
+        let p = self.state.seq.edit;
+        &mut self.state.seq.patterns[p][self.state.view.step]
+    }
+
+    fn key_index(&self) -> usize {
+        (self.state.view.key - KEY_LO) as usize
+    }
+
+    /// The sound the pages show: a step's locked view, a kit slot, or the patch.
+    fn view(&self) -> Sound {
+        if self.state.view.plock {
+            let mut s = self.lock_reference();
+            self.step_ref().locks.apply(&mut s);
+            return s;
+        }
+        match self.state.kit[self.key_index()] {
+            Some(s) if self.state.view.target_key => s,
+            _ => self.state.base,
+        }
+    }
+
+    fn edit_sound(&mut self) -> &mut Sound {
+        let i = self.key_index();
+        match &mut self.state.kit[i] {
+            Some(s) if self.state.view.target_key => s,
+            _ => &mut self.state.base,
+        }
+    }
+
+    /// Change a lockable value: in P-lock mode it becomes (or removes) a lock of the step.
+    fn edit_field(&mut self, field: u16, v: f64) {
+        if self.state.view.plock {
+            let reference = get_field(&self.lock_reference(), field);
+            let st = self.step_mut();
+            if (reference - v).abs() < 1e-9 {
+                st.locks.remove(field);
+            } else {
+                st.locks.set(field, v);
+            }
+        } else {
+            set_field(self.edit_sound(), field, v);
+        }
+    }
+
+    fn el_field(&self, f: u16) -> u16 {
+        self.state.view.el as u16 * 64 + f
+    }
+
+    // ---- presets and actions -----------------------------------------------------------------
+
+    pub fn load_preset(&mut self, i: usize) {
+        let i = i.min(self.presets.list.len().saturating_sub(1));
+        let Some(p) = self.presets.list.get(i) else {
+            return;
+        };
+        self.state.view.preset = i;
+        self.state.base = p.sound;
+        self.state.master = p.master;
+        if let Some(r) = p.reverb {
+            self.state.reverb = r;
+        }
+        self.state.view.target_key = false;
+        self.dirty = true;
+    }
+
+    fn put_on_key(&mut self, key: i32, s: Sound) {
+        if (KEY_LO..=KEY_HI).contains(&key) {
+            self.state.kit[(key - KEY_LO) as usize] = Some(s);
+        }
+    }
+
+    fn random_pattern(&mut self) {
+        let r = &mut self.rng;
+        let mut pool = [0i8; 6];
+        let n = 3 + r.below(4);
+        for v in pool.iter_mut().take(n) {
+            *v = r.below(15) as i8 - 2;
+        }
+        let p = self.state.seq.edit;
+        for (i, st) in self.state.seq.patterns[p].iter_mut().enumerate() {
+            *st = Step::OFF;
+            st.on = r.uniform()
+                < if i % 4 == 0 {
+                    0.85
+                } else if i % 2 == 0 {
+                    0.35
+                } else {
+                    0.22
+                };
+            st.note = if i % 4 == 0 && r.uniform() < 0.6 {
+                0
+            } else {
+                pool[r.below(n)]
+            };
+            st.vel = if i % 4 == 0 {
+                0.85 + 0.15 * r.uniform()
+            } else {
+                0.45 + 0.45 * r.uniform()
+            };
+            st.prob = if i % 4 == 0 || r.uniform() < 0.7 {
+                1.0
+            } else {
+                0.4 + 0.5 * r.uniform()
+            };
+            st.ratchet = if r.uniform() < 0.08 {
+                2 + r.below(3) as u8
+            } else {
+                1
+            };
+            st.nudge = if r.uniform() < 0.15 {
+                (r.uniform() - 0.5) * 0.3
+            } else {
+                0.0
+            };
+        }
+    }
+
+    fn capture(&mut self) {
+        // the last phrase: the trailing hits with no gap of 2.5 s or more
+        let mut from = self.recorded.len().saturating_sub(1);
+        while from > 0 && self.recorded[from].t - self.recorded[from - 1].t < 2.5 {
+            from -= 1;
+        }
+        if seq::capture(&self.recorded[from..], self.bpm, &mut self.state.seq) {
+            self.recorded.clear();
+            self.state.seq_on = true;
+            self.state.view.plock = false;
+        }
+    }
+
+    fn action(&mut self, key: Key) {
+        let n = self.presets.list.len();
+        match key {
+            Key::PrevPreset => self.load_preset((self.state.view.preset + n - 1) % n),
+            Key::NextPreset => self.load_preset((self.state.view.preset + 1) % n),
+            Key::RandomPreset => {
+                let i = self.rng.below(n);
+                self.load_preset(i);
+            }
+            Key::Init => {
+                self.state.base = Sound::empty(&self.shared.spec);
+                self.state.view.target_key = false;
+            }
+            Key::Reroll => self.state.aphex.seed = 1 + self.rng.below(999) as u32,
+            Key::Adopt => {
+                aphex_vary(
+                    &self.shared.spec,
+                    &mut self.state.base,
+                    self.last_note,
+                    &self.state.aphex,
+                );
+                self.state.aphex.on = false;
+            }
+            Key::RandMods => {
+                let seed = (self.rng.uniform() * 4e9) as u32;
+                self.state.mods = random_mods(
+                    &self.shared.spec,
+                    &self.state.base,
+                    self.state.view.mod_count,
+                    self.state.view.mod_max,
+                    seed,
+                );
+            }
+            Key::ClearMods => self.state.mods = [Mod::default(); MODS],
+            Key::RandWheel => {
+                let seed = (self.rng.uniform() * 4e9) as u32;
+                self.state.wheel =
+                    random_wheel(self.state.view.wheel_kinds, self.state.view.mod_max, seed);
+            }
+            Key::ClearWheel => self.state.wheel = Wheel::default(),
+            Key::KitStore => {
+                let s = self.resolve(self.state.view.key, &Locks::NONE, false);
+                self.put_on_key(self.state.view.key, s);
+            }
+            Key::KitPreset => {
+                if let Some(p) = self.presets.list.get(self.state.view.preset) {
+                    let s = p.sound;
+                    self.put_on_key(self.state.view.key, s);
+                }
+            }
+            Key::KitClear => {
+                let i = self.key_index();
+                self.state.kit[i] = None;
+            }
+            Key::AutoKit => {
+                self.state.kit.fill(None);
+                let mut key = 0;
+                for i in 0..n {
+                    if self.presets.list[i].group == self.state.view.group && key < 24 {
+                        let s = self.presets.list[i].sound;
+                        self.put_on_key(key, s);
+                        key += 1;
+                    }
+                }
+                self.state.kit_on = true;
+            }
+            Key::ClearKit => self.state.kit.fill(None),
+            Key::ClearLocks => self.step_mut().locks = Locks::NONE,
+            Key::ClearPattern => {
+                let p = self.state.seq.edit;
+                self.state.seq.patterns[p] = [Step::OFF; STEPS];
+            }
+            Key::CopyPattern => {
+                let p = self.state.seq.edit;
+                self.state.seq.patterns[(p + 1) % 4] = self.state.seq.patterns[p];
+            }
+            Key::RandomPattern => self.random_pattern(),
+            Key::Capture => self.capture(),
+            _ => {}
+        }
+    }
+
+    // ---- parameters --------------------------------------------------------------------------
+
+    /// Plain value of parameter `i`.
+    pub fn get(&self, i: usize) -> f64 {
+        let Some(def) = self.defs.get(i) else {
+            return 0.0;
+        };
+        if def.button {
+            return 0.0;
+        }
+        let b = |v: bool| v as u8 as f64;
+        let st = &self.state;
+        let spec = &self.shared.spec;
+        match def.key {
+            Key::Master => st.master,
+            Key::Preset => self.state.view.preset as f64,
+            Key::Target => b(self.state.view.target_key),
+            Key::Element => self.state.view.el as f64 + 1.0,
+            Key::Method => self.view().el[self.state.view.el].method as usize as f64,
+            Key::ElOn => b(self.view().el[self.state.view.el].enabled),
+            Key::Gain => self.view().el[self.state.view.el].gain,
+            Key::Delay => self.view().el[self.state.view.el].delay_ms,
+            Key::Dur => self.view().el[self.state.view.el].dur_ms,
+            Key::Attack => self.view().el[self.state.view.el].attack_ms,
+            Key::ShapeKind => self.view().el[self.state.view.el].shape.kind as usize as f64,
+            Key::ShapeAmt => self.view().el[self.state.view.el].shape.amount,
+            Key::Pan => self.view().el[self.state.view.el].pan,
+            Key::Width => self.view().el[self.state.view.el].width,
+            Key::Slot(k) => {
+                let e = self.view().el[self.state.view.el];
+                spec.params(e.method as usize)
+                    .get(k as usize)
+                    .map_or(0.0, |p| to_unit(p, e.params[k as usize]))
+            }
+            Key::BeaterKind => self.view().beater.kind as usize as f64,
+            Key::Hardness => self.view().beater.hardness,
+            Key::Layer => self.view().beater.layer,
+            Key::Tone => self.view().beater.tone,
+            Key::Choke => self.view().choke as f64,
+            Key::ReverbKind => st.reverb.kind as usize as f64,
+            Key::ReverbTime => st.reverb.time,
+            Key::ReverbMix => st.reverb.mix,
+            Key::ReverbDamp => st.reverb.damp,
+            Key::Steal => b(st.quietest),
+            Key::Duck => st.duck,
+            Key::PitchScale => st.pitch_scale,
+            Key::Aphex => b(st.aphex.on),
+            Key::AphexSeed => st.aphex.seed as f64,
+            Key::AphexDepth => st.aphex.depth,
+            Key::AphexBeaters => b(st.aphex.beaters),
+            Key::ModKnob => st.mod_knob,
+            Key::ModCount => self.state.view.mod_count as f64,
+            Key::ModMax => self.state.view.mod_max,
+            Key::ModRow => self.state.view.mod_row as f64 + 1.0,
+            Key::ModUsed => b(st.mods[self.state.view.mod_row].used),
+            Key::ModElement => st.mods[self.state.view.mod_row].el as f64 + 1.0,
+            Key::ModTarget => st.mods[self.state.view.mod_row].target as f64,
+            Key::ModDepth => st.mods[self.state.view.mod_row].depth,
+            Key::ModCurve => st.mods[self.state.view.mod_row].curve as f64,
+            Key::WheelKnob => st.wheel_knob,
+            Key::WheelKinds => self.state.view.wheel_kinds as f64,
+            Key::KitOn => b(st.kit_on),
+            Key::KitKey => self.state.view.key as f64,
+            Key::KitGroup => self.state.view.group as f64,
+            Key::SeqOn => b(st.seq_on),
+            Key::Pattern => st.seq.edit as f64,
+            Key::Swing => st.seq.swing,
+            Key::Chain(k) => st.seq.chain[k as usize] as f64,
+            Key::StepOn(k) => b(st.seq.patterns[st.seq.edit][k as usize].on),
+            Key::Step => self.state.view.step as f64 + 1.0,
+            Key::Note => self.step_ref().note as f64,
+            Key::Vel => self.step_ref().vel,
+            Key::Prob => self.step_ref().prob,
+            Key::Ratchet => self.step_ref().ratchet as f64,
+            Key::Nudge => self.step_ref().nudge,
+            Key::Morph => b(self.step_ref().morph),
+            Key::Ghost => b(self.step_ref().ghost),
+            Key::Chord(k) => match self.step_ref().chord[k as usize] {
+                NO_NOTE => -37.0,
+                n => n as f64,
+            },
+            Key::PLock => b(self.state.view.plock),
+            Key::Record => b(self.state.view.record),
+            _ => 0.0,
+        }
+    }
+
+    /// A control moved.
+    pub fn set(&mut self, i: usize, v: f64) {
+        let Some(def) = self.defs.get(i) else { return };
+        let (key, button) = (def.key, def.button);
+        let v = v.clamp(def.min, def.max);
+        let v = if def.kind == Kind::Float {
+            v
+        } else {
+            v.round()
+        };
+        self.dirty = true;
+        if button {
+            if v >= 0.5 {
+                self.action(key);
+            }
+            return;
+        }
+        let on = v >= 0.5;
+        let n = v as usize;
+        match key {
+            Key::Master => self.state.master = v,
+            Key::Preset => self.load_preset(n),
+            Key::Target => self.state.view.target_key = on,
+            Key::Element => self.state.view.el = n - 1,
+            Key::Method => {
+                // structural: not lockable
+                if !self.state.view.plock {
+                    let el = self.state.view.el;
+                    let spec_shared = Arc::clone(&self.shared);
+                    set_method(&spec_shared.spec, &mut self.edit_sound().el[el], n);
+                }
+            }
+            Key::ElOn => self.edit_field(self.el_field(F_ENABLED), v),
+            Key::Gain => self.edit_field(self.el_field(F_GAIN), v),
+            Key::Delay => self.edit_field(self.el_field(F_DELAY), v),
+            Key::Dur => self.edit_field(self.el_field(F_DUR), v),
+            Key::Attack => self.edit_field(self.el_field(F_ATTACK), v),
+            Key::ShapeKind => {
+                if !self.state.view.plock {
+                    let el = self.state.view.el;
+                    self.edit_sound().el[el].shape.kind = shape_kind(n);
+                }
+            }
+            Key::ShapeAmt => self.edit_field(self.el_field(F_SHAPE), v),
+            Key::Pan => self.edit_field(self.el_field(F_PAN), v),
+            Key::Width => self.edit_field(self.el_field(F_WIDTH), v),
+            Key::Slot(k) => {
+                let method = self.view().el[self.state.view.el].method as usize;
+                if let Some(value) = self
+                    .shared
+                    .spec
+                    .params(method)
+                    .get(k as usize)
+                    .map(|p| from_unit(p, v))
+                {
+                    self.edit_field(self.el_field(F_PARAM + k as u16), value);
+                }
+            }
+            Key::BeaterKind => {
+                if !self.state.view.plock {
+                    self.edit_sound().beater.kind =
+                        BeaterKind::from_index(n.min(BEATERS.len() - 1));
+                }
+            }
+            Key::Hardness => self.edit_field(BEATER_KEY, v),
+            Key::Layer => self.edit_field(BEATER_KEY + 1, v),
+            Key::Tone => self.edit_field(BEATER_KEY + 2, v),
+            Key::Choke => self.edit_field(CHOKE_KEY, v),
+            Key::ReverbKind => self.state.reverb.kind = ReverbKind::from_index(n),
+            Key::ReverbTime => self.state.reverb.time = v,
+            Key::ReverbMix => self.state.reverb.mix = v,
+            Key::ReverbDamp => self.state.reverb.damp = v,
+            Key::Steal => self.state.quietest = on,
+            Key::Duck => self.state.duck = v,
+            Key::PitchScale => self.state.pitch_scale = v,
+            Key::Aphex => self.state.aphex.on = on,
+            Key::AphexSeed => self.state.aphex.seed = n as u32,
+            Key::AphexDepth => self.state.aphex.depth = v,
+            Key::AphexBeaters => self.state.aphex.beaters = on,
+            Key::ModKnob => self.state.mod_knob = v,
+            Key::ModCount => self.state.view.mod_count = n,
+            Key::ModMax => self.state.view.mod_max = v,
+            Key::ModRow => self.state.view.mod_row = n - 1,
+            Key::ModUsed => self.state.mods[self.state.view.mod_row].used = on,
+            Key::ModElement => self.state.mods[self.state.view.mod_row].el = n as u8 - 1,
+            Key::ModTarget => self.state.mods[self.state.view.mod_row].target = n as u8,
+            Key::ModDepth => self.state.mods[self.state.view.mod_row].depth = v,
+            Key::ModCurve => self.state.mods[self.state.view.mod_row].curve = n as u8,
+            Key::WheelKnob => self.state.wheel_knob = v,
+            Key::WheelKinds => self.state.view.wheel_kinds = n,
+            Key::KitOn => self.state.kit_on = on,
+            Key::KitKey => self.state.view.key = v as i32,
+            Key::KitGroup => self.state.view.group = n,
+            Key::SeqOn => self.state.seq_on = on,
+            Key::Pattern => self.state.seq.edit = n,
+            Key::Swing => self.state.seq.swing = v,
+            Key::Chain(k) => self.state.seq.chain[k as usize] = n as u8,
+            Key::StepOn(k) => {
+                let p = self.state.seq.edit;
+                self.state.seq.patterns[p][k as usize].on = on;
+            }
+            Key::Step => self.state.view.step = n - 1,
+            Key::Note => self.step_mut().note = v as i8,
+            Key::Vel => self.step_mut().vel = v,
+            Key::Prob => self.step_mut().prob = v,
+            Key::Ratchet => self.step_mut().ratchet = n as u8,
+            Key::Nudge => self.step_mut().nudge = v,
+            Key::Morph => self.step_mut().morph = on,
+            Key::Ghost => self.step_mut().ghost = on,
+            Key::Chord(k) => {
+                self.step_mut().chord[k as usize] = if v < -36.5 { NO_NOTE } else { v as i8 }
+            }
+            Key::PLock => self.state.view.plock = on,
+            Key::Record => {
+                if on && !self.state.view.record {
+                    self.recorded.clear();
+                }
+                self.state.view.record = on;
+            }
+            _ => {}
+        }
+    }
+
+    /// Current screen name of parameter `i` (method parameter slots follow the element's method).
+    pub fn name(&self, i: usize) -> &str {
+        let Some(def) = self.defs.get(i) else {
+            return "";
+        };
+        match def.key {
+            Key::Slot(k) => {
+                let m = self.view().el[self.state.view.el].method as usize;
+                self.shared
+                    .spec
+                    .params(m)
+                    .get(k as usize)
+                    .map_or("-", |p| p.name.as_str())
+            }
+            _ => &def.name,
+        }
+    }
+
+    // ---- playing -----------------------------------------------------------------------------
+
+    fn push(&mut self, frame: u64, sound: Sound, vel: f64) {
+        if self.pending.len() == self.pending.capacity() {
+            return;
+        }
+        let at = self.pending.partition_point(|p| p.frame <= frame);
+        self.pending.insert(at, Pending { frame, sound, vel });
+    }
+
+    /// A MIDI message `offset` frames into the next block.
+    pub fn midi(&mut self, status: u8, d1: u8, d2: u8, offset: usize) {
+        match status & 0xf0 {
+            0x90 if d2 > 0 => {
+                let note = d1 as i32 - ROOT_KEY;
+                let vel = d2 as f64 / 127.0;
+                self.last_note = note;
+                let ghosted = self.sustain;
+                let frame = self.pos + offset as u64;
+                let s = self.note_sound(note, &Locks::NONE, ghosted, None);
+                self.push(frame, s, if ghosted { vel * GHOST_VEL } else { vel });
+                if self.state.view.record && (-36..=36).contains(&note) {
+                    if self.recorded.len() == self.recorded.capacity() {
+                        self.recorded.remove(0);
+                    }
+                    self.recorded.push(Played {
+                        t: frame as f64 / self.sr,
+                        note: note as i8,
+                        vel,
+                        ghost: ghosted,
+                    });
+                }
+            }
+            // the sustain pedal is the lab's Shift: ghost notes while it is down
+            0xb0 if d1 == 64 => self.sustain = d2 >= 64,
+            0xb0 => {
+                let u = d2 as f64 / 127.0;
+                match d1 {
+                    1 => self.state.mod_knob = u * 2.0 - 1.0,
+                    2 => self.state.wheel_knob = u * 2.0 - 1.0,
+                    7 => self.state.master = u,
+                    _ => return,
+                }
+                self.dirty = true;
+            }
+            _ => {}
+        }
+    }
+
+    /// Schedule the lab sequencer's hits whose beat falls in [b0, b1).
+    fn schedule(&mut self, b0: f64, b1: f64, of: u64, ob: f64, per_frame: f64, end: u64) {
+        let first = (b0 / 4.0).floor() as i64;
+        let last = (b1 / 4.0).floor() as i64;
+        for bar in first.max(0)..=last {
+            let (chain, n) = self.state.seq.chain_of();
+            let pattern = chain[bar as usize % n];
+            for i in 0..STEPS {
+                let st = self.state.seq.patterns[pattern][i];
+                if !st.on {
+                    continue;
+                }
+                let swing = if i % 2 == 1 {
+                    self.state.seq.swing
+                } else {
+                    0.0
+                };
+                let t0 = (i as f64 + swing + st.nudge.clamp(-0.5, 0.5)).max(0.0);
+                let ratchet = st.ratchet.clamp(1, 4) as usize;
+                // the same roll for the same step of the same bar, whatever the block size
+                let mut roll = Rng::new((bar as u32).wrapping_mul(131).wrapping_add(i as u32));
+                if roll.uniform() >= st.prob {
+                    continue;
+                }
+                let (note, glide) = self.state.seq.step_note(bar as usize, i);
+                let mut notes = [note; 4];
+                let mut k = 1;
+                if !st.morph {
+                    for &c in st.chord.iter().filter(|&&c| c != NO_NOTE) {
+                        notes[k] = c as i32;
+                        k += 1;
+                    }
+                }
+                let together = k > 1 && ratchet == 1;
+                for j in 0..if together { k } else { ratchet } {
+                    let step_t = t0
+                        + if together {
+                            0.0
+                        } else {
+                            j as f64 / ratchet as f64
+                        };
+                    let beat = bar as f64 * 4.0 + step_t / 4.0;
+                    if beat < b0 || beat >= b1 {
+                        continue;
+                    }
+                    let mut vel = if together {
+                        st.vel / (k as f64).sqrt()
+                    } else if j == 0 {
+                        st.vel
+                    } else {
+                        st.vel * 0.75
+                    };
+                    if st.ghost {
+                        vel *= GHOST_VEL;
+                    }
+                    let s = self.note_sound(notes[j % k], &st.locks, st.ghost, glide);
+                    let frame = of + ((beat - ob) / per_frame).round().max(0.0) as u64;
+                    self.push(frame.clamp(self.pos, end - 1), s, vel);
+                }
+            }
+        }
+    }
+
+    fn start(&mut self, mut s: Sound, vel: f64) {
+        self.norms.fill(&mut s);
+        self.engine.patch = s.el;
+        self.engine.beater = s.beater;
+        self.engine.choke = s.choke;
+        self.engine.trigger(vel);
+    }
+
+    /// Ask for the normalisation gains the next notes will need, before they are played.
+    pub fn prewarm(&mut self) {
+        for note in -12..=12 {
+            let mut s = self.note_sound(note, &Locks::NONE, false, None);
+            self.norms.fill(&mut s);
+        }
+    }
+
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
+        let n = l.len().min(r.len());
+        self.norms.collect();
+        let st = &self.state;
+        self.engine.master = st.master;
+        self.engine.reverb = st.reverb;
+        self.engine.duck = st.duck;
+        self.engine.steal = if st.quietest {
+            Steal::Quietest
+        } else {
+            Steal::Oldest
+        };
+        if let Some(t) = transport {
+            if t.tempo > 0.0 {
+                self.bpm = t.tempo;
+            }
+        }
+        match transport.filter(|t| t.playing && t.tempo > 0.0 && self.state.seq_on) {
+            Some(t) => {
+                let per_frame = t.tempo / 60.0 / self.sr;
+                let end = self.pos + n as u64;
+                let keep = self.origin.filter(|&(ob, of, ot)| {
+                    ot == t.tempo
+                        && (ob + (self.pos - of) as f64 * per_frame - t.beat).abs()
+                            <= 2.0 * per_frame
+                });
+                let (ob, of, _) = *self
+                    .origin
+                    .insert(keep.unwrap_or((t.beat, self.pos, t.tempo)));
+                let b0 = ob + (self.pos - of) as f64 * per_frame;
+                let b1 = ob + (end - of) as f64 * per_frame;
+                if n > 0 {
+                    self.schedule(b0, b1, of, ob, per_frame, end);
+                }
+            }
+            None => self.origin = None,
+        }
+        let mut done = 0;
+        while done < n {
+            while self.pending.first().is_some_and(|p| p.frame <= self.pos) {
+                let p = self.pending.remove(0);
+                self.start(p.sound, p.vel);
+            }
+            let mut m = n - done;
+            if let Some(p) = self.pending.first() {
+                m = m.min((p.frame - self.pos) as usize);
+            }
+            self.engine
+                .process_stereo(&mut l[done..done + m], &mut r[done..done + m]);
+            done += m;
+            self.pos += m as u64;
+        }
+    }
+}

@@ -1,0 +1,4 @@
+.sdk/
+.zig/
+build/
+Plugin Skins/
