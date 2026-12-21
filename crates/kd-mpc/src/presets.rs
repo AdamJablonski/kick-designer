@@ -58,10 +58,9 @@ fn sound_of(spec: &Spec, p: &PresetJson) -> Sound {
         e.delay_ms = j.delay_ms;
         e.dur_ms = j.dur_ms;
         e.attack_ms = j.attack_ms.clamp(0.0, 5.0);
-        for k in 0..spec.params(m).len() {
-            if let Some(&v) = j.params.get(k) {
-                e.params[k] = v;
-            }
+        let n = spec.params(m).len();
+        for (d, &v) in e.params.iter_mut().take(n).zip(&j.params) {
+            *d = v;
         }
         let kind = SHAPE_KINDS
             .iter()
