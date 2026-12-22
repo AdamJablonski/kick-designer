@@ -135,7 +135,7 @@ class Skin:
         self.seen = {}  # definition JSON -> name
         self.used_choices = set()
         self.pages = []
-        self.parts["menu"] = overlay(
+        self.parts["menu overlay"] = overlay(  # the desktop app opens a list only by this name
             "MenuOverlay",
             {"version": 1, "version ": 1, "actions": FOCUS_LOST, "withNumbers": False, "handleName": "Data"},
         )
@@ -286,8 +286,8 @@ class Page:
         if qlink:
             actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
         if menu:
-            actions.append(action("Mouse Down", "Show Overlay", "Data", "menu"))
-            actions.append(action("Enter Pressed", "Show Overlay", "Data", "menu"))
+            actions.append(action("Mouse Down", "Show Overlay", "Data", "menu overlay"))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", "menu overlay"))
         elif widget and widget[0] == "Knob":
             actions.append(action("Double Click", "Show Overlay", "Data", "bar"))
             actions.append(action("Enter Pressed", "Show Overlay", "Data", "bar"))
