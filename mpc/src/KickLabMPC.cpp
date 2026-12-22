@@ -67,6 +67,7 @@ public:
             if (p.id == "wheeldie") die_[1] = i;
             if (p.id == "popup") die_[2] = i;
             if (p.id == "rowmethod") die_[3] = i;
+            if (p.id == "mathopen") die_[4] = i;
         }
         seen_.resize((size_t)n);
         for (int i = 0; i < n; ++i) seen_[(size_t)i] = get(i);
@@ -164,7 +165,7 @@ private:
         for (int i = 0; i < numParams(); ++i)
         {
             if (!all && get(i) != seen_[(size_t)i]) continue;  // the user is moving it: next block
-            if (all && (i == die_[0] || i == die_[1] || i == die_[2] || i == die_[3])) continue;  // screen only, not project state
+            if (all && (i == die_[0] || i == die_[1] || i == die_[2] || i == die_[3] || i == die_[4])) continue;  // screen only, not project state
             const float w = kd_get(kd_, i);
             const mpc::Param& p = param(i);
             if (std::fabs(w - get(i)) <= 1e-5f * (p.max - p.min))
@@ -190,7 +191,7 @@ private:
     int method_ = 0;
     int firstSlot_ = -1;
     int lane_ = -1;
-    int die_[4] = { -1, -1, -1, -1 };
+    int die_[5] = { -1, -1, -1, -1, -1 };
     int namedMethod_ = -1;
     uint64_t rowMethods_ = 0;
     std::atomic<bool> loaded_{false};

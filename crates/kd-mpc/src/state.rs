@@ -1,8 +1,9 @@
 //! Everything that is saved with an MPC project: the patch, kit, sequencer, mod table and settings,
 //! plus its JSON form. Sounds are stored in the lab's packed layout.
+use crate::fx;
 use crate::seq::{Seq, Step, CHAIN, CHORD, PATTERNS, STEPS};
 use crate::sound::{Aphex, Locks, Mod, Sound, Spec, Wheel, MODS};
-use kd_dsp::{ReverbKind, ReverbSettings};
+use kd_dsp::{GrainSettings, MathSettings, ReverbKind, ReverbSettings, TuneSettings};
 use kd_engine::MAX_ELEMENTS;
 use serde::{Deserialize, Serialize};
 
@@ -69,6 +70,9 @@ pub struct State {
     pub view: View,
     pub base: Sound,
     pub reverb: ReverbSettings,
+    pub grain: GrainSettings,
+    pub tune: TuneSettings,
+    pub math: MathSettings,
     pub quietest: bool,
     pub duck: f64,
     pub master: f64,
@@ -95,6 +99,9 @@ impl State {
                 mix: 0.04,
                 damp: 0.4,
             },
+            grain: GrainSettings::OFF,
+            tune: TuneSettings::OFF,
+            math: MathSettings::OFF,
             quietest: false,
             duck: 0.0,
             master: 0.7,
@@ -128,6 +135,9 @@ impl State {
         self.view = o.view;
         self.base = o.base;
         self.reverb = o.reverb;
+        self.grain = o.grain;
+        self.tune = o.tune;
+        self.math = o.math;
         self.quietest = o.quietest;
         self.duck = o.duck;
         self.master = o.master;
@@ -154,6 +164,7 @@ impl State {
                 self.reverb.mix,
                 self.reverb.damp,
             ),
+            fx: fx::save(&self.grain, &self.tune, &self.math),
             quietest: self.quietest,
             duck: self.duck,
             master: self.master,
@@ -204,6 +215,7 @@ impl State {
             mix: j.reverb.2,
             damp: j.reverb.3,
         };
+        (s.grain, s.tune, s.math) = fx::load(&j.fx);
         s.quietest = j.quietest;
         s.duck = j.duck;
         s.master = j.master;
@@ -254,6 +266,7 @@ struct Saved {
     view: View,
     base: Vec<f64>,
     reverb: (usize, f64, f64, f64),
+    fx: Vec<f64>,
     quietest: bool,
     duck: f64,
     master: f64,

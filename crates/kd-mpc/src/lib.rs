@@ -2,6 +2,7 @@
 //! `Instrument`; the UI thread only uses the `Shared` handle (saving and loading project state).
 // Every `extern "C"` function shares the contract documented on `kd_free`.
 #![allow(clippy::missing_safety_doc)]
+pub mod fx;
 pub mod instrument;
 mod norms;
 pub mod params;

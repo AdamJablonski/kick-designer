@@ -40,6 +40,11 @@ the Q-Links at its row.
 For a parameter lock, pick the step in the p-locks row of STEPS, switch P-LOCK on and change values
 on the other tabs.
 
+SOUND has two more sub-pages for the effects on the whole sound: grains (with freeze) and the tuned
+comb, and then a blank FX page. Double tap its **FX** title to show the sample math: four chained
+steps (one Q-Link column each), the quirk, DICE, UNDO, ALL OFF and seven starting points. The lab's
+formula, curve and memory tape are not drawn.
+
 PERFORM is the first screen: Aphex, beater and variation each have a Q-Link column, with REROLL and
 dice beside the mod knob and beater wheel, and BACK returns to the previous seed or mod table.
 Every preset you load comes with a fresh random mod table and wheel table, with both knobs at zero,
@@ -66,7 +71,7 @@ CC 1 = mod knob, CC 2 = beater wheel, CC 7 = master.
 
 ## Not carried over from the web lab
 
-The granular smear, tuned comb and sample math effects (no screens yet, so they are off), WAV / AIFF export and drag to DAW (use MPC resampling), loading and saving patch / kit / table files
+WAV / AIFF export and drag to DAW (use MPC resampling), loading and saving patch / kit / table files
 (everything is saved inside the MPC project instead), MIDI learn inside the plugin (use the MPC's),
 the waveform, spectrogram and metric panels, and editing the mod wheel's beater list by hand.
 

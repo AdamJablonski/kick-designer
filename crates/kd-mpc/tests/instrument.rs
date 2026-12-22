@@ -484,3 +484,45 @@ fn a_sound_saved_before_the_effects_globals_still_opens() {
     let sound = kd_mpc::sound::Sound::unpack(&k.shared.spec, old).expect("old sound");
     assert_eq!(sound.pack(), packed);
 }
+
+#[test]
+fn the_effects_reach_the_engine_and_are_saved_with_the_project() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Grain(0), 0.5);
+    set(&mut k, Key::Grain(1), 200.0);
+    set(&mut k, Key::Freeze, 1.0);
+    set(&mut k, Key::TuneNote, 60.0);
+    set(&mut k, Key::Quirk, 3.0);
+    set(&mut k, Key::Math(1, 2), 1.0);
+    render(&mut k, 512, None);
+    assert_eq!(k.engine.grain.amount, 0.5);
+    assert_eq!(k.engine.tune.note, 60.0);
+    assert_eq!(k.engine.math.quirk, 3);
+    let saved = k.state.to_json();
+    let back = State::from_json(&k.shared.spec, &saved).expect("state");
+    assert_eq!(back.grain.size_ms, 200.0);
+    assert!(back.grain.freeze);
+    assert_eq!(back.math.stages[1].k, 4800);
+    assert_eq!(format(Key::TuneNote, 60.0, 0).as_deref(), Some("C4"));
+}
+
+#[test]
+fn the_sample_math_opens_on_a_double_tap_and_its_dice_can_be_undone() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::MathTap, 1.0);
+    assert_eq!(get(&k, Key::MathOpen), 0.0);
+    set(&mut k, Key::MathTap, 1.0);
+    assert_eq!(get(&k, Key::MathOpen), 1.0);
+    set(&mut k, Key::MathStart(5), 1.0);
+    assert_eq!(get(&k, Key::Math(0, 1)), 1.0, "tuned comb reads the output");
+    let before = get(&k, Key::Math(0, 3));
+    set(&mut k, Key::MathDice, 1.0);
+    assert_ne!(get(&k, Key::Math(0, 3)), before);
+    set(&mut k, Key::MathUndo, 1.0);
+    assert_eq!(get(&k, Key::Math(0, 3)), before);
+    // the list of the third step's operation
+    set(&mut k, Key::Pick, (19 * 16 + 2) as f64);
+    set(&mut k, Key::MathOpSel, 11.0);
+    assert_eq!(get(&k, Key::Popup), 0.0);
+    assert_eq!(get(&k, Key::Math(2, 0)), 11.0);
+}

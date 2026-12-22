@@ -1,15 +1,17 @@
 //! The plugin's parameter table. Every control of the lab is one of these; the C++ shim declares
 //! them to the MPC and mirrors their values. Ids are saved in projects: never rename one.
+use crate::fx::{unit_to_k, GRAIN, STARTS};
 use crate::seq::{CHAIN, STEPS};
 use crate::sound::{CURVES, MODS};
 use crate::state::{KEY_HI, KEY_LO};
+use kd_dsp::samplefx::{OPS, QUIRKS, SOURCES};
 use kd_host::{BEATERS, REVERBS};
 
 /// Pictures in a dice roll, and how long each stays.
 pub const DIE_STEPS: i32 = 5;
 pub const DIE_STEP_S: f64 = 0.07;
 /// Choice lists the screens can open, numbered from 1 in the order of `LISTS` in mpc/gen_skin.py.
-pub const LIST_KINDS: i32 = 18;
+pub const LIST_KINDS: i32 = 21;
 /// Method parameter slots shown for the selected element (the largest method has 25).
 pub const SLOTS: usize = 25;
 
@@ -129,6 +131,27 @@ pub enum Key {
     Popup,
     /// The method of the element the open mod row points at (read only, for the target names).
     RowMethod,
+    /// A granular knob, in the order of `fx::GRAIN`.
+    Grain(u8),
+    Freeze,
+    TuneAmount,
+    TuneNote,
+    TuneRing,
+    Quirk,
+    QuirkAmount,
+    QuirkSpeed,
+    QuirkMix,
+    /// Sample math stage and field: what, from, back, amount.
+    Math(u8, u8),
+    /// The "what" and "from" of the stage whose list is open.
+    MathOpSel,
+    MathSrcSel,
+    MathOpen,
+    MathTap,
+    MathDice,
+    MathUndo,
+    MathOff,
+    MathStart(u8),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -365,6 +388,14 @@ fn cells(t: &mut Table) {
     }
 }
 
+fn note_name(v: f64) -> String {
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    let n = v.round() as i32;
+    format!("{}{}", NAMES[n.rem_euclid(12) as usize], n / 12 - 1)
+}
+
 /// Short text for a table cell; `None` leaves the value to the plugin's default display.
 /// A value that changes nothing reads "·", so that a table shows what is set.
 pub fn format(key: Key, v: f64, lane: usize) -> Option<String> {
@@ -383,6 +414,13 @@ pub fn format(key: Key, v: f64, lane: usize) -> Option<String> {
     let pct = |v: f64| format!("{}", (v * 100.0).round() as i64);
     let pct_or_none = |v: f64| if v < 0.005 { none() } else { pct(v) };
     Some(match key {
+        K::Grain(1..=4) => format!("{v:.0}"),
+        K::TuneNote => note_name(v),
+        K::Math(_, 2) => match unit_to_k(v) {
+            0 => "now".into(),
+            k => format!("{k} smp"),
+        },
+        K::Math(_, 3) | K::QuirkAmount | K::QuirkSpeed | K::QuirkMix => format!("{v:.2}"),
         K::El(_, E::Gain) => format!("{v:.2}"),
         K::El(_, E::Delay | E::Dur) => format!("{v:.0}"),
         K::El(_, E::Attack) => format!("{v:.1}"),
@@ -458,6 +496,62 @@ pub fn format(key: Key, v: f64, lane: usize) -> Option<String> {
 
 fn strings(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
+}
+
+/// The master-bus effects (granular smear, tuned comb, sample math).
+fn effects(t: &mut Table) {
+    use Key as K;
+    for (i, (id, name, lo, hi)) in GRAIN.iter().enumerate() {
+        t.float(K::Grain(i as u8), id, name, *lo, *hi);
+    }
+    t.bool(K::Freeze, "grfreeze", "Freeze");
+    t.float(K::TuneAmount, "tnamt", "Tune Amt", 0.0, 1.0);
+    t.int(K::TuneNote, "tnnote", "Tune Note", 24, 84);
+    t.float(K::TuneRing, "tnring", "Tune Ring", 0.0, 1.0);
+    t.choice(K::Quirk, "quirk", "Quirk", strings(&QUIRKS));
+    t.float(K::QuirkAmount, "qamt", "Quirk Amt", 0.0, 1.0);
+    t.float(K::QuirkSpeed, "qspeed", "Quirk Speed", 0.0, 1.0);
+    t.float(K::QuirkMix, "qmix", "Quirk Mix", 0.0, 1.0);
+    for (i, col) in ["A", "B", "C", "D"].iter().enumerate() {
+        let (i, n) = (i as u8, i + 1);
+        t.choice(
+            K::Math(i, 0),
+            &format!("x{n}op"),
+            &format!("{col} What"),
+            strings(&OPS),
+        );
+        t.choice(
+            K::Math(i, 1),
+            &format!("x{n}src"),
+            &format!("{col} From"),
+            strings(&SOURCES),
+        );
+        t.float(
+            K::Math(i, 2),
+            &format!("x{n}k"),
+            &format!("{col} Back"),
+            0.0,
+            1.0,
+        );
+        t.float(
+            K::Math(i, 3),
+            &format!("x{n}amt"),
+            &format!("{col} Amount"),
+            0.0,
+            1.0,
+        );
+    }
+    t.choice(K::MathOpSel, "mop", "What", strings(&OPS));
+    t.choice(K::MathSrcSel, "msrc", "From", strings(&SOURCES));
+    // hidden: a double tap on the FX title of the sample math page
+    t.int(K::MathOpen, "mathopen", "Math Open", 0, 1);
+    t.button(K::MathTap, "mathtap", "Math");
+    t.button(K::MathDice, "mdice", "Math Dice");
+    t.button(K::MathUndo, "mundo", "Math Undo");
+    t.button(K::MathOff, "moff", "Math Off");
+    for (i, (name, _)) in STARTS.iter().enumerate() {
+        t.button(K::MathStart(i as u8), &format!("mst{}", i + 1), name);
+    }
 }
 
 /// `methods`, `presets`, `groups`: the names the choice parameters list.
@@ -618,5 +712,6 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.int(K::Pick, "pick", "Pick List", 0, LIST_KINDS * 16 + 15);
     t.int(K::Popup, "popup", "Open List", 0, LIST_KINDS);
     t.choice(K::RowMethod, "rowmethod", "Row Method", row_methods);
+    effects(&mut t);
     t.0
 }
