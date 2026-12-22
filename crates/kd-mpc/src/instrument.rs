@@ -79,6 +79,8 @@ pub struct Instrument {
     origin: Option<(f64, u64, f64)>,
     bpm: f64,
     sustain: bool,
+    /// Frames left of the rolling animation of the mod and wheel dice.
+    rolls: [usize; 2],
     /// Damped notes whose key came up while the pedal was down.
     sustained: Vec<i32>,
     last_note: i32,
@@ -122,6 +124,7 @@ impl Instrument {
             origin: None,
             bpm: 120.0,
             sustain: false,
+            rolls: [0; 2],
             sustained: Vec::with_capacity(PENDING),
             last_note: 0,
             recorded: Vec::with_capacity(MAX_PLAYED),
@@ -160,6 +163,7 @@ impl Instrument {
             if s.0 {
                 s.0 = false;
                 self.state.copy_from(&s.1);
+                self.rolls = [0; 2];
                 self.dirty = true;
             }
         }
@@ -518,6 +522,22 @@ impl Instrument {
         self.state.mod_knob = v;
     }
 
+    fn roll(&mut self, die: usize) {
+        self.rolls[die] = self.die_frames() * params::DIE_STEPS as usize;
+    }
+
+    fn die_frames(&self) -> usize {
+        ((self.sr * params::DIE_STEP_S) as usize).max(1)
+    }
+
+    /// The picture a die shows: 0 at rest.
+    fn die(&self, die: usize) -> f64 {
+        match self.rolls[die] {
+            0 => 0.0,
+            left => (params::DIE_STEPS - ((left - 1) / self.die_frames()) as i32).max(1) as f64,
+        }
+    }
+
     fn remember_mods(&mut self) {
         remember(&mut self.mod_sets, self.state.mods);
     }
@@ -571,12 +591,23 @@ impl Instrument {
             Key::RandMods => {
                 self.remember_mods();
                 self.new_mods();
+                self.roll(0);
             }
             Key::ClearMods => {
                 self.remember_mods();
                 self.state.mods = [Mod::default(); MODS];
             }
-            Key::RandWheel => self.new_wheel(),
+            Key::RandWheel => {
+                self.new_wheel();
+                self.roll(1);
+                // with no beater there is nothing to hear until the wheel turns: pick one
+                if !self.state.view.plock && self.view().beater.kind == BeaterKind::None {
+                    let kind = 1 + self.rng.below(BEATERS.len() - 1);
+                    let beater = &mut self.edit_sound().beater;
+                    beater.kind = BeaterKind::from_index(kind);
+                    beater.layer = beater.layer.max(0.5);
+                }
+            }
             Key::ClearWheel => self.state.wheel = Wheel::default(),
             Key::KitStore => {
                 let s = self.resolve(self.state.view.key, &Locks::NONE, false);
@@ -636,6 +667,8 @@ impl Instrument {
         match def.key {
             Key::Master => st.master,
             Key::Preset => self.state.view.preset as f64,
+            Key::ModDie => self.die(0),
+            Key::WheelDie => self.die(1),
             Key::Target => b(self.state.view.target_key),
             Key::Element => self.state.view.el as f64 + 1.0,
             Key::Method => self.get_el(&self.view(), st.view.el, ElField::Method),
@@ -1057,6 +1090,13 @@ impl Instrument {
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
         let n = l.len().min(r.len());
+        for die in 0..self.rolls.len() {
+            if self.rolls[die] > 0 {
+                let shown = self.die(die);
+                self.rolls[die] = self.rolls[die].saturating_sub(n);
+                self.dirty |= self.die(die) != shown;
+            }
+        }
         self.norms.collect();
         let st = &self.state;
         self.engine.master = st.master;

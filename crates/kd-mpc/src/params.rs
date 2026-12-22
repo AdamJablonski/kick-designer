@@ -5,6 +5,9 @@ use crate::sound::{CURVES, MODS};
 use crate::state::{KEY_HI, KEY_LO};
 use kd_host::{BEATERS, REVERBS};
 
+/// Pictures in a dice roll, and how long each stays.
+pub const DIE_STEPS: i32 = 5;
+pub const DIE_STEP_S: f64 = 0.07;
 /// Method parameter slots shown for the selected element (the largest method has 25).
 pub const SLOTS: usize = 25;
 
@@ -113,6 +116,8 @@ pub enum Key {
     ModsBack,
     BeaterPrev,
     BeaterNext,
+    ModDie,
+    WheelDie,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -587,5 +592,8 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.button(K::ModsBack, "modsback", "Mods Back");
     t.button(K::BeaterPrev, "bprev", "Beater Prev");
     t.button(K::BeaterNext, "bnext", "Beater Next");
+    // the dice pictures: 0 at rest, 1.. while a dice rolls (the plugin steps them)
+    t.int(K::ModDie, "moddie", "Mod Die", 0, DIE_STEPS);
+    t.int(K::WheelDie, "wheeldie", "Wheel Die", 0, DIE_STEPS);
     t.0
 }

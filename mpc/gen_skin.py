@@ -53,6 +53,30 @@ def tint(c, a):
     return tuple(int(c[i] * a + CARD[i] * (1 - a)) for i in range(3))
 
 
+PIPS = {1: [(2, 2)], 2: [(1, 1), (3, 3)], 3: [(1, 1), (2, 2), (3, 3)],
+        4: [(1, 1), (3, 1), (1, 3), (3, 3)], 5: [(1, 1), (3, 1), (2, 2), (1, 3), (3, 3)],
+        6: [(1, 1), (3, 1), (1, 2), (3, 2), (1, 3), (3, 3)]}
+
+
+def die_face(size, face, angle=0):
+    """A square button's picture: a die showing `face`, tilted by `angle` degrees."""
+    w, h = size
+    m = w // 6
+    die = Image.new("RGBA", (w - 2 * m, h - 2 * m), (0, 0, 0, 0))
+    d = ImageDraw.Draw(die)
+    d.rounded_rectangle([0, 0, die.width - 1, die.height - 1], radius=m, fill=TXT)
+    r = max(2, w // 18)
+    for fx, fy in PIPS[face]:
+        cx, cy = die.width * fx // 4, die.height * fy // 4
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 24))
+    die = die.rotate(angle, resample=Image.BICUBIC, expand=True)
+    out = Image.new("RGBA", size, HEAD + (255,))
+    big = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))  # room for the tilted corners
+    big.alpha_composite(die, (w - die.width // 2, h - die.height // 2))
+    out.alpha_composite(big.crop((w // 2, h // 2, w // 2 + w, h // 2 + h)))
+    return out
+
+
 def centred(d, box, text, size=22, fill=TXT, bold=True):
     x, y, w, h = box
     f = font(size, bold)
@@ -361,12 +385,13 @@ class Page:
         """A square button showing a die: a tap runs the random action `pid`."""
         x, y, w, h = box
         self.box(box, None, HEAD)
-        m = w // 6
-        self.d.rounded_rectangle([x + m, y + m, x + w - 1 - m, y + h - 1 - m], radius=m, fill=TXT)
-        r = max(2, w // 18)
-        for fx, fy in [(1, 1), (3, 1), (2, 2), (1, 3), (3, 3)]:
-            cx, cy = x + m + (w - 2 * m) * fx // 4, y + m + (h - 2 * m) * fy // 4
-            self.d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 24))
+        self.image.paste(die_face((w, h), 5), (x, y))
+        # while it rolls, the plugin steps `die` through these tilted faces
+        die = "moddie" if pid == "rndmods" else "wheeldie"
+        for step, (face, angle) in enumerate([(2, 18), (6, 40), (3, -28), (1, -12), (4, 8)], 1):
+            img = die_face((w, h), face, angle)
+            frame = self.picture((w, h), lambda d, img=img: d._image.paste(img, (0, 0)))
+            self.image_at(frame, box, self.skin.when(die, step, 6), under=False)
         self.tap(pid, box)
 
     def switch(self, pid, box, qlink):

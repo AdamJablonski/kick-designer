@@ -113,7 +113,10 @@ fn state_survives_save_and_load() {
     let mut other = Instrument::new(SR);
     other.state.copy_from(&state);
     for (i, d) in k.defs.iter().enumerate() {
-        assert!((k.get(i) - other.get(i)).abs() < 1e-9, "{}", d.id);
+        // a rolling die is only a picture, never part of a project
+        if !matches!(d.key, Key::ModDie | Key::WheelDie) {
+            assert!((k.get(i) - other.get(i)).abs() < 1e-9, "{}", d.id);
+        }
     }
     assert_eq!(hit(&mut k, 5), hit(&mut other, 5));
 }
@@ -350,4 +353,25 @@ fn the_beater_wheel_is_silent_at_zero_and_heard_when_turned() {
     set(&mut k, Key::WheelKnob, 0.0);
     assert!(hit(&mut k, 0) == stored);
     assert_eq!(get(&k, Key::BeaterKind), kind, "the sound got a beater");
+}
+
+#[test]
+fn the_dice_roll_and_the_beater_die_picks_a_beater() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 0.0);
+    assert_eq!(get(&k, Key::BeaterKind), 0.0);
+    let stored = hit(&mut k, 0);
+    set(&mut k, Key::RandWheel, 1.0);
+    assert!(get(&k, Key::BeaterKind) >= 1.0);
+    assert!(hit(&mut k, 0) != stored);
+    set(&mut k, Key::RandMods, 1.0);
+    let mut seen = Vec::new();
+    for _ in 0..200 {
+        let v = get(&k, Key::ModDie);
+        if seen.last() != Some(&v) {
+            seen.push(v);
+        }
+        render(&mut k, 128, None);
+    }
+    assert_eq!(seen, [1.0, 2.0, 3.0, 4.0, 5.0, 0.0]);
 }
