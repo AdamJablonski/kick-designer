@@ -31,9 +31,10 @@ pub enum Method {
     Hat = 9,
     Rattle = 10,
     Tine = 11,
+    Organ = 12,
 }
 
-pub const METHODS: [Method; 12] = [
+pub const METHODS: [Method; 13] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -46,6 +47,7 @@ pub const METHODS: [Method; 12] = [
     Method::Hat,
     Method::Rattle,
     Method::Tine,
+    Method::Organ,
 ];
 
 impl Method {
@@ -66,10 +68,11 @@ impl Method {
             "hat",
             "rattle",
             "tine",
+            "organ",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9, 19][self as usize]
+        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9, 19, 21][self as usize]
     }
 }
 
@@ -187,6 +190,73 @@ impl Tine {
         decay(&mut self.punch, self.punch_mul);
         decay(&mut self.bell, self.bell_mul);
         y
+    }
+}
+
+// --------------------------------------------------------------------------- organ
+/// Frequencies of the nine drawbars relative to the 8' pitch: 16', 5 1/3', 8', 4', 2 2/3', 2',
+/// 1 3/5', 1 1/3', 1'.
+const DRAWBARS: [f64; 9] = [0.5, 1.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0];
+const ORGAN_ATTACK_S: f64 = 0.004;
+
+/// Tonewheel organ: nine sine "drawbars" (each step is 3 dB, 0 = off) that hold as long as the voice
+/// does, plus the decaying percussion tone on the 2nd or 3rd harmonic. The key click is the hit's
+/// noise click; the drive is the hit's drive. Rotary speaker, preamp, gate and release are the
+/// engine's. Params: f0, the nine drawbars, perc, perc_harm, perc_t60, click, click_ms, drive, then
+/// gate_ms, release_ms, rotary, fast and preamp (engine).
+/// Mirrors `experiments/kdeval/synth/organ.py`.
+#[derive(Clone)]
+struct Organ {
+    sr: f64,
+    inc: f64,
+    phase: f64,
+    level: [f64; 9],
+    norm: f64,
+    perc: f64,
+    perc0: f64,
+    perc_harm: f64,
+    perc_mul: f64,
+}
+
+impl Organ {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut level = [0.0; 9];
+        let mut sum = 0.0;
+        for (k, l) in level.iter_mut().enumerate() {
+            let bar = rint(p[1 + k]).clamp(0.0, 8.0);
+            // a drawbar above 0.45 x the sample rate would alias: leave it out
+            if bar > 0.0 && p[0] * DRAWBARS[k] < 0.45 * sr {
+                *l = pow(10.0, (bar - 8.0) * 3.0 / 20.0);
+                sum += *l;
+            }
+        }
+        Organ {
+            sr,
+            inc: p[0] / sr,
+            phase: 0.0,
+            level,
+            // more drawbars are louder, but less than in proportion
+            norm: 0.6 / pow(sum.max(1.0), 0.7),
+            perc: p[10],
+            perc0: p[10],
+            perc_harm: rint(p[11]),
+            perc_mul: decay_mul(p[12], sr),
+        }
+    }
+
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        self.phase += self.inc;
+        let mut y = 0.0;
+        for (k, l) in self.level.iter().enumerate() {
+            if *l > 0.0 {
+                y += l * sin(TAU * self.phase * DRAWBARS[k]);
+            }
+        }
+        let y = y * self.norm + 0.5 * self.perc * sin(TAU * self.phase * self.perc_harm);
+        decay(&mut self.perc, self.perc_mul);
+        let t = self.phase / (self.inc * self.sr);
+        y * (t / ORGAN_ATTACK_S).min(1.0)
     }
 }
 
@@ -1115,6 +1185,13 @@ impl Rattle {
     }
 }
 
+impl Organ {
+    fn carry(&mut self, o: &Organ) {
+        self.phase = o.phase;
+        self.perc = rescale(o.perc, o.perc0, self.perc0);
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -1132,6 +1209,7 @@ enum Src {
     Hat(Hat),
     Rattle(Rattle),
     Tine(Tine),
+    Organ(Organ),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -1166,7 +1244,8 @@ impl Hit {
             | Method::Metal
             | Method::Hat
             | Method::Rattle
-            | Method::Tine => 1.0,
+            | Method::Tine
+            | Method::Organ => 1.0,
         }
     }
 
@@ -1223,6 +1302,11 @@ impl Hit {
                 p[10],
             ),
             Method::Rattle => (Src::Rattle(Rattle::new(p, sr)), Click::off(), p[8]),
+            Method::Organ => (
+                Src::Organ(Organ::new(p, sr)),
+                Click::new(p[13], p[14], 1500.0, sr, seed),
+                p[15],
+            ),
             Method::Tine => (
                 Src::Tine(Tine::new(p, sr)),
                 Click::new(p[13], p[14], 2000.0, sr, seed),
@@ -1298,6 +1382,10 @@ impl Hit {
                 swap!(s, Rattle::new(p, s.sr));
                 Some(8)
             }
+            Src::Organ(s) => {
+                swap!(s, Organ::new(p, s.sr));
+                Some(15)
+            }
             Src::Tine(s) => {
                 swap!(s, {
                     let mut t = Tine::new(p, s.sr);
@@ -1349,6 +1437,7 @@ impl Hit {
             Src::Hat(s) => s.tick(exc),
             Src::Rattle(s) => s.tick(),
             Src::Tine(s) => s.tick(),
+            Src::Organ(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();
@@ -1390,6 +1479,10 @@ mod retune_tests {
             Method::Tine => &[
                 220.0, 1.0, 10.0, 4.0, 0.6, 0.3, 0.2, 6.0, 0.2, 0.5, 0.3, 0.2, 0.5, 0.1, 3.0, 1.0,
                 4.0, 0.3, 200.0,
+            ],
+            Method::Organ => &[
+                220.0, 8.0, 8.0, 8.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 3.0, 0.2, 0.1, 5.0, 1.5,
+                500.0, 60.0, 0.5, 0.0, 0.2,
             ],
         };
         let mut p = std::vec![0.0; MAX_PARAMS];

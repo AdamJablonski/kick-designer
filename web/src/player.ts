@@ -12,6 +12,8 @@ export interface AudioOut {
   play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number): void;
   /** The key of `note` came up: damps sounds that have a damper (see `damped`). */
   release(note: number): void;
+  /** The mod wheel's rotor speed switch for organ sounds. */
+  rotary(fast: boolean): void;
   setMaster(v: number): void;
   clear(): void;
 }
@@ -68,6 +70,7 @@ export class Player implements AudioOut {
   /** Commit + trigger in one go. */
   play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number) { this.send(sound, bus, t); this.trigger(velocity, t, note); }
   release(note: number) { this.node?.port.postMessage({ type: 'release', note }); }
+  rotary(fast: boolean) { this.node?.port.postMessage({ type: 'rotary', fast }); }
   setMaster(v: number) { this.node?.port.postMessage({ type: 'master', value: v }); }
   /** Drop every queued (future) message. */
   clear() { this.node?.port.postMessage({ type: 'clear' }); }

@@ -15,6 +15,7 @@ export class HostPlayer implements AudioOut {
     send({ type: 'play', velocity, note, data: Array.from(pack(this.spec, sound, bus)) });
   }
   release(note: number) { send({ type: 'release', note }); }
+  rotary() {} // the plugin takes the mod wheel from the host's MIDI itself
   setMaster() {}
   clear() {}
 }

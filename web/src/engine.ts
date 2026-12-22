@@ -34,11 +34,11 @@ const ROUTE_CURVES = ['lin', 'sq', 'sin', 'step'];
 /** Where the LFO blocks start in the globals. */
 const LFO_AT = 42;
 
-/** Whether releasing the key damps the sound (a tine with `release_ms` > 0); every other sound is a
- *  one-shot. The sustain pedal holds damped sounds and means ghost notes for the rest. */
+/** Whether releasing the key stops the sound (an organ, or a tine with `release_ms` > 0); every other
+ *  sound is a one-shot. The sustain pedal holds these and means ghost notes for the rest. */
 export const damped = (spec: Spec, patch: Patch) => {
   const k = spec.methods.tine?.findIndex(p => p.name === 'release_ms') ?? -1;
-  return patch.some(e => e.enabled && e.method === 'tine' && e.params[k] > 0);
+  return patch.some(e => e.enabled && (e.method === 'organ' || (e.method === 'tine' && e.params[k] > 0)));
 };
 
 export const BEATERS = ['none', 'felt', 'metal ball', 'plastic', 'wood stick', 'brush'] as const;
