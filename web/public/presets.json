@@ -11861,6 +11861,2305 @@
     "mix": 0.06,
     "damp": 0.5
    }
+  },
+  {
+   "name": "Velour \u00b7 suitcase",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Warm tine piano with a clear bell on the attack",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 glass tine",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Glassy, bright tine over a soft body",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.1,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.45,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      11.0,
+      2.0,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 soft mallet",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Gentle and round, little bell",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.9,
+      220,
+      0.05,
+      0.08,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.15,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      5.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 hard bark",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Struck hard: growling midrange and a sharp front",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      3.6,
+      300,
+      0.05,
+      0.3,
+      1.5,
+      1.6
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 stage",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Dry, direct stage sound",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      2.0,
+      220,
+      0.05,
+      0.25,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Velour \u00b7 wide shimmer",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Two detuned bodies spread across the stereo field",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.67652,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 chorus dream",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Slow chorused shimmer in a long plate",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.0,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      263.46140999999994,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.0,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.6,
+    "mix": 0.2,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 starlight",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Very sparkly: high tine and a bright tail",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.55,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.9,
+      12.0,
+      3.0,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.2,
+    "mix": 0.18,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 bell top",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Bell-like attack on an inharmonic tine",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.45,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.8,
+      3.5,
+      2.4,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 crystal",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Thin, clean and crystalline",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.4,
+      1.0,
+      0.5,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      9.0,
+      1.4,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 amber night",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Mellow late night voicing",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.0,
+      380,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.18,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 2.8,
+    "mix": 0.14,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 rain window",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Soft keys in a wet room",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.2,
+      220,
+      0.05,
+      0.1,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.6,
+    "mix": 0.24,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 lounge",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Smooth, slightly driven lounge sound",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.4,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      1.4
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.0,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 pocket comp",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Short chord stabs for comping",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      0.55,
+      1.0,
+      2.2,
+      120,
+      0.05,
+      0.3,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.6,
+    "mix": 0.06,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 muted stab",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Damped, percussive hit",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      0.3,
+      1.0,
+      2.6,
+      60,
+      0.05,
+      0.35,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.15,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Velour \u00b7 long sustain",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Longest ringing body",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.8,
+      1.0,
+      1.3,
+      400,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      1.0,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.284075,
+      1.0,
+      10,
+      1.8,
+      1.0,
+      1.3,
+      400,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 tape keys",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Slightly saturated, as if from tape",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.2,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      2.2
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.2,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.93814999999995,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.2,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      2.2
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.9,
+    "mix": 0.08,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 celeste touch",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "An octave up, delicate and twinkling",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      523.26,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.7,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      523.26,
+      1.0,
+      4,
+      0.5,
+      4.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.0,
+    "mix": 0.16,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 deep ep",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "An octave down, full and warm",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      130.815,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      2.0,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      130.815,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.07,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 octave glow",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Body with an upper octave halo",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.22,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      1.0,
+      5,
+      1.0,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 fifth sparkle",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "A quiet high fifth adds glitter",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.25,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.14,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      1.0,
+      5,
+      0.7,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.5
+     ],
+     "width": 0.8
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.12,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      784.89,
+      1.0,
+      4,
+      0.5,
+      2.0,
+      0.8,
+      80,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.6
+     ],
+     "width": 0.8
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 stardust",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Delayed sparkle that follows each note",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.41488999999996,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.14,
+     "delay_ms": 110,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      1046.52,
+      1.0,
+      4,
+      0.6,
+      1.0,
+      0.6,
+      80,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.6
+     ],
+     "width": 1.0
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.4,
+    "mix": 0.2,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 tine ring",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Metal tine resonance rings under the note",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.2,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.18,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      4.0,
+      6.3,
+      9.0,
+      10.9,
+      1.0,
+      1.0,
+      1.0,
+      0.5,
+      0.9,
+      0.6,
+      0.4,
+      0.3,
+      0.1,
+      0.1,
+      0.1,
+      0.0,
+      0.7,
+      0.5,
+      0.35,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "width": 0.7
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 key thock",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Audible key and hammer noise on the attack",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.45,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 60,
+     "attack_ms": 0.0,
+     "params": [
+      180,
+      1.5,
+      4,
+      0.05,
+      0.3,
+      2000,
+      3,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 honey",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Sweet, dark and smooth",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.8,
+      300,
+      0.05,
+      0.08,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      2.0,
+      1.0,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.8,
+    "mix": 0.14,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 neon city",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Bright eighties gloss",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      1.1
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      10.0,
+      2.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      263.72303999999997,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.6,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      1.1
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.8,
+    "mix": 0.16,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 silver bell",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Cool, ringing upper partials",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.7,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      1.2,
+      5.0,
+      2.8,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 soft focus",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Quiet, hazy ballad tone",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.6,
+      220,
+      0.05,
+      0.06,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.15,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.93814999999995,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      0.6,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.22,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Velour \u00b7 funk bite",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Nasal, biting tone for syncopation",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      0.8,
+      1.0,
+      4.5,
+      90,
+      0.05,
+      0.18,
+      1.5,
+      1.8
+     ],
+     "width": 0.0
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.2,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      0.5,
+      7.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Velour \u00b7 dawn",
+   "group": "Keys \u00b7 Velour rhodes",
+   "inspiration": "Open, airy and slowly fading",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.0,
+      220,
+      0.05,
+      0.18,
+      1.5,
+      0.8
+     ],
+     "width": 0.0,
+     "pan": -0.35
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      4,
+      1.1,
+      8.0,
+      1.6,
+      120,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 2600,
+     "attack_ms": 0.0,
+     "params": [
+      262.41488999999996,
+      1.0,
+      10,
+      1.6,
+      1.0,
+      1.0,
+      220,
+      0.05,
+      0.0,
+      1.5,
+      0.8
+     ],
+     "pan": 0.35
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.2,
+    "mix": 0.2,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Amber \u00b7 velvet mask",
+   "group": "Keys \u00b7 Amber organ",
+   "inspiration": "Mellow organ with a firm percussive attack",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      130.815,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      10.0,
+      4.0,
+      2.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.25,
+      2,
+      0.8
+     ],
+     "pan": -0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 4.0,
+     "params": [
+      131.59989,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      10.0,
+      4.0,
+      2.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.0,
+      2,
+      0.8
+     ],
+     "pan": 0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      523.26,
+      1.0,
+      3,
+      0.25,
+      1.0,
+      0.4,
+      40,
+      0.0,
+      0.3,
+      1.5,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.6,
+    "mix": 0.12,
+    "damp": 0.55
+   }
+  },
+  {
+   "name": "Amber \u00b7 smoky club",
+   "group": "Keys \u00b7 Amber organ",
+   "inspiration": "Jazz registration with third harmonic percussion and light grit",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      130.815,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      11.0,
+      7.0,
+      3.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.35,
+      2,
+      1.5
+     ],
+     "pan": -0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 4.0,
+     "params": [
+      131.86151999999998,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      11.0,
+      7.0,
+      3.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.0,
+      2,
+      1.5
+     ],
+     "pan": 0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.55,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      784.89,
+      1.0,
+      3,
+      0.25,
+      1.0,
+      0.4,
+      40,
+      0.0,
+      0.3,
+      1.5,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.0,
+    "mix": 0.1,
+    "damp": 0.55
+   }
+  },
+  {
+   "name": "Amber \u00b7 moonlit hall",
+   "group": "Keys \u00b7 Amber organ",
+   "inspiration": "Soft, dark and spacious",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 0.0,
+     "params": [
+      130.815,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      9.0,
+      2.0,
+      1.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.18,
+      2,
+      0.6
+     ],
+     "pan": -0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 3200,
+     "attack_ms": 4.0,
+     "params": [
+      131.33826,
+      1.0,
+      10,
+      1.8,
+      7.0,
+      2.0,
+      3.0,
+      4.0,
+      9.0,
+      2.0,
+      1.0,
+      1000,
+      1000,
+      1000,
+      0.0,
+      0.0,
+      2,
+      0.6
+     ],
+     "pan": 0.3
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      523.26,
+      1.0,
+      3,
+      0.25,
+      1.0,
+      0.4,
+      40,
+      0.0,
+      0.3,
+      1.5,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.4,
+    "mix": 0.2,
+    "damp": 0.55
+   }
   }
  ]
 }

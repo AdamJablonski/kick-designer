@@ -778,6 +778,77 @@ add("Dynamo · satellite", "Gliding tone that drifts away",
 add("Dynamo · pedal cyclist", "Freewheel ticking that slows to a stop",
     el("rattle", dur=1800, rate=24, accel=0.94, jitter=0.05, f_lo=4000, f_span=0.1, hit_t60=0.008, amp_var=0.1, t60=2.5, drive=1.1), master=0.55, reverb=room(0.5, 0.06))
 
+# ---- Keys · sparkly electric piano and organ (play chromatically; stored at middle C) -----
+C4 = 261.63
+
+group("Keys · Velour rhodes")
+def rhodes(name, why, t60=1.6, bark=1.6, bark_ms=220, tine=7.0, tine_index=1.6, tine_gain=0.3, tine_t60=0.5,
+           detune=0.0, width=0.0, click=0.18, drive=0.8, rv=("plate", 1.4, 0.10), f=C4, extra=()):
+    """FM tine piano: a 1:1 body whose index closes, plus a short high-ratio tine for the attack."""
+    body = dict(f_end=f, ratio=1.0, tau_ms=10, t60=t60, mod_ratio=1.0, index=bark, index_ms=bark_ms, fb=0.05, click=click, click_ms=1.5, drive=drive)
+    els = [el("fm", dur=2600, width=width, **body),
+           el("fm", gain=tine_gain, dur=900, f_end=f, ratio=1.0, tau_ms=4, t60=tine_t60, mod_ratio=tine, index=tine_index,
+              index_ms=120, fb=0.0, click=0.0, drive=0.7)]
+    if detune:  # a second, slightly sharp body, spread left and right, for shimmer
+        els[0]["pan"] = -0.35
+        els.append(el("fm", gain=0.6, dur=2600, pan=0.35, **(body | {"f_end": f * (1 + detune), "click": 0.0})))
+    reverb = {"kind": "off"} if rv is None else dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.35)
+    add(name, why, *els, *extra, master=0.5, reverb=reverb)
+
+rhodes("Velour · suitcase", "Warm tine piano with a clear bell on the attack")
+rhodes("Velour · glass tine", "Glassy, bright tine over a soft body", tine=11.0, tine_index=2.0, tine_gain=0.45, bark=1.1)
+rhodes("Velour · soft mallet", "Gentle and round, little bell", bark=0.9, tine_gain=0.15, click=0.08, tine=5.0)
+rhodes("Velour · hard bark", "Struck hard: growling midrange and a sharp front", bark=3.6, bark_ms=300, drive=1.6, click=0.3)
+rhodes("Velour · stage", "Dry, direct stage sound", rv=None, click=0.25, bark=2.0)
+rhodes("Velour · wide shimmer", "Two detuned bodies spread across the stereo field", detune=0.004, tine_gain=0.35)
+rhodes("Velour · chorus dream", "Slow chorused shimmer in a long plate", detune=0.007, rv=("plate", 2.6, 0.2), bark=1.0)
+rhodes("Velour · starlight", "Very sparkly: high tine and a bright tail", tine=12.0, tine_index=3.0, tine_gain=0.55, tine_t60=0.9, rv=("plate", 2.2, 0.18))
+rhodes("Velour · bell top", "Bell-like attack on an inharmonic tine", tine=3.5, tine_index=2.4, tine_gain=0.45, tine_t60=0.8)
+rhodes("Velour · crystal", "Thin, clean and crystalline", bark=0.5, tine=9.0, tine_gain=0.5, tine_index=1.4, t60=1.4)
+rhodes("Velour · amber night", "Mellow late night voicing", bark=1.0, bark_ms=380, tine_gain=0.18, rv=("hall", 2.8, 0.14))
+rhodes("Velour · rain window", "Soft keys in a wet room", bark=1.2, tine_gain=0.25, rv=("hall", 3.6, 0.24), click=0.1)
+rhodes("Velour · lounge", "Smooth, slightly driven lounge sound", drive=1.4, bark=1.4, rv=("room", 1.0, 0.1))
+rhodes("Velour · pocket comp", "Short chord stabs for comping", t60=0.55, bark=2.2, bark_ms=120, click=0.3, rv=("room", 0.6, 0.06))
+rhodes("Velour · muted stab", "Damped, percussive hit", t60=0.3, bark=2.6, bark_ms=60, tine_t60=0.15, click=0.35, rv=None)
+rhodes("Velour · long sustain", "Longest ringing body", t60=1.8, bark=1.3, bark_ms=400, tine_t60=1.0, detune=0.0025)
+rhodes("Velour · tape keys", "Slightly saturated, as if from tape", drive=2.2, detune=0.005, tine_gain=0.2, bark=1.2, rv=("room", 0.9, 0.08))
+rhodes("Velour · celeste touch", "An octave up, delicate and twinkling", f=C4 * 2, bark=0.7, tine=4.0, tine_gain=0.4, rv=("plate", 2.0, 0.16))
+rhodes("Velour · deep ep", "An octave down, full and warm", f=C4 / 2, bark=2.0, tine=7.0, tine_gain=0.35, rv=("room", 0.8, 0.07))
+rhodes("Velour · octave glow", "Body with an upper octave halo", extra=(
+    el("osc", gain=0.22, dur=1600, f_end=C4 * 2, ratio=1.0, tau_ms=5, t60=1.0, click=0.0, drive=0.5),))
+rhodes("Velour · fifth sparkle", "A quiet high fifth adds glitter", tine_gain=0.25, extra=(
+    el("osc", gain=0.14, dur=1200, f_end=420, ratio=1.0, tau_ms=5, t60=0.7, click=0.0, drive=0.5, width=0.8),
+    el("fm", gain=0.12, dur=700, f_end=C4 * 3, ratio=1.0, tau_ms=4, t60=0.5, mod_ratio=2.0, index=0.8, index_ms=80, fb=0.0, click=0.0, drive=0.6, width=0.8)))
+rhodes("Velour · stardust", "Delayed sparkle that follows each note", detune=0.003, extra=(
+    el("fm", gain=0.14, delay=110, dur=900, f_end=C4 * 4, ratio=1.0, tau_ms=4, t60=0.6, mod_ratio=1.0, index=0.6, index_ms=80, fb=0.0, click=0.0, drive=0.6, width=1.0),), rv=("plate", 2.4, 0.2))
+rhodes("Velour · tine ring", "Metal tine resonance rings under the note", tine_gain=0.2, extra=(
+    el("reson", gain=0.18, dur=1600, width=0.7, **reson(C4, [4.0, 6.3, 9.0, 10.9, 1.0, 1.0, 1.0], [0.5, 0.9, 0.6, 0.4, 0.3, 0.1, 0.1, 0.1], [0.0, 0.7, 0.5, 0.35, 0.25, 0.0, 0.0, 0.0])),))
+rhodes("Velour · key thock", "Audible key and hammer noise on the attack", click=0.45, extra=(
+    el("osc", gain=0.3, dur=60, f_end=180, ratio=1.5, tau_ms=4, t60=0.05, click=0.3, click_hp=2000, click_ms=3, drive=1.0),))
+rhodes("Velour · honey", "Sweet, dark and smooth", bark=0.8, bark_ms=300, tine=2.0, tine_index=1.0, tine_gain=0.3, click=0.08, rv=("plate", 1.8, 0.14))
+rhodes("Velour · neon city", "Bright eighties gloss", detune=0.008, tine=10.0, tine_index=2.6, tine_gain=0.5, drive=1.1, rv=("plate", 1.8, 0.16))
+rhodes("Velour · silver bell", "Cool, ringing upper partials", tine=5.0, tine_index=2.8, tine_gain=0.5, tine_t60=1.2, bark=0.7)
+rhodes("Velour · soft focus", "Quiet, hazy ballad tone", bark=0.6, tine_gain=0.15, click=0.06, detune=0.005, rv=("hall", 4.0, 0.22))
+rhodes("Velour · funk bite", "Nasal, biting tone for syncopation", bark=4.5, bark_ms=90, t60=0.8, drive=1.8, tine_gain=0.2, rv=None)
+rhodes("Velour · dawn", "Open, airy and slowly fading", bark=1.0, detune=0.003, tine=8.0, tine_gain=0.35, tine_t60=1.1, rv=("hall", 3.2, 0.2))
+
+# Drawbar organ: additive four-operator voice (16', 8', 5 1/3', 4'), short percussion tone and key click,
+# two slightly detuned copies for a rotary speaker feel. Notes fade: the engine has no held sustain.
+group("Keys · Amber organ")
+def organ(name, why, draw, perc, perc_gain, detune, drive, click, rv):
+    bars = dict(ratio=1.0, tau_ms=10, t60=1.8, algo=7, r2=2.0, r3=3.0, r4=4.0, i2=draw[0], i3=draw[1], i4=draw[2],
+                d2=1000, d3=1000, d4=1000, fb=0.0, click_ms=2, drive=drive)
+    add(name, why,
+        el("fm4", dur=3200, pan=-0.3, f_end=C4 / 2, click=click, **bars),
+        el("fm4", gain=0.7, dur=3200, attack=4.0, pan=0.3, f_end=C4 / 2 * (1 + detune), click=0.0, **bars),
+        el("fm", gain=perc_gain, dur=400, f_end=C4 * perc, ratio=1.0, tau_ms=3, t60=0.25, mod_ratio=1.0, index=0.4,
+           index_ms=40, fb=0.0, click=0.3, click_ms=1.5, drive=0.8),
+        master=0.45, reverb=dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.55))
+
+organ("Amber · velvet mask", "Mellow organ with a firm percussive attack", (10.0, 4.0, 2.0), 2, 0.5, 0.006, 0.8, 0.25, ("plate", 1.6, 0.12))
+organ("Amber · smoky club", "Jazz registration with third harmonic percussion and light grit", (11.0, 7.0, 3.0), 3, 0.55, 0.008, 1.5, 0.35, ("room", 1.0, 0.1))
+organ("Amber · moonlit hall", "Soft, dark and spacious", (9.0, 2.0, 1.0), 2, 0.4, 0.004, 0.6, 0.18, ("hall", 3.4, 0.2))
+
 out = root / "web/public/presets.json"
 out.write_text(json.dumps(dict(version=1, presets=P), indent=1))
 print(len(P), "presets ->", out)
