@@ -130,6 +130,11 @@ impl Player {
         }
     }
 
+    /// The mod wheel's rotor speed switch for organ sounds.
+    pub fn set_rotary_fast(&mut self, fast: bool) {
+        self.engine.set_rotary_fast(Some(fast));
+    }
+
     /// Play a prepared sound `offset` frames into the next block (an audition from the editor); `note`
     /// is what a later `note_off` matches (`NO_NOTE` = none).
     pub fn play(&mut self, sound: &Prepared, vel: f64, note: i32, offset: usize) {

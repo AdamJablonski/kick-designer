@@ -1087,6 +1087,135 @@
     "hi": 2000.0,
     "scale": "lin"
    }
+  ],
+  "organ": [
+   {
+    "name": "f0",
+    "lo": 28,
+    "hi": 2000,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "b16",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b513",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b8",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b4",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b223",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b2",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b135",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b113",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "b1",
+    "lo": 0.0,
+    "hi": 8.0,
+    "scale": "lin"
+   },
+   {
+    "name": "perc",
+    "lo": 0.0,
+    "hi": 1.5,
+    "scale": "lin"
+   },
+   {
+    "name": "perc_harm",
+    "lo": 2.0,
+    "hi": 3.0,
+    "scale": "lin"
+   },
+   {
+    "name": "perc_t60",
+    "lo": 0.05,
+    "hi": 1.5,
+    "scale": "log"
+   },
+   {
+    "name": "click",
+    "lo": 0.0,
+    "hi": 0.6,
+    "scale": "lin"
+   },
+   {
+    "name": "click_ms",
+    "lo": 1,
+    "hi": 20,
+    "scale": "log"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   },
+   {
+    "name": "gate_ms",
+    "lo": 50,
+    "hi": 4000,
+    "scale": "log"
+   },
+   {
+    "name": "release_ms",
+    "lo": 5,
+    "hi": 500,
+    "scale": "log"
+   },
+   {
+    "name": "rotary",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "fast",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   },
+   {
+    "name": "preamp",
+    "lo": 0.0,
+    "hi": 1.0,
+    "scale": "lin"
+   }
   ]
  }
 }
