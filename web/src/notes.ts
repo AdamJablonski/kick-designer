@@ -19,6 +19,11 @@ export const toUnit = (p: { lo: number; hi: number; scale: string }, v: number) 
 export const fromUnit = (p: { lo: number; hi: number; scale: string }, u: number) =>
   p.scale === 'log' ? p.lo * Math.pow(p.hi / p.lo, clamp(u, 0, 1)) : p.lo + clamp(u, 0, 1) * (p.hi - p.lo);
 
+/** A modulated parameter value. Whether a tine has a damper (`release_ms` > 0) is kept: a variation or
+ *  the mod knob may change how fast it damps, but must not turn a ringing drum into a held note. */
+export const modulated = (p: { name: string }, before: number, after: number) =>
+  p.name !== 'release_ms' ? after : before > 0 ? Math.max(20, after) : 0;
+
 /** Transpose by `semitones` × `scale` (1 = 12 notes per octave): parameters marked `pitch` in the spec are scaled. */
 export function transpose(spec: Spec, patch: Patch, semitones: number, scale = 1): Patch {
   const st = semitones * scale;
@@ -45,7 +50,7 @@ export function aphexVary(spec: Spec, s: Sound, note: number, a: AphexSettings):
       const x = r(), y = r(); // always draw both so every note's stream is stable
       const sp = ps[k];
       if (!sp || x < 0.5) return v;
-      return fromUnit(sp, toUnit(sp, v) + (y * 2 - 1) * d);
+      return modulated(sp, v, fromUnit(sp, toUnit(sp, v) + (y * 2 - 1) * d));
     });
     const g = r(), at = r();
     return { ...e, params, gain: e.gain * Math.pow(2, (g * 2 - 1) * d), attack_ms: clamp((e.attack_ms ?? 0) + (at * 2 - 1) * 5 * d, 0, 5) };
