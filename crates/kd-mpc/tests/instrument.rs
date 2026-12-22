@@ -199,3 +199,23 @@ fn table_cells_and_lanes_edit_their_own_row() {
     set(&mut k, Key::KitStore, 1.0);
     assert_eq!(get(&k, Key::KitUsed((3 - KEY_LO) as u8)), 1.0);
 }
+
+#[test]
+fn back_returns_to_the_previous_seed_and_mods() {
+    let mut k = Instrument::new(SR);
+    let seed = get(&k, Key::AphexSeed);
+    set(&mut k, Key::Reroll, 1.0);
+    set(&mut k, Key::RerollBack, 1.0);
+    assert_eq!(get(&k, Key::AphexSeed), seed);
+
+    set(&mut k, Key::RandMods, 1.0);
+    let depth = get(&k, Key::ModCell(0, ModField::Depth));
+    set(&mut k, Key::ClearMods, 1.0);
+    set(&mut k, Key::ModsBack, 1.0);
+    assert_eq!(get(&k, Key::ModCell(0, ModField::Depth)), depth);
+
+    let beater = get(&k, Key::BeaterKind);
+    set(&mut k, Key::BeaterPrev, 1.0);
+    set(&mut k, Key::BeaterNext, 1.0);
+    assert_eq!(get(&k, Key::BeaterKind), beater);
+}

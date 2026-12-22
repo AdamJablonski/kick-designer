@@ -12,8 +12,18 @@ use kd_host::{new_engine, BEATERS};
 use std::sync::{Arc, Mutex};
 
 const PENDING: usize = 128;
+/// How many Aphex seeds and mod tables "Back" remembers.
+const HISTORY: usize = 16;
 /// MIDI note that plays the patch at its own pitch.
 pub const ROOT_KEY: i32 = 60;
+
+/// Keep the last `HISTORY` values without allocating on the audio thread.
+fn remember<T>(history: &mut Vec<T>, value: T) {
+    if history.len() == HISTORY {
+        history.remove(0);
+    }
+    history.push(value);
+}
 
 /// What the UI thread may touch: saving reads the mirror, loading stages a state.
 pub struct Shared {
@@ -54,6 +64,8 @@ pub struct Instrument {
     last_note: i32,
     recorded: Vec<Played>,
     rng: Rng,
+    seeds: Vec<u32>,
+    mod_sets: Vec<[Mod; MODS]>,
     /// Something changed: the mirror and the parameter values need refreshing.
     pub dirty: bool,
 }
@@ -91,6 +103,8 @@ impl Instrument {
             last_note: 0,
             recorded: Vec::with_capacity(MAX_PLAYED),
             rng: Rng::new(0x5eed),
+            seeds: Vec::with_capacity(HISTORY),
+            mod_sets: Vec::with_capacity(HISTORY),
             dirty: true,
         };
         inst.load_preset(0);
@@ -428,6 +442,17 @@ impl Instrument {
         }
     }
 
+    fn remember_mods(&mut self) {
+        remember(&mut self.mod_sets, self.state.mods);
+    }
+
+    fn step_beater(&mut self, by: usize) {
+        if !self.state.view.plock {
+            let kind = (self.view().beater.kind as usize + by) % BEATERS.len();
+            self.edit_sound().beater.kind = BeaterKind::from_index(kind);
+        }
+    }
+
     fn action(&mut self, key: Key) {
         let n = self.presets.list.len();
         match key {
@@ -441,7 +466,22 @@ impl Instrument {
                 self.state.base = Sound::empty(&self.shared.spec);
                 self.state.view.target_key = false;
             }
-            Key::Reroll => self.state.aphex.seed = 1 + self.rng.below(999) as u32,
+            Key::Reroll => {
+                remember(&mut self.seeds, self.state.aphex.seed);
+                self.state.aphex.seed = 1 + self.rng.below(999) as u32;
+            }
+            Key::RerollBack => {
+                if let Some(seed) = self.seeds.pop() {
+                    self.state.aphex.seed = seed;
+                }
+            }
+            Key::ModsBack => {
+                if let Some(mods) = self.mod_sets.pop() {
+                    self.state.mods = mods;
+                }
+            }
+            Key::BeaterPrev => self.step_beater(BEATERS.len() - 1),
+            Key::BeaterNext => self.step_beater(1),
             Key::Adopt => {
                 aphex_vary(
                     &self.shared.spec,
@@ -452,6 +492,7 @@ impl Instrument {
                 self.state.aphex.on = false;
             }
             Key::RandMods => {
+                self.remember_mods();
                 let seed = (self.rng.uniform() * 4e9) as u32;
                 self.state.mods = random_mods(
                     &self.shared.spec,
@@ -461,7 +502,10 @@ impl Instrument {
                     seed,
                 );
             }
-            Key::ClearMods => self.state.mods = [Mod::default(); MODS],
+            Key::ClearMods => {
+                self.remember_mods();
+                self.state.mods = [Mod::default(); MODS];
+            }
             Key::RandWheel => {
                 let seed = (self.rng.uniform() * 4e9) as u32;
                 self.state.wheel =
@@ -950,6 +994,13 @@ impl Instrument {
                 .process_stereo(&mut l[done..done + m], &mut r[done..done + m]);
             done += m;
             self.pos += m as u64;
+        }
+        // Settings far outside a sound's range (a pitch past Nyquist) can blow a filter up.
+        // Never hand that to the MPC: drop the block and start the voices and reverb again.
+        if !l[..n].iter().chain(&r[..n]).all(|v| v.is_finite()) {
+            l[..n].fill(0.0);
+            r[..n].fill(0.0);
+            self.engine.reset();
         }
     }
 }

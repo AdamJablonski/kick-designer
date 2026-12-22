@@ -108,6 +108,11 @@ pub enum Key {
     /// The step lane the Q-Links turn, and its sixteen steps.
     LaneSel,
     Lane(u8),
+    /// Back to the Aphex seed or mod table from before the last change.
+    RerollBack,
+    ModsBack,
+    BeaterPrev,
+    BeaterNext,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -578,5 +583,9 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.bool(K::Record, "record", "Record");
     t.button(K::Capture, "capture", "Capture");
     cells(&mut t);
+    t.button(K::RerollBack, "rerollback", "Seed Back");
+    t.button(K::ModsBack, "modsback", "Mods Back");
+    t.button(K::BeaterPrev, "bprev", "Beater Prev");
+    t.button(K::BeaterNext, "bnext", "Beater Next");
     t.0
 }

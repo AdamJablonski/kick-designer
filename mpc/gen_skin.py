@@ -341,7 +341,7 @@ class Page:
         p = self.skin.by_id[pid]
         momentary = pid in ("prev", "next", "rndpreset", "init", "reroll", "adopt", "rndmods", "clrmods", "rndwheel",
                             "clrwheel", "kitstore", "kitpreset", "kitclear", "autokit", "clrkit", "clrlocks",
-                            "clrpat", "cpypat", "rndpat", "capture")
+                            "clrpat", "cpypat", "rndpat", "capture", "rerollback", "modsback", "bprev", "bnext")
         if not momentary and p["kind"] == "bool":
             def paint(d):
                 d.rectangle([0, 0, w - 2, h - 2], fill=COL[0])
@@ -357,6 +357,18 @@ class Page:
         self.box(box, None, CARD)
         centred(self.d, (x, y, half, h), caption, 17, DIM)
         self.value(pid, (x + half, y, w - half, h), size)
+
+    def switch(self, pid, box, qlink):
+        """A large switch that reads OFF or ON."""
+        x, y, w, h = box
+        self.box(box, "OFF", HEAD, DIM, 30)
+
+        def paint(d):
+            d.rectangle([0, 0, w - 2, h - 2], fill=TXT)
+            centred(d, (0, 0, w, h), "ON", 30, (10, 10, 12))
+
+        self.image_at(self.picture((w, h), paint), box, self.skin.when(pid, 1, 2), under=False)
+        self.tap(pid, box, qlink)
 
     def frame(self, box, ids):
         self.frames.append(box)
@@ -392,8 +404,64 @@ class Page:
 # ---- pages ---------------------------------------------------------------------------------
 
 
+def perform_page(s):
+    """The first screen: Aphex, beater and variation, one Q-Link column each; presets along the top."""
+    p = s.page("PERFORM", 0)
+    p.button("prev", (10, 6, 70, 56), "<", 30)
+    p.box((82, 6, 420, 56))
+    p.value("preset", (82, 6, 420, 56), 34, qlink="preset")
+    p.button("next", (504, 6, 70, 56), ">", 30)
+    p.button("rndpreset", (580, 6, 150, 56), "RANDOM", 22)
+    p.field("master", (740, 6, 260, 56), "master", 34)
+    p.field("rvmix", (1010, 6, 260, 56), "reverb", 34)
+    columns = [
+        ("APHEX", [("aphex", "aphex"), ("apdepth", "depth"), ("apseed", "seed"), ("apbeat", "beaters")],
+         [("reroll", "REROLL"), ("rerollback", "BACK"), ("adopt", "ADOPT")]),
+        ("BEATER", [("beater", "beater"), ("hardness", "hardness"), ("layer", "tick"), ("tone", "tone")],
+         [("bprev", "PREV"), ("bnext", "NEXT")]),
+        ("VARIATION", [("knob", "mod knob"), ("modmax", "range"), ("modcount", "rows"), ("wheel", "beater wheel")],
+         [("rndmods", "NEW MODS"), ("modsback", "BACK"), ("clrmods", "CLEAR")]),
+    ]
+    width = 418
+    for c, (title, rows, buttons) in enumerate(columns):
+        x = 10 + c * (width + 3)
+        p.box((x, 68, width, 34), "%s  %s" % (LETTERS[c], title), tint(COL[c], 0.6), size=21)
+        for r, (pid, name) in enumerate(rows):
+            y = 104 + r * 86
+            p.box((x, y, width, 86), None, tint(COL[c], 0.14))
+            p.d.rectangle([x, y, x + 5, y + 83], fill=COL[c])
+            p.d.text((x + 16, y + 8), name, font=font(19, False), fill=(205, 205, 212))
+            p.d.text((x + width - 26, y + 8), str(r + 1), font=font(17), fill=COL[c])
+            if s.by_id[pid]["kind"] == "bool":
+                p.switch(pid, (x + 130, y + 10, width - 170, 66), pid)
+            else:
+                p.value(pid, (x + 130, y + 4, width - 170, 64), 56, qlink=pid)
+            if s.by_id[pid]["kind"] in ("float", "int"):
+                p.bar(pid, (x + 16, y + 70, width - 34, 8), c)
+        p.frame((x, 104, width, 344), [pid for pid, _ in rows])
+        bw = width // len(buttons)
+        for k, (pid, text) in enumerate(buttons):
+            p.button(pid, (x + k * bw, 450, bw, 66), text, 24)
+    p.frame((10, 6, 1260, 56), ["preset", "master", "rvmix"])
+    p.d.text((12, 524), "ELEMENTS  tap to switch on or off", font=font(17), fill=DIM)
+    for e in range(10):
+        x = 10 + e * 126
+        on, method = "e%d_on" % (e + 1), "e%d_method" % (e + 1)
+        p.box((x, 548, 124, 74), None, CARD)
+
+        def paint(d, e=e):
+            d.rectangle([0, 0, 122, 72], fill=(72, 72, 82))
+            centred(d, (0, 4, 124, 26), str(e + 1), 18, TXT)
+
+        centred(p.d, (x, 552, 124, 26), str(e + 1), 18, DIM)
+        p.image_at(p.picture((124, 74), paint), (x, 548, 124, 74), s.when(on, 1, 2))
+        p.label(method, (x, 582, 124, 32), 30, FAINT, when=s.when(on, 0, 2))
+        p.label(method, (x, 582, 124, 32), 30, TXT, when=s.when(on, 1, 2))
+        p.tap(on, (x, 548, 124, 74))
+
+
 def preset_page(s):
-    p = s.page("PRESET", 0)
+    p = s.page("PRESET", 1)
     p.title("PRESET")
     p.cards([
         ("sound", [("preset", "preset"), ("master", "master"), ("knob", "mod knob"), ("wheel", "beater wheel")]),
@@ -413,7 +481,7 @@ SELECTED_PROXY = {"on": "el_on", "method": "method", "gain": "gain", "delay": "d
 
 
 def elements_page(s):
-    p = s.page("ELEMENTS", 1)
+    p = s.page("ELEMENTS", 2)
     p.title("ELEMENTS")
     p.field("target", (780, 4, 240, 40), "editing")
     p.button("plock", (1030, 4, 240, 40), "P-LOCK")
@@ -461,7 +529,14 @@ def elements_page(s):
         p.radio("el", (left, y, num, row_h), r, 10)
         for pid, _, width, col, _ in ELEMENT_COLUMNS:
             first = {0: "gain", 1: "shape", 2: "el_on"}[col]
-            p.value("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), 31, qlink=first)
+            cell, box = "e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h)
+            if pid == "on":
+                p.value(cell, box, 31, qlink=first)
+                continue
+            # dim while the element is off
+            on = "e%d_on" % (r + 1)
+            p.value(cell, box, 31, qlink=first, colour=FAINT, when=s.when(on, 0, 2))
+            p.value(cell, box, 31, qlink=first, when=s.when(on, 1, 2))
     for col in range(3):
         ids = [None] * 4
         for pid, _, _, c, knob in ELEMENT_COLUMNS:
@@ -473,7 +548,7 @@ def elements_page(s):
 
 
 def params_page(s, sub):
-    p = s.page("PARAMS", 2, sub)
+    p = s.page("PARAMS", 3, sub)
     p.title("PARAMS %d/2" % (sub + 1))
     for e in range(10):
         p.selector("el", (240 + e * 62, 4, 60, 40), e, 10, str(e + 1))
@@ -502,7 +577,7 @@ def params_page(s, sub):
 
 
 def sound_page(s):
-    p = s.page("SOUND", 3)
+    p = s.page("SOUND", 4)
     p.title("SOUND")
     p.field("steal", (300, 4, 340, 40), "voice steal", 28)
     p.button("reroll", (660, 4, 190, 40), "REROLL")
@@ -517,7 +592,7 @@ def sound_page(s):
 
 
 def mod_page(s):
-    p = s.page("MOD", 4)
+    p = s.page("MOD", 5)
     for i, (pid, caption) in enumerate([("knob", "knob"), ("modcount", "count"), ("modmax", "range")]):
         p.field(pid, (10 + i * 150, 4, 146, 40), caption, 28)
     p.button("rndmods", (460, 4, 100, 40), "RAND", 17)
@@ -540,9 +615,18 @@ def mod_page(s):
         n = r + 1
         p.box((x, y, 50, 66), str(n), HEAD, TXT, 21)
         x += 50
-        for pid, width in [("m%d_used" % n, 58), ("m%d_el" % n, 62), ("m%d_target" % n, 138)]:
+        used = "m%d_used" % n
+
+        def rows_value(pid, box, size, qlink=None):  # dim while the row is unused
+            p.value(pid, box, size, qlink=qlink, colour=FAINT, when=s.when(used, 0, 2))
+            p.value(pid, box, size, qlink=qlink, when=s.when(used, 1, 2))
+
+        p.box((x, y, 58, 66))
+        p.value(used, (x, y, 58, 66), 31)
+        x += 58
+        for pid, width in [("m%d_el" % n, 62), ("m%d_target" % n, 138)]:
             p.box((x, y, width, 66))
-            p.value(pid, (x, y, width, 66), 31)
+            rows_value(pid, (x, y, width, 66), 31)
             x += width
         depth = "m%d_depth" % n
         p.box((x, y, 228, 66), None, tint(COL[col], 0.24))
@@ -550,11 +634,11 @@ def mod_page(s):
         p.d.text((x + 9, y + 3), str(knob + 1), font=font(13), fill=COL[col])
         if knob == 0:
             p.d.text((x + 204, y + 4), LETTERS[col], font=font(19), fill=COL[col])
-        p.value(depth, (x + 10, y, 80, 66), 34, qlink=depth)
+        rows_value(depth, (x + 10, y, 80, 66), 34, qlink=depth)
         p.bar(depth, (x + 96, y + 28, 118, 10), col, bipolar=True)
         x += 228
         p.box((x, y, 92, 66))
-        p.value("m%d_curve" % n, (x, y, 92, 66), 29)
+        rows_value("m%d_curve" % n, (x, y, 92, 66), 29)
     for col in range(4):
         half, block = divmod(col, 2)
         x = 10 + half * 635 + 50 + 58 + 62 + 138
@@ -563,7 +647,7 @@ def mod_page(s):
 
 
 def kit_page(s):
-    p = s.page("KIT", 5)
+    p = s.page("KIT", 6)
     p.title("KIT")
     p.button("kiton", (130, 4, 140, 40), "KIT ON")
     p.field("target", (280, 4, 240, 40), "editing", 28)
@@ -596,7 +680,7 @@ LANE_ROWS = [("on", None), ("note", "note"), ("velocity", "vel"), ("chance", "pr
 
 
 def steps_page(s):
-    p = s.page("STEPS", 6)
+    p = s.page("STEPS", 7)
     p.title("STEPS")
     for i, name in enumerate("ABCD"):
         p.selector("pattern", (130 + i * 66, 4, 62, 40), i, 4, name)
@@ -657,7 +741,7 @@ def steps_page(s):
 
 
 def seq_page(s):
-    p = s.page("SEQ", 7)
+    p = s.page("SEQ", 8)
     p.title("SEQ")
     p.button("capture", (300, 4, 230, 40), "CAPTURE")
     p.button("rndpat", (540, 4, 230, 40), "RANDOM PAT")
@@ -676,6 +760,7 @@ def main():
     OUT.mkdir()
     Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(OUT / "hit_area.png")
     skin = Skin(data)
+    perform_page(skin)
     preset_page(skin)
     elements_page(skin)
     params_page(skin, 0)
