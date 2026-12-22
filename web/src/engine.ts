@@ -5,7 +5,7 @@ import { clamp } from './util';
 
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin'; pitch?: boolean }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 19;
+export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 42;
 
 export const SHAPES = ['off', 'fold', 'crush', 'decimate', 'asym'] as const;
 export interface ShapeSetting { kind: string; amount: number }
@@ -53,9 +53,46 @@ export function grainFrom(j?: Partial<Grain>): Grain {
   for (const [k, lo, hi] of GRAIN_FIELDS) if (Number.isFinite(j?.[k])) g[k] = clamp(j![k]!, lo, hi);
   return g;
 }
+/** Subtle tuned comb after the sample math; `note` is a MIDI note number. `amount` 0 = off. */
+export interface Tune { amount: number; note: number; ring: number }
+export const defaultTune = (): Tune => ({ amount: 0, note: 45, ring: 0.5 });
+export function tuneFrom(j?: Partial<Tune>): Tune {
+  const t = defaultTune(), v = (x: unknown, lo: number, hi: number, d: number) => (Number.isFinite(x) ? clamp(x as number, lo, hi) : d);
+  return { amount: v(j?.amount, 0, 1, t.amount), note: v(j?.note, 24, 84, t.note), ring: v(j?.ring, 0, 1, t.ring) };
+}
+
+// Hidden sample math: the name lists match crates/kd-dsp/src/samplefx.rs, index for index.
+export const OPS = ['off', '+', '−', '×', 'mix', 'min', 'max', 'xor', 'curve', 'expo', 'gain', 'fold', 'crush', 'hold'];
+export const SOURCES = ['input', 'output', 'itself', 'constant'];
+export const QUIRKS = ['off', 'smooth', 'jitter', 'plomp', 'wobble', 'stutter', 'drip', 'rubber', 'tape stop', 'reverse bite', 'bounce', 'moths',
+  'chop', 'shimmer', 'sub ghost', 'ring bell', 'vowel', 'jet swirl', 'phaser', 'molasses', 'radio drop', 'vinyl dust', 'breath', 'spring',
+  'card shuffle', 'inside out', 'ghost echo', 'melt', 'rate droop', 'swarm', 'popcorn', 'buzz tail', 'schrodinger', 'quantum leap', 'tunneling',
+  'uncertainty', 'decoherence', 'half life', 'entangled', 'interference', 'doppler', 'red shift', 'shockwave', 'brownian', 'butterfly',
+  'pendulum', 'gravity', 'stick slip', 'magnet', 'string', 'membrane'];
+/** Quirks from this index on are the physics set. */
+export const FIRST_PHYSICS = QUIRKS.indexOf('schrodinger');
+export const MAX_K = 4800;
+export interface Stage { op: string; src: string; k: number; amount: number }
+export interface Quirk { kind: string; amount: number; speed: number; mix: number }
+export interface SampleMath { stages: Stage[]; quirk: Quirk }
+export const offStage = (): Stage => ({ op: 'off', src: 'input', k: 1, amount: 0.5 });
+export const defaultMath = (): SampleMath => ({ stages: [offStage(), offStage(), offStage(), offStage()], quirk: { kind: 'off', amount: 0.6, speed: 0.45, mix: 1 } });
+/** Saved values over the defaults; unknown names mean "off". */
+export function mathFrom(j?: any): SampleMath {
+  const m = defaultMath(), unit = (x: unknown, d: number) => (Number.isFinite(x) ? clamp(x as number, 0, 1) : d);
+  const name = (list: string[], x: unknown) => (list.includes(x as string) ? (x as string) : list[0]);
+  m.stages = m.stages.map((d, i) => {
+    const s = j?.stages?.[i];
+    return s ? { op: name(OPS, s.op), src: name(SOURCES, s.src), k: Number.isFinite(s.k) ? Math.round(clamp(s.k, 0, MAX_K)) : d.k, amount: unit(s.amount, d.amount) } : d;
+  });
+  const q = j?.quirk, d = m.quirk;
+  if (q) m.quirk = { kind: name(QUIRKS, q.kind), amount: unit(q.amount, d.amount), speed: unit(q.speed, d.speed), mix: unit(q.mix, d.mix) };
+  return m;
+}
+export const mathOn = (m: SampleMath) => m.stages.some(s => s.op !== 'off') || (m.quirk.kind !== 'off' && m.quirk.mix > 0);
 /** Engine-wide settings sent with every patch (they are globals in the WASM layout). */
-export interface Bus { reverb: Reverb; granular: Grain; steal: 'oldest' | 'quietest'; duck: number }
-export const defaultBus = (): Bus => ({ reverb: defaultReverb(), granular: defaultGrain(), steal: 'oldest', duck: 0 });
+export interface Bus { reverb: Reverb; granular: Grain; tune: Tune; math: SampleMath; steal: 'oldest' | 'quietest'; duck: number }
+export const defaultBus = (): Bus => ({ reverb: defaultReverb(), granular: defaultGrain(), tune: defaultTune(), math: defaultMath(), steal: 'oldest', duck: 0 });
 
 export const cloneSound = (s: Sound): Sound => ({
   patch: s.patch.map(e => ({ ...e, params: [...e.params], shape: e.shape ? { ...e.shape } : undefined })),
@@ -94,6 +131,10 @@ export function pack(spec: Spec, sound: Sound, bus: Bus, norms: number[] = []): 
   a[g + 8] = sound.choke ?? 0; a[g + 9] = bus.steal === 'quietest' ? 1 : 0; a[g + 10] = bus.duck;
   GRAIN_FIELDS.forEach(([k], i) => (a[g + 11 + i] = bus.granular[k]));
   a[g + 18] = bus.granular.freeze ? 1 : 0;
+  a[g + 19] = bus.tune.amount; a[g + 20] = bus.tune.note; a[g + 21] = bus.tune.ring;
+  const { stages, quirk } = bus.math;
+  a.set([Math.max(0, QUIRKS.indexOf(quirk.kind)), quirk.amount, quirk.speed, quirk.mix], g + 22);
+  stages.forEach((s, i) => a.set([Math.max(0, OPS.indexOf(s.op)), Math.max(0, SOURCES.indexOf(s.src)), s.k, s.amount], g + 26 + 4 * i));
   return a;
 }
 

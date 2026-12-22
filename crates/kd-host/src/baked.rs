@@ -16,6 +16,7 @@
 use crate::{BusSettings, Prepared};
 use kd_dsp::Hit;
 use kd_engine::layout::{self, GLOBALS, GLOBALS_V1, PATCH_LEN};
+
 use kd_engine::MAX_ELEMENTS;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -115,7 +116,7 @@ pub struct Baked {
 /// computed here, so call it off the audio thread.
 pub fn prepared_from_packed(s: &[f64], sr: f64) -> Result<Prepared, String> {
     // bundles saved before the granular settings are shorter: they load with the effect off
-    if s.len() != PATCH_LEN && s.len() != PATCH_LEN - GLOBALS + GLOBALS_V1 {
+    if s.len() > PATCH_LEN || s.len() < PATCH_LEN - GLOBALS + GLOBALS_V1 {
         return Err(format!("{} numbers, expected {PATCH_LEN}", s.len()));
     }
     let mut elements = layout::unpack_elements(s);
@@ -147,12 +148,15 @@ impl Baked {
             sounds.push(prepared_from_packed(s, sr).map_err(|e| format!("sound {i}: {e}"))?);
         }
         let (reverb, steal, duck) = layout::unpack_bus_globals(&j.sounds[0]);
+        let (tune, math) = layout::unpack_fx(&j.sounds[0]);
         let bus = BusSettings {
             master: j.master.clamp(0.0, 2.0),
             reverb,
             steal,
             duck,
             grain: layout::unpack_grain(&j.sounds[0]),
+            tune,
+            math,
         };
         let mut steps = [[Step {
             on: false,

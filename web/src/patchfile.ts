@@ -1,7 +1,7 @@
 // The lab's saved file (format v2). The top level (master, beater, reverb, voice, patch) is the part
 // crates/kd-host reads (PatchFile); the rest is lab state. Version 1 files (no voice / kit / patterns) load too.
 // No DOM: callers refresh the panels after `applyPatchFile`.
-import { Sound, defaultBeater, defaultReverb, grainFrom } from './engine';
+import { Sound, defaultBeater, defaultReverb, grainFrom, mathFrom, tuneFrom } from './engine';
 import { kitFromJson, kitToJson } from './kit';
 import { modTableFromJson, wheelFromJson } from './mods';
 import { normaliseSeq } from './seq';
@@ -12,7 +12,7 @@ export function toPatchFile(lab: Lab) {
   syncLocks();
   return {
     version: 2, name: lab.name, master: lab.master,
-    beater: lab.base.beater, reverb: lab.bus.reverb, granular: { ...lab.bus.granular, freeze: undefined },
+    beater: lab.base.beater, reverb: lab.bus.reverb, granular: { ...lab.bus.granular, freeze: undefined }, tune: lab.bus.tune, math: lab.bus.math,
     voice: { choke: lab.base.choke, steal: lab.bus.steal, duck: lab.bus.duck },
     patch: lab.base.patch,
     aphex: lab.aphex, pitch_scale: lab.pitchScale, seq: lab.seq,
@@ -27,7 +27,7 @@ export function applyPatchFile(lab: Lab, j: any): boolean {
   if (!j || !Array.isArray(j.patch)) return false;
   const patch = (j.patch as Sound['patch']).map(e => ({ ...e, attack_ms: e.attack_ms ?? 0 }));
   lab.base = { patch, beater: { ...defaultBeater(), ...(j.beater ?? {}) }, choke: +j.voice?.choke || 0 };
-  lab.bus = { reverb: { ...defaultReverb(), ...(j.reverb ?? {}) }, granular: grainFrom(j.granular), steal: j.voice?.steal === 'quietest' ? 'quietest' : 'oldest', duck: clamp(+j.voice?.duck || 0, 0, 1) };
+  lab.bus = { reverb: { ...defaultReverb(), ...(j.reverb ?? {}) }, granular: grainFrom(j.granular), tune: tuneFrom(j.tune), math: mathFrom(j.math), steal: j.voice?.steal === 'quietest' ? 'quietest' : 'oldest', duck: clamp(+j.voice?.duck || 0, 0, 1) };
   if (Number.isFinite(j.master)) lab.master = j.master;
   if (typeof j.name === 'string') lab.name = j.name;
   if (j.aphex) Object.assign(lab.aphex, j.aphex);

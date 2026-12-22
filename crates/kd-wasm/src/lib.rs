@@ -1,8 +1,8 @@
 //! Raw C-ABI exports for the AudioWorklet / Node host (no wasm-bindgen, no allocation).
 //!
-//! Patch layout in `kd_patch_ptr()`: 10 elements × 43 f64, then 19 globals
+//! Patch layout in `kd_patch_ptr()`: 10 elements × 43 f64, then 42 globals
 //! `[beater_kind, hardness, layer, tone, reverb_kind, reverb_time_s, reverb_mix, reverb_damp,
-//! choke_group, steal, duck, grain_amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze]` (beater kind: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush;
+//! choke_group, steal, duck, grain_amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze, tune amount, note, ring, sample math (see `kd_engine::layout`)]` (beater kind: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush;
 //! steal: 0 oldest, 1 quietest). Per element:
 //! `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms, shape_kind, shape_amount, pan, width]`
 //! (shape kind: 0 off, 1 fold, 2 crush, 3 decimate, 4 asym). `norm` is the peak-normalisation
@@ -23,9 +23,9 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 const BLOCK: usize = 4096;
 
 static mut ENGINE: Engine = Engine::new_const();
-/// Nineteen globals follow the elements: beater kind, hardness, layer, tone, then reverb kind
+/// The globals follow the elements: beater kind, hardness, layer, tone, then reverb kind
 /// (0 off, 1 room, 2 hall, 3 plate), time (s), mix, damp, then choke group (0 = none), voice
-/// stealing (0 oldest, 1 quietest), reverb ducking (0..1) and the granular settings.
+/// stealing (0 oldest, 1 quietest), reverb ducking (0..1) the granular, tuned comb and sample math settings.
 use kd_engine::layout::PATCH_LEN;
 static mut PATCH: [f64; PATCH_LEN] = [0.0; PATCH_LEN];
 static mut SCRATCH: [f64; MAX_PARAMS] = [0.0; MAX_PARAMS];

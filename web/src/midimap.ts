@@ -27,6 +27,7 @@ export const TARGETS: Target[] = [
   { id: 'rvmix', label: 'reverb mix', set: input('rvmix') },
   { id: 'gramt', label: 'grains', set: input('gramt') },
   { id: 'grfreeze', label: 'grain freeze', set: u => setFreeze(u >= 0.5) },
+  { id: 'tnamt', label: 'tune', set: input('tnamt') },
 ];
 /** Defaults a controller keyboard usually has: mod wheel, then the next two knobs. */
 export const DEFAULT_MAP: Record<string, number> = { knob: 1, wheel: 2, master: 7 };

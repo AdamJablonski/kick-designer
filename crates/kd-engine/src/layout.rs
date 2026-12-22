@@ -6,14 +6,20 @@
 //! shape_amount, pan, width]`. Globals: `[beater_kind, hardness, layer, tone, reverb_kind, time_s, mix,
 //! damp, choke_group, steal, duck]` (beater: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush;
 //! reverb: 0 off, 1 room, 2 hall, 3 plate; steal: 0 oldest, 1 quietest), followed by the granular
-//! settings `[amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze]`.
+//! settings `[amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze]`, the tuned comb
+//! `[amount, note, ring]` and the sample math `[quirk, amount, speed, mix]` followed by four stages
+//! of `[op, source, k, amount]`.
 use crate::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
+use kd_dsp::samplefx::{MAX_K, OPS, QUIRKS, SOURCES};
 use kd_dsp::{
-    BeaterKind, GrainSettings, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS,
+    BeaterKind, GrainSettings, MathSettings, Method, ReverbKind, ReverbSettings, Shape, ShapeKind,
+    Stage, TuneSettings, MAX_PARAMS,
 };
 
 pub const STRIDE: usize = 11 + MAX_PARAMS;
-pub const GLOBALS: usize = 19;
+pub const GLOBALS: usize = 42;
+/// Globals up to and including the granular settings.
+const GLOBALS_GRAIN: usize = 19;
 /// Globals in bundles saved before the granular settings were appended.
 pub const GLOBALS_V1: usize = 11;
 pub const PATCH_LEN: usize = MAX_ELEMENTS * STRIDE + GLOBALS;
@@ -90,7 +96,7 @@ pub fn unpack_bus_globals(packed: &[f64]) -> (ReverbSettings, Steal, f64) {
 /// The granular settings (off when `packed` predates them).
 pub fn unpack_grain(packed: &[f64]) -> GrainSettings {
     let g = &packed[MAX_ELEMENTS * STRIDE..];
-    if g.len() < GLOBALS || g[11] <= 0.0 {
+    if g.len() < GLOBALS_GRAIN || g[11] <= 0.0 {
         return GrainSettings::OFF;
     }
     GrainSettings {
@@ -106,6 +112,37 @@ pub fn unpack_grain(packed: &[f64]) -> GrainSettings {
     .clamped()
 }
 
+/// The tuned comb and the sample math (off when `packed` predates them).
+pub fn unpack_fx(packed: &[f64]) -> (TuneSettings, MathSettings) {
+    let g = &packed[MAX_ELEMENTS * STRIDE..];
+    let (mut tune, mut math) = (TuneSettings::OFF, MathSettings::OFF);
+    if g.len() < GLOBALS {
+        return (tune, math);
+    }
+    if g[19] > 0.0 {
+        tune = TuneSettings {
+            amount: g[19],
+            note: g[20],
+            ring: g[21],
+        }
+        .clamped();
+    }
+    math.quirk = (g[22] as usize).min(QUIRKS.len() - 1) as u8;
+    math.amount = g[23].clamp(0.0, 1.0);
+    math.speed = g[24].clamp(0.0, 1.0);
+    math.mix = g[25].clamp(0.0, 1.0);
+    for (i, s) in math.stages.iter_mut().enumerate() {
+        let v = &g[26 + 4 * i..30 + 4 * i];
+        *s = Stage {
+            op: (v[0] as usize).min(OPS.len() - 1) as u8,
+            src: (v[1] as usize).min(SOURCES.len() - 1) as u8,
+            k: v[2].clamp(0.0, f64::from(MAX_K)) as u32,
+            amount: v[3].clamp(0.0, 1.0),
+        };
+    }
+    (tune, math)
+}
+
 /// Load a whole packed patch (sound and bus) into an engine.
 pub fn apply(e: &mut Engine, packed: &[f64]) {
     e.patch = unpack_elements(packed);
@@ -117,4 +154,5 @@ pub fn apply(e: &mut Engine, packed: &[f64]) {
     e.steal = steal;
     e.duck = duck;
     e.grain = unpack_grain(packed);
+    (e.tune, e.math) = unpack_fx(packed);
 }

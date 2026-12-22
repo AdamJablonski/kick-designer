@@ -1,6 +1,6 @@
 // Results sheet: render every preset offline and tabulate objective metrics (sortable, CSV export,
 // click a name to load the preset).
-import { Offline, defaultGrain } from '../engine';
+import { Offline, defaultGrain, defaultMath, defaultTune } from '../engine';
 import { Metrics, analyse } from '../metrics';
 import { Preset, lab } from '../state';
 import { presetSound } from './kit';
@@ -45,7 +45,7 @@ export function bindResults(wasm: ArrayBuffer, load: (p: Preset, i: number) => v
     rows = []; const t0 = performance.now();
     for (const [i, p] of lab.presets.entries()) {
       // dry, centred, velocity 0.9: the sound itself, not the room
-      const out = off.renderMany(lab.spec, [presetSound(p)], { ...lab.bus, reverb: { ...lab.bus.reverb, kind: 'off' }, granular: defaultGrain() }, p.master, 0.9, SECONDS);
+      const out = off.renderMany(lab.spec, [presetSound(p)], { ...lab.bus, reverb: { ...lab.bus.reverb, kind: 'off' }, granular: defaultGrain(), tune: defaultTune(), math: defaultMath() }, p.master, 0.9, SECONDS);
       const mono = out.l.map((v, k) => 0.5 * (v + out.r[k]));
       rows.push({ i, name: p.name, group: p.group ?? '', methods: [...new Set(p.patch.filter(e => e.enabled).map(e => e.method))].join('+'), ...analyse(mono, SR) });
       if (i % 8 === 7) { $('rstat').textContent = `${i + 1} / ${lab.presets.length}`; await new Promise(r => setTimeout(r)); }
