@@ -1,6 +1,6 @@
 // Pure note-level transforms of a Sound: pitch, Aphex variation, parameter locks. No DOM, no lab state:
 // everything a note needs is passed in, so the live player, the sequencer and the exporters share it.
-import { BEATERS, Beater, Patch, Sound, Spec, cloneSound } from './engine';
+import { BEATERS, Beater, Patch, Sound, Spec, cloneSound, isLfo, LFO_MULT } from './engine';
 import { FIELDS, fieldByKey } from './fields';
 import { clamp, rng } from './util';
 
@@ -30,6 +30,7 @@ export function transpose(spec: Spec, patch: Patch, semitones: number, scale = 1
   if (!st) return patch;
   const r = Math.pow(2, st / 12);
   return patch.map(e => {
+    if (isLfo(e)) return e; // an LFO keeps its speed whatever key is played
     const ps = spec.methods[e.method] ?? [];
     return { ...e, params: e.params.map((v, k) => (ps[k]?.pitch ? v * r : v)) };
   });
@@ -154,6 +155,8 @@ export function morphSound(spec: Spec, a: Sound, b: Sound, f: number): Sound {
       const w = eb.params[k] ?? v, sp = ps[k];
       return sp?.scale === 'log' && v > 0 && w > 0 ? geo(v, w) : lin(v, w);
     });
+    o.lfo = pick(ea.lfo, eb.lfo);
+    o.lfo_mult = geo(ea.lfo_mult ?? LFO_MULT.def, eb.lfo_mult ?? LFO_MULT.def);
     o.shape = { kind: pick(ea.shape?.kind ?? 'off', eb.shape?.kind ?? 'off'), amount: lin(ea.shape?.amount ?? 0, eb.shape?.amount ?? 0) };
     return o;
   });
@@ -162,5 +165,6 @@ export function morphSound(spec: Spec, a: Sound, b: Sound, f: number): Sound {
     patch,
     beater: { kind: pick(ba.kind, bb.kind), hardness: lin(ba.hardness, bb.hardness), layer: lin(ba.layer, bb.layer), tone: lin(ba.tone, bb.tone) },
     choke: pick(a.choke, b.choke),
+    routes: pick(a.routes, b.routes),
   };
 }

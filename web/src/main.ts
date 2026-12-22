@@ -9,13 +9,13 @@ import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
 import { bindMath } from './panels/math';
 import { bindBrowser } from './panels/browser';
 import { bindKit, presetSound, renderKit } from './panels/kit';
-import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
+import { bindMods, lfoAdded, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
 import { bindResults } from './panels/results';
 import { bindCapture, bindSequencer, refreshLocks, renderSeq, showPlayhead } from './panels/sequencer';
 import { Recorder } from './capture';
 import { bake } from './bake';
 import { connected, onHostEvent, send, sendBake } from './hostbridge';
-import { bindBeater, renderSoundPanels } from './panels/sound';
+import { bindBeater, bindLfo, renderSoundPanels } from './panels/sound';
 import { Player } from './player';
 import { HostPlayer } from './hostplayer';
 import { PATTERN_NAMES, barDur, barHits, chainOf } from './seq';
@@ -377,6 +377,7 @@ attachDrag(master, linDrag(0.05, 2));
 attachDrag(vel, linDrag(0.05, 1));
 
 // ---- build ------------------------------------------------------------------------------------------
+bindLfo(i => { if (lab.edit.kind === 'base') lfoAdded(i); });
 bindBeater(); bindBus(); bindMath(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
 bindBrowser(loadPreset, hit);
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
