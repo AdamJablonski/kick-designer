@@ -85,6 +85,12 @@ pub extern "C" fn kd_release(note: i32) {
     unsafe { ENGINE.release(note) }
 }
 
+/// The mod wheel's rotor speed switch: 0 slow, 1 fast, anything negative = as the sound says.
+#[no_mangle]
+pub extern "C" fn kd_rotary(fast: i32) {
+    unsafe { ENGINE.set_rotary_fast((fast >= 0).then_some(fast > 0)) }
+}
+
 /// Highest pre-limiter level since the last call (> 1.0 = the limiter is saturating).
 #[no_mangle]
 pub extern "C" fn kd_take_peak() -> f64 {

@@ -41,4 +41,10 @@ check('variation and ghost add no damper to a drum', notes.every(n => release(va
 check('variation is heard', differ(render(piano), render(vary(piano, 5))), 0);
 check('a step lock on a tine setting is heard', differ(render(piano), render(m.applyLocks(spec, piano, { '0:offset': 1.2 }))), 0);
 
+// the organ: its settings move with the mod table, and it is a held sound like the tine
+const organ = sound('Amber · velvet mask'), oNames = spec.methods.organ.map(p => p.name);
+const bar = m.applyMods(spec, organ.patch, [{ el: 0, target: 'b4', depth: 0.6, curve: 'lin' }], 1);
+check('mod table moves an organ drawbar', differ(render(organ), render({ ...organ, patch: bar })), 0);
+check('the organ is a held sound', m.damped(spec, organ.patch) && !m.damped(spec, drum.patch), 0);
+
 console.log(`${fail.length} failed`, fail); process.exit(fail.length ? 1 : 0);

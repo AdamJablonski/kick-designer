@@ -5,10 +5,12 @@
 pub mod beater;
 pub mod methods;
 pub mod reverb;
+pub mod rotary;
 pub mod shaper;
 pub mod util;
 
 pub use beater::{BeaterKind, BodyRing, Contact, ToneFilter};
 pub use methods::{Hit, Method, MAX_PARAMS};
 pub use reverb::{Reverb, ReverbKind, ReverbSettings};
+pub use rotary::{Rotary, RotarySettings};
 pub use shaper::{Shape, ShapeKind, Shaper};
