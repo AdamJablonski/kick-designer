@@ -393,3 +393,44 @@ fn method_and_shaper_step_one_at_a_time() {
         assert_eq!(get(&k, key), if start == 0.0 { last } else { start - 1.0 });
     }
 }
+
+#[test]
+fn chaos_needs_a_double_tap_stays_safe_and_can_be_undone() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 0.0);
+    let stored = hit(&mut k, 0);
+    // one tap, then a second too late: nothing
+    set(&mut k, Key::Chaos, 1.0);
+    render(&mut k, 44100, None);
+    set(&mut k, Key::Chaos, 1.0);
+    assert!(hit(&mut k, 0) == stored);
+    render(&mut k, 44100, None);
+    for _ in 0..40 {
+        set(&mut k, Key::Chaos, 1.0);
+        set(&mut k, Key::Chaos, 1.0);
+        let out = hit(&mut k, 0);
+        assert!(out != stored);
+        assert!(peak(&out) <= 1.0, "too loud: {}", peak(&out));
+    }
+    // back steps through the rolls to the sound from before
+    for _ in 0..16 {
+        set(&mut k, Key::ModsBack, 1.0);
+    }
+    set(&mut k, Key::Chaos, 1.0);
+    set(&mut k, Key::Chaos, 1.0);
+    set(&mut k, Key::ModsBack, 1.0);
+    set(&mut k, Key::Preset, 0.0);
+    assert!(hit(&mut k, 0) == stored);
+}
+
+#[test]
+fn back_after_one_chaos_restores_the_sound() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 5.0);
+    let stored = hit(&mut k, 0);
+    set(&mut k, Key::Chaos, 1.0);
+    set(&mut k, Key::Chaos, 1.0);
+    assert!(hit(&mut k, 0) != stored);
+    set(&mut k, Key::ModsBack, 1.0);
+    assert!(hit(&mut k, 0) == stored);
+}

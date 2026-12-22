@@ -365,7 +365,7 @@ class Page:
         momentary = pid in ("prev", "next", "rndpreset", "init", "reroll", "adopt", "rndmods", "clrmods", "rndwheel",
                             "clrwheel", "kitstore", "kitpreset", "kitclear", "autokit", "clrkit", "clrlocks",
                             "clrpat", "cpypat", "rndpat", "capture", "rerollback", "modsback", "bprev", "bnext",
-                            "mprev", "mnext", "sprev", "snext")
+                            "mprev", "mnext", "sprev", "snext", "chaos")
         if not momentary and p["kind"] == "bool":
             def paint(d):
                 d.rectangle([0, 0, w - 2, h - 2], fill=COL[0])
@@ -463,6 +463,8 @@ def perform_page(s):
     for c, (title, rows, buttons) in enumerate(columns):
         x = 10 + c * (width + 3)
         p.box((x, 68, width, 34), "%s  %s" % (LETTERS[c], title), tint(COL[c], 0.6), size=21)
+        if title == "VARIATION":
+            p.tap("chaos", (x, 68, width, 34))  # hidden: a double tap rolls chaos
         for r, (pid, name) in enumerate(rows):
             y = 104 + r * 86
             p.box((x, y, width, 86), None, tint(COL[c], 0.14))

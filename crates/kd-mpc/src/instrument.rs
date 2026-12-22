@@ -24,6 +24,9 @@ fn damped(s: &Sound) -> bool {
     })
 }
 
+/// How close two taps must be to count as a double tap on the hidden chaos spot.
+const DOUBLE_TAP_S: f64 = 0.7;
+
 /// MIDI note that plays the patch at its own pitch.
 pub const ROOT_KEY: i32 = 60;
 
@@ -82,6 +85,10 @@ pub struct Instrument {
     sustain: bool,
     /// Frames left of the rolling animation of the mod and wheel dice.
     rolls: [usize; 2],
+    /// Frames left in which a second tap on the hidden chaos spot rolls.
+    armed: usize,
+    /// The sounds (and mod tables) from before each chaos roll, for "back".
+    before_chaos: Vec<(Sound, [Mod; MODS])>,
     /// Damped notes whose key came up while the pedal was down.
     sustained: Vec<i32>,
     last_note: i32,
@@ -126,6 +133,8 @@ impl Instrument {
             bpm: 120.0,
             sustain: false,
             rolls: [0; 2],
+            armed: 0,
+            before_chaos: Vec::with_capacity(HISTORY),
             sustained: Vec::with_capacity(PENDING),
             last_note: 0,
             recorded: Vec::with_capacity(MAX_PLAYED),
@@ -165,6 +174,7 @@ impl Instrument {
                 s.0 = false;
                 self.state.copy_from(&s.1);
                 self.rolls = [0; 2];
+                self.before_chaos.clear();
                 self.dirty = true;
             }
         }
@@ -408,6 +418,7 @@ impl Instrument {
             self.state.reverb = r;
         }
         self.state.view.target_key = false;
+        self.before_chaos.clear();
         self.fresh_mods();
         self.dirty = true;
     }
@@ -564,6 +575,53 @@ impl Instrument {
         self.set_el(el, field, to as f64);
     }
 
+    /// Every element gets a random method, random settings, a place in the stereo field and a time,
+    /// with the gains sharing one level so the pile-up stays about as loud as a single sound.
+    fn chaos(&mut self) {
+        if self.before_chaos.len() == HISTORY {
+            self.before_chaos.remove(0);
+        }
+        let now = (*self.edit_sound(), self.state.mods);
+        self.before_chaos.push(now);
+        let shared = Arc::clone(&self.shared);
+        let spec = &shared.spec;
+        let mut sound = now.0;
+        let mut weights = [0.0; kd_engine::MAX_ELEMENTS];
+        for (i, e) in sound.el.iter_mut().enumerate() {
+            // the organ would hold for as long as the key is down, so it stays out
+            let mut method = self.rng.below(spec.len() - 1);
+            if Method::from_index(method) == Some(Method::Organ) {
+                method = spec.len() - 1;
+            }
+            set_method(spec, e, method);
+            e.enabled = true;
+            for (k, p) in spec.params(method).iter().enumerate() {
+                // a damper would turn the hit into a held note
+                e.params[k] = match p.name.as_str() {
+                    "release_ms" | "doublet" => 0.0,
+                    _ => from_unit(p, self.rng.uniform()),
+                };
+            }
+            weights[i] = 0.15 + 0.85 * self.rng.uniform();
+            let late = self.rng.uniform();
+            e.delay_ms = if i == 0 { 0.0 } else { 300.0 * late * late };
+            e.dur_ms = 60.0 * 25.0_f64.powf(self.rng.uniform());
+            e.attack_ms = 5.0 * self.rng.uniform() * self.rng.uniform();
+            e.pan = 2.0 * self.rng.uniform() - 1.0;
+            e.width = self.rng.uniform();
+            e.shape.kind = shape_kind(self.rng.below(SHAPE_KINDS.len()));
+            e.shape.amount = self.rng.uniform();
+        }
+        let total = weights.iter().map(|w| w * w).sum::<f64>().sqrt();
+        for (e, w) in sound.el.iter_mut().zip(weights) {
+            e.gain = w / total;
+        }
+        sound.choke = 0;
+        *self.edit_sound() = sound;
+        self.new_mods();
+        self.state.mod_knob = 0.0;
+    }
+
     fn step_beater(&mut self, by: usize) {
         if !self.state.view.plock {
             let kind = (self.view().beater.kind as usize + by) % BEATERS.len();
@@ -583,6 +641,7 @@ impl Instrument {
             Key::Init => {
                 self.state.base = Sound::empty(&self.shared.spec);
                 self.state.view.target_key = false;
+                self.before_chaos.clear();
                 self.fresh_mods();
             }
             Key::Reroll => {
@@ -594,8 +653,19 @@ impl Instrument {
                     self.state.aphex.seed = seed;
                 }
             }
+            Key::Chaos => {
+                if self.armed > 0 {
+                    self.armed = 0;
+                    self.chaos();
+                } else {
+                    self.armed = (self.sr * DOUBLE_TAP_S) as usize;
+                }
+            }
             Key::ModsBack => {
-                if let Some(mods) = self.mod_sets.pop() {
+                if let Some((sound, mods)) = self.before_chaos.pop() {
+                    *self.edit_sound() = sound;
+                    self.state.mods = mods;
+                } else if let Some(mods) = self.mod_sets.pop() {
                     self.state.mods = mods;
                 }
             }
@@ -1119,6 +1189,7 @@ impl Instrument {
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
         let n = l.len().min(r.len());
+        self.armed = self.armed.saturating_sub(n);
         for die in 0..self.rolls.len() {
             if self.rolls[die] > 0 {
                 let shown = self.die(die);

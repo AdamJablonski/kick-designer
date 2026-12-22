@@ -122,6 +122,7 @@ pub enum Key {
     MethodNext,
     ShapePrev,
     ShapeNext,
+    Chaos,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -604,5 +605,7 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.button(K::MethodNext, "mnext", "Method Next");
     t.button(K::ShapePrev, "sprev", "Shaper Prev");
     t.button(K::ShapeNext, "snext", "Shaper Next");
+    // hidden: a double tap on the VARIATION header
+    t.button(K::Chaos, "chaos", "Chaos");
     t.0
 }
