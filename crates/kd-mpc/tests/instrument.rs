@@ -375,3 +375,21 @@ fn the_dice_roll_and_the_beater_die_picks_a_beater() {
     }
     assert_eq!(seen, [1.0, 2.0, 3.0, 4.0, 5.0, 0.0]);
 }
+
+#[test]
+fn method_and_shaper_step_one_at_a_time() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 0.0);
+    for (key, prev, next) in [
+        (Key::Method, Key::MethodPrev, Key::MethodNext),
+        (Key::ShapeKind, Key::ShapePrev, Key::ShapeNext),
+    ] {
+        let start = get(&k, key);
+        set(&mut k, next, 1.0);
+        assert_eq!(get(&k, key), start + 1.0);
+        set(&mut k, prev, 1.0);
+        set(&mut k, prev, 1.0);
+        let last = k.defs[ix(&k, key)].max;
+        assert_eq!(get(&k, key), if start == 0.0 { last } else { start - 1.0 });
+    }
+}

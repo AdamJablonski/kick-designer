@@ -118,6 +118,10 @@ pub enum Key {
     BeaterNext,
     ModDie,
     WheelDie,
+    MethodPrev,
+    MethodNext,
+    ShapePrev,
+    ShapeNext,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -595,5 +599,10 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     // the dice pictures: 0 at rest, 1.. while a dice rolls (the plugin steps them)
     t.int(K::ModDie, "moddie", "Mod Die", 0, DIE_STEPS);
     t.int(K::WheelDie, "wheeldie", "Wheel Die", 0, DIE_STEPS);
+    // one step at a time through the selected element's lists, where a drag jumps too far
+    t.button(K::MethodPrev, "mprev", "Method Prev");
+    t.button(K::MethodNext, "mnext", "Method Next");
+    t.button(K::ShapePrev, "sprev", "Shaper Prev");
+    t.button(K::ShapeNext, "snext", "Shaper Next");
     t.0
 }

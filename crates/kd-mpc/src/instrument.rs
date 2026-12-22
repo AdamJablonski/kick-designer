@@ -6,6 +6,7 @@ use crate::presets::Presets;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
 use crate::state::{State, KEY_HI, KEY_LO};
+use kd_dsp::shaper::SHAPE_KINDS;
 use kd_dsp::Method;
 use kd_dsp::{BeaterKind, ReverbKind};
 use kd_engine::{Engine, Steal, NO_NOTE as NO_KEY};
@@ -526,6 +527,15 @@ impl Instrument {
         self.rolls[die] = self.die_frames() * params::DIE_STEPS as usize;
     }
 
+    /// Set a die to `picture`, from where it rolls on to rest.
+    fn show_die(&mut self, die: usize, picture: usize) {
+        let steps = params::DIE_STEPS as usize;
+        self.rolls[die] = match picture {
+            0 => 0,
+            p => (steps + 1 - p.min(steps)) * self.die_frames(),
+        };
+    }
+
     fn die_frames(&self) -> usize {
         ((self.sr * params::DIE_STEP_S) as usize).max(1)
     }
@@ -540,6 +550,18 @@ impl Instrument {
 
     fn remember_mods(&mut self) {
         remember(&mut self.mod_sets, self.state.mods);
+    }
+
+    /// The next or previous method or shaper of the selected element, wrapping around.
+    fn step_list(&mut self, field: ElField, up: bool) {
+        let n = match field {
+            ElField::Method => self.shared.spec.len(),
+            _ => SHAPE_KINDS.len(),
+        };
+        let el = self.state.view.el;
+        let now = self.get_el(&self.view(), el, field) as usize;
+        let to = (now + if up { 1 } else { n - 1 }) % n;
+        self.set_el(el, field, to as f64);
     }
 
     fn step_beater(&mut self, by: usize) {
@@ -579,6 +601,10 @@ impl Instrument {
             }
             Key::BeaterPrev => self.step_beater(BEATERS.len() - 1),
             Key::BeaterNext => self.step_beater(1),
+            Key::MethodPrev => self.step_list(ElField::Method, false),
+            Key::MethodNext => self.step_list(ElField::Method, true),
+            Key::ShapePrev => self.step_list(ElField::Shape, false),
+            Key::ShapeNext => self.step_list(ElField::Shape, true),
             Key::Adopt => {
                 aphex_vary(
                     &self.shared.spec,
@@ -775,6 +801,9 @@ impl Instrument {
         match key {
             Key::Master => self.state.master = v,
             Key::Preset => self.load_preset(n),
+            // a project saved mid roll finishes the roll when it is opened
+            Key::ModDie => self.show_die(0, n),
+            Key::WheelDie => self.show_die(1, n),
             Key::Target => self.state.view.target_key = on,
             Key::Element => self.state.view.el = n - 1,
             Key::Method => self.set_el(self.state.view.el, ElField::Method, v),

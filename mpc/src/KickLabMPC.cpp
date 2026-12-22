@@ -63,6 +63,8 @@ public:
             if (p.id == "method") method_ = i;
             if (p.id == "p1") firstSlot_ = i;
             if (p.id == "lane") lane_ = i;
+            if (p.id == "moddie") die_[0] = i;
+            if (p.id == "wheeldie") die_[1] = i;
         }
         seen_.resize((size_t)n);
         for (int i = 0; i < n; ++i) seen_[(size_t)i] = get(i);
@@ -160,6 +162,7 @@ private:
         for (int i = 0; i < numParams(); ++i)
         {
             if (!all && get(i) != seen_[(size_t)i]) continue;  // the user is moving it: next block
+            if (all && (i == die_[0] || i == die_[1])) continue;  // a rolling die: not project state
             const float w = kd_get(kd_, i);
             const mpc::Param& p = param(i);
             if (std::fabs(w - get(i)) <= 1e-5f * (p.max - p.min))
@@ -179,6 +182,7 @@ private:
     int method_ = 0;
     int firstSlot_ = -1;
     int lane_ = -1;
+    int die_[2] = { -1, -1 };
     int namedMethod_ = -1;
     std::atomic<bool> loaded_{false};
     std::vector<float> seen_;

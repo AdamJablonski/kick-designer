@@ -364,7 +364,8 @@ class Page:
         p = self.skin.by_id[pid]
         momentary = pid in ("prev", "next", "rndpreset", "init", "reroll", "adopt", "rndmods", "clrmods", "rndwheel",
                             "clrwheel", "kitstore", "kitpreset", "kitclear", "autokit", "clrkit", "clrlocks",
-                            "clrpat", "cpypat", "rndpat", "capture", "rerollback", "modsback", "bprev", "bnext")
+                            "clrpat", "cpypat", "rndpat", "capture", "rerollback", "modsback", "bprev", "bnext",
+                            "mprev", "mnext", "sprev", "snext")
         if not momentary and p["kind"] == "bool":
             def paint(d):
                 d.rectangle([0, 0, w - 2, h - 2], fill=COL[0])
@@ -524,6 +525,9 @@ SELECTED_PROXY = {"on": "el_on", "method": "method", "gain": "gain", "delay": "d
 def elements_page(s):
     p = s.page("ELEMENTS", 2)
     p.title("ELEMENTS")
+    for i, (pid, text) in enumerate([("mprev", "< METHOD"), ("mnext", "METHOD >"),
+                                     ("sprev", "< SHAPER"), ("snext", "SHAPER >")]):
+        p.button(pid, (240 + i * 130 + (10 if i > 1 else 0), 4, 126, 40), text, 18)
     p.field("target", (780, 4, 240, 40), "editing")
     p.button("plock", (1030, 4, 240, 40), "P-LOCK")
     top, row_h, left, num = 122, 50, 10, 66
@@ -593,7 +597,9 @@ def params_page(s, sub):
     p.title("PARAMS %d/2" % (sub + 1))
     for e in range(10):
         p.selector("el", (240 + e * 62, 4, 60, 40), e, 10, str(e + 1))
-    p.field("method", (880, 4, 390, 40), "method")
+    p.button("mprev", (880, 4, 66, 40), "<", 24)
+    p.field("method", (950, 4, 250, 40), "method")
+    p.button("mnext", (1204, 4, 66, 40), ">", 24)
     first = sub * 16
     columns = []
     for c in range(4):
