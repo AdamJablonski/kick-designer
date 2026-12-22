@@ -117,10 +117,12 @@ FOCUS_LOST = [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", 
 
 
 def overlay(kind, data):
-    child = entry("overlay", kind, data, (0, 0, 1280, 800), focus="Yes")
+    """An overlay as the SDK's own skin writer makes it. It needs the opaque background: without
+    one, the desktop app drew the list's names invisibly."""
+    child = entry("overlay", kind, data, (0, 0, 1280, 800))
     child["handle remapping"]["map"] = []
     child["bounds"]["showWhenDataModelInvalid"] = "Show"
-    return component([], [child], ignore=True)
+    return component([], [child], ignore=True, colour="ff1e1d1e")
 
 
 # ---- the skin ------------------------------------------------------------------------------
