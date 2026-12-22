@@ -872,9 +872,9 @@ def organ(name, why, bars, perc, perc_harm, preamp, fast, click, rv, perc_t60=0.
            click=click, click_ms=3, drive=drive, gate_ms=700, release_ms=40, rotary=0.85, fast=fast, preamp=preamp),
         master=0.5, reverb=dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.55))
 
-organ("Amber · velvet mask", "Mellow organ with a firm percussive attack and a slow rotary", "838000000", 0.9, 3, 0.15, 0.0, 0.2, ("plate", 1.6, 0.1))
-organ("Amber · smoky club", "Jazz registration with percussion, light grit and a slow rotary", "888000000", 1.0, 3, 0.5, 0.0, 0.3, ("room", 1.0, 0.08), perc_t60=0.3, drive=1.2)
-organ("Amber · moonlit hall", "Soft, dark and spacious", "806000000", 0.55, 2, 0.05, 0.0, 0.12, ("hall", 3.4, 0.2), perc_t60=0.8, drive=0.6)
+organ("Amber · velvet mask", "Mellow organ with a firm percussive attack and a slow rotary", "838000000", 0.9, 3, 0.0, 0.0, 0.2, ("plate", 1.6, 0.1))
+organ("Amber · smoky club", "Jazz registration with percussion, warm drive and a slow rotary", "888000000", 1.0, 3, 0.0, 0.0, 0.3, ("room", 1.0, 0.08), perc_t60=0.3, drive=1.2)
+organ("Amber · moonlit hall", "Soft, dark and spacious", "806000000", 0.55, 2, 0.0, 0.0, 0.12, ("hall", 3.4, 0.2), perc_t60=0.8, drive=0.6)
 
 out = root / "web/public/presets.json"
 out.write_text(json.dumps(dict(version=1, presets=P), indent=1))

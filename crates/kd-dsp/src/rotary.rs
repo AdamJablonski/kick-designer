@@ -93,9 +93,10 @@ impl Rotary {
     /// One sample: the stereo organ bus in, what the microphones hear out.
     #[inline]
     pub fn tick(&mut self, l: f64, r: f64, sr: f64, s: RotarySettings) -> (f64, f64) {
-        let d = 1.0 + 3.0 * s.preamp;
-        let (l, r) = if s.preamp > 0.0 {
-            (tanh(d * l) / d, tanh(d * r) / d)
+        // tanh(k x) / k tends to x as k goes to 0, so a low setting is nearly clean
+        let k = 4.0 * s.preamp.clamp(0.0, 1.0);
+        let (l, r) = if k > 0.0 {
+            (tanh(k * l) / k, tanh(k * r) / k)
         } else {
             (l, r)
         };
@@ -113,5 +114,26 @@ impl Rotary {
             (1.0 - m) * l + m * (h.0 + w.0),
             (1.0 - m) * r + m * (h.1 + w.1),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn out(preamp: f64, x: f64) -> f64 {
+        let s = RotarySettings {
+            preamp,
+            ..RotarySettings::default()
+        };
+        Rotary::new_const().tick(x, x, 48_000.0, s).0
+    }
+
+    #[test]
+    fn preamp_starts_clean_and_grows_with_the_setting() {
+        assert!((out(0.01, 1.0) - 1.0).abs() < 0.001);
+        assert!(out(0.1, 1.0) > 0.9);
+        assert!(out(0.5, 1.0) < 0.6);
+        assert_eq!(out(0.0, 1.5), 1.5);
     }
 }
