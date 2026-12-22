@@ -862,22 +862,19 @@ perc("Tine · steel pan", "Bending pitched pan", hit(dur=2500, f0=C4, drop=1.04,
 perc("Tine · gong", "Large slow gong of beating tines", hit(dur=9000, f0=98, t60=8.0, depth=1.2, offset=0.15, bell=0.3, bell_ratio=2.41, bell_t60=2.5, beat=1.0, punch=0.8, punch_t60=1.0, click=0.1),
      hit(gain=0.6, dur=9000, f0=139, t60=6.0, depth=1.0, offset=0.25, bell=0.2, bell_ratio=3.17, bell_t60=1.8, beat=0.7, click=0.0), rv=("hall", 3.5, 0.18), master=0.4)
 
-# Drawbar organ: additive four-operator voice (16', 8', 5 1/3', 4'), short percussion tone and key click,
-# two slightly detuned copies for a rotary speaker feel. Notes fade: the engine has no held sustain.
+# Drawbar organ on the `organ` method: nine drawbars, held while the key is down, key click, percussion,
+# preamp drive and a rotary speaker (the mod wheel switches its speed). Middle C.
 group("Keys · Amber organ")
-def organ(name, why, draw, perc, perc_gain, detune, drive, click, rv):
-    bars = dict(ratio=1.0, tau_ms=10, t60=1.8, algo=7, r2=2.0, r3=3.0, r4=4.0, i2=draw[0], i3=draw[1], i4=draw[2],
-                d2=1000, d3=1000, d4=1000, fb=0.0, click_ms=2, drive=drive)
+def organ(name, why, bars, perc, perc_harm, preamp, fast, click, rv, perc_t60=0.35, drive=0.8):
+    keys = ["b16", "b513", "b8", "b4", "b223", "b2", "b135", "b113", "b1"]
     add(name, why,
-        el("fm4", dur=3200, pan=-0.3, f_end=C4 / 2, click=click, **bars),
-        el("fm4", gain=0.7, dur=3200, attack=4.0, pan=0.3, f_end=C4 / 2 * (1 + detune), click=0.0, **bars),
-        el("fm", gain=perc_gain, dur=400, f_end=C4 * perc, ratio=1.0, tau_ms=3, t60=0.25, mod_ratio=1.0, index=0.4,
-           index_ms=40, fb=0.0, click=0.3, click_ms=1.5, drive=0.8),
-        master=0.45, reverb=dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.55))
+        el("organ", dur=20000, f0=C4, **dict(zip(keys, map(float, bars))), perc=perc, perc_harm=perc_harm, perc_t60=perc_t60,
+           click=click, click_ms=3, drive=drive, gate_ms=700, release_ms=40, rotary=0.85, fast=fast, preamp=preamp),
+        master=0.5, reverb=dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.55))
 
-organ("Amber · velvet mask", "Mellow organ with a firm percussive attack", (10.0, 4.0, 2.0), 2, 0.5, 0.006, 0.8, 0.25, ("plate", 1.6, 0.12))
-organ("Amber · smoky club", "Jazz registration with third harmonic percussion and light grit", (11.0, 7.0, 3.0), 3, 0.55, 0.008, 1.5, 0.35, ("room", 1.0, 0.1))
-organ("Amber · moonlit hall", "Soft, dark and spacious", (9.0, 2.0, 1.0), 2, 0.4, 0.004, 0.6, 0.18, ("hall", 3.4, 0.2))
+organ("Amber · velvet mask", "Mellow organ with a firm percussive attack and a slow rotary", "838000000", 0.9, 3, 0.15, 0.0, 0.2, ("plate", 1.6, 0.1))
+organ("Amber · smoky club", "Jazz registration with percussion, light grit and a slow rotary", "888000000", 1.0, 3, 0.5, 0.0, 0.3, ("room", 1.0, 0.08), perc_t60=0.3, drive=1.2)
+organ("Amber · moonlit hall", "Soft, dark and spacious", "806000000", 0.55, 2, 0.05, 0.0, 0.12, ("hall", 3.4, 0.2), perc_t60=0.8, drive=0.6)
 
 out = root / "web/public/presets.json"
 out.write_text(json.dumps(dict(version=1, presets=P), indent=1))

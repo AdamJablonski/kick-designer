@@ -280,6 +280,10 @@ impl Plugin for KickLab {
                 } => player.set_pedal(value >= 0.5, timing as usize),
                 // every other controller goes to the editor's CC map (mod knob, beater wheel, ...)
                 NoteEvent::MidiCC { cc, value, .. } => {
+                    // the mod wheel also switches the organ's rotary speaker (it moves nothing else there)
+                    if cc == 1 {
+                        player.set_rotary_fast(value >= 0.5);
+                    }
                     let _ = self.shared.cc_tx.try_send((cc, value));
                 }
                 _ => {}

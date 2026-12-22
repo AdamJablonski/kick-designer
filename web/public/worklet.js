@@ -32,6 +32,7 @@ class KD extends AudioWorkletProcessor {
       if (m.note === undefined) this.x.kd_trigger(m.velocity);
       else this.x.kd_trigger_note(m.velocity, m.note);
     } else if (m.type === 'release') this.x.kd_release(m.note);
+    else if (m.type === 'rotary') this.x.kd_rotary(m.fast ? 1 : 0);
   }
   process(_i, outputs) {
     const out = outputs[0][0], outR = outputs[0][1] ?? null; // stereo: left, right
