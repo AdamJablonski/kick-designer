@@ -59,7 +59,7 @@ MPC choose Tools > Rescan 'External' Plugins. It shows the same screens, smaller
 no Q-Link columns.
 
 Buttons are switches that run once and turn themselves off. The lab's sequencer follows the MPC's
-transport and tempo. MIDI: note 60 plays the patch at its own pitch, sustain pedal plays ghost notes,
+transport and tempo. MIDI: note 60 plays the patch at its own pitch, the sustain pedal holds the electric piano and tine sounds (and plays ghost notes on the rest),
 CC 1 = mod knob, CC 2 = beater wheel, CC 7 = master.
 
 ## Not carried over from the web lab

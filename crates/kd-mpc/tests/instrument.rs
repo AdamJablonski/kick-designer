@@ -253,3 +253,34 @@ fn a_browser_preset_changes_the_sound_and_keeps_kit_and_patterns() {
         kd_free(raw);
     }
 }
+
+#[test]
+fn a_tine_stops_on_key_up_unless_the_pedal_holds_it() {
+    let mut k = Instrument::new(SR);
+    let i = (0..k.presets.list.len())
+        .find(|&i| {
+            k.presets.list[i]
+                .sound
+                .el
+                .iter()
+                .any(|e| e.enabled && e.method == kd_dsp::Method::Tine && e.params[18] > 0.0)
+        })
+        .expect("a damped preset");
+    set(&mut k, Key::Preset, i as f64);
+    let tail = |k: &mut Instrument, pedal: bool| {
+        k.reset();
+        k.midi(0xb0, 64, if pedal { 127 } else { 0 }, 0);
+        k.midi(0x90, ROOT_KEY as u8, 110, 0);
+        render(k, 4096, None);
+        k.midi(0x80, ROOT_KEY as u8, 0, 0);
+        render(k, 22050, None);
+        peak(&render(k, 4096, None))
+    };
+    let released = tail(&mut k, false);
+    let held = tail(&mut k, true);
+    assert!(held > released * 10.0, "held {held}, released {released}");
+    // letting the pedal go damps it
+    k.midi(0xb0, 64, 0, 0);
+    render(&mut k, 22050, None);
+    assert!(peak(&render(&mut k, 4096, None)) < held / 10.0);
+}

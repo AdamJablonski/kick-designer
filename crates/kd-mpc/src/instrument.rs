@@ -6,8 +6,9 @@ use crate::presets::Presets;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
 use crate::state::{State, KEY_HI, KEY_LO};
+use kd_dsp::Method;
 use kd_dsp::{BeaterKind, ReverbKind};
-use kd_engine::{Engine, Steal};
+use kd_engine::{Engine, Steal, NO_NOTE as NO_KEY};
 use kd_host::{new_engine, BEATERS};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,6 +16,12 @@ use std::sync::{Arc, Mutex};
 const PENDING: usize = 128;
 /// How many Aphex seeds and mod tables "Back" remembers.
 const HISTORY: usize = 16;
+/// Whether releasing the key damps this sound (a tine element with `release_ms` > 0).
+fn damped(s: &Sound) -> bool {
+    s.el.iter()
+        .any(|e| e.enabled && e.method == Method::Tine && e.params[18] > 0.0)
+}
+
 /// MIDI note that plays the patch at its own pitch.
 pub const ROOT_KEY: i32 = 60;
 
@@ -44,8 +51,11 @@ pub const NO_PRESET: usize = usize::MAX;
 #[derive(Clone, Copy)]
 struct Pending {
     frame: u64,
-    sound: Sound,
+    /// `None` = the key of `note` came up.
+    sound: Option<Sound>,
     vel: f64,
+    /// What a key release matches (`kd_engine::NO_NOTE` = nothing does).
+    note: i32,
 }
 
 #[derive(Clone, Copy)]
@@ -68,6 +78,8 @@ pub struct Instrument {
     origin: Option<(f64, u64, f64)>,
     bpm: f64,
     sustain: bool,
+    /// Damped notes whose key came up while the pedal was down.
+    sustained: Vec<i32>,
     last_note: i32,
     recorded: Vec<Played>,
     rng: Rng,
@@ -109,6 +121,7 @@ impl Instrument {
             origin: None,
             bpm: 120.0,
             sustain: false,
+            sustained: Vec::with_capacity(PENDING),
             last_note: 0,
             recorded: Vec::with_capacity(MAX_PLAYED),
             rng: Rng::new(0x5eed),
@@ -135,6 +148,7 @@ impl Instrument {
         self.pending.clear();
         self.origin = None;
         self.sustain = false;
+        self.sustained.clear();
         self.engine.reset();
     }
 
@@ -830,12 +844,20 @@ impl Instrument {
 
     // ---- playing -----------------------------------------------------------------------------
 
-    fn push(&mut self, frame: u64, sound: Sound, vel: f64) {
+    fn push(&mut self, frame: u64, sound: Option<Sound>, vel: f64, note: i32) {
         if self.pending.len() == self.pending.capacity() {
             return;
         }
         let at = self.pending.partition_point(|p| p.frame <= frame);
-        self.pending.insert(at, Pending { frame, sound, vel });
+        self.pending.insert(
+            at,
+            Pending {
+                frame,
+                sound,
+                vel,
+                note,
+            },
+        );
     }
 
     /// A MIDI message `offset` frames into the next block.
@@ -845,10 +867,16 @@ impl Instrument {
                 let note = d1 as i32 - ROOT_KEY;
                 let vel = d2 as f64 / 127.0;
                 self.last_note = note;
-                let ghosted = self.sustain;
                 let frame = self.pos + offset as u64;
-                let s = self.note_sound(note, &Locks::NONE, ghosted, None);
-                self.push(frame, s, if ghosted { vel * GHOST_VEL } else { vel });
+                let mut s = self.note_sound(note, &Locks::NONE, false, None);
+                // the pedal holds damped sounds; for one-shots it makes ghost notes
+                let ghosted = self.sustain && !damped(&s);
+                if ghosted {
+                    s = self.note_sound(note, &Locks::NONE, true, None);
+                }
+                self.sustained.retain(|&n| n != note);
+                let v = if ghosted { vel * GHOST_VEL } else { vel };
+                self.push(frame, Some(s), v, note);
                 if self.state.view.record && (-36..=36).contains(&note) {
                     if self.recorded.len() == self.recorded.capacity() {
                         self.recorded.remove(0);
@@ -861,8 +889,26 @@ impl Instrument {
                     });
                 }
             }
-            // the sustain pedal is the lab's Shift: ghost notes while it is down
-            0xb0 if d1 == 64 => self.sustain = d2 >= 64,
+            // key up (or a note on at velocity 0): damps the sounds that have a damper
+            0x80 | 0x90 => {
+                let note = d1 as i32 - ROOT_KEY;
+                if !self.sustain {
+                    self.push(self.pos + offset as u64, None, 0.0, note);
+                } else if self.sustained.len() < self.sustained.capacity()
+                    && !self.sustained.contains(&note)
+                {
+                    self.sustained.push(note);
+                }
+            }
+            // the sustain pedal holds damped sounds, and means ghost notes (the lab's Shift) for the rest
+            0xb0 if d1 == 64 => {
+                self.sustain = d2 >= 64;
+                if !self.sustain {
+                    while let Some(n) = self.sustained.pop() {
+                        self.push(self.pos + offset as u64, None, 0.0, n);
+                    }
+                }
+            }
             0xb0 => {
                 let u = d2 as f64 / 127.0;
                 match d1 {
@@ -934,18 +980,18 @@ impl Instrument {
                     }
                     let s = self.note_sound(notes[j % k], &st.locks, st.ghost, glide);
                     let frame = of + ((beat - ob) / per_frame).round().max(0.0) as u64;
-                    self.push(frame.clamp(self.pos, end - 1), s, vel);
+                    self.push(frame.clamp(self.pos, end - 1), Some(s), vel, NO_KEY);
                 }
             }
         }
     }
 
-    fn start(&mut self, mut s: Sound, vel: f64) {
+    fn start(&mut self, mut s: Sound, vel: f64, note: i32) {
         self.norms.fill(&mut s);
         self.engine.patch = s.el;
         self.engine.beater = s.beater;
         self.engine.choke = s.choke;
-        self.engine.trigger(vel);
+        self.engine.trigger_note(vel, note);
     }
 
     /// Ask for the normalisation gains the next notes will need, before they are played.
@@ -997,7 +1043,10 @@ impl Instrument {
         while done < n {
             while self.pending.first().is_some_and(|p| p.frame <= self.pos) {
                 let p = self.pending.remove(0);
-                self.start(p.sound, p.vel);
+                match p.sound {
+                    Some(sound) => self.start(sound, p.vel, p.note),
+                    None => self.engine.release(p.note),
+                }
             }
             let mut m = n - done;
             if let Some(p) = self.pending.first() {
