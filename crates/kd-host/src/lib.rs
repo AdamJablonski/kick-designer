@@ -3,7 +3,11 @@
 //!
 //! Method parameter names, ranges and which parameters follow pitch come from
 //! `spec/methods.json`, the same file the lab loads, so the three sides cannot drift apart.
-use kd_dsp::{BeaterKind, Hit, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS};
+use kd_dsp::samplefx::{MAX_K, OPS, QUIRKS, SOURCES};
+use kd_dsp::{
+    BeaterKind, GrainSettings, Hit, MathSettings, Method, ReverbKind, ReverbSettings, Shape,
+    ShapeKind, Stage, TuneSettings, MAX_PARAMS,
+};
 use kd_engine::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -123,6 +127,108 @@ fn damp() -> f64 {
     0.4
 }
 
+/// The lab's granular settings (`granular` in a patch file). Freeze is live only, never saved.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct GrainJson {
+    pub amount: f64,
+    pub size_ms: f64,
+    pub density: f64,
+    pub spray_ms: f64,
+    pub jitter_ct: f64,
+    pub reverse: f64,
+    pub octave: f64,
+}
+
+impl Default for GrainJson {
+    fn default() -> Self {
+        let d = GrainSettings::OFF;
+        GrainJson {
+            amount: d.amount,
+            size_ms: d.size_ms,
+            density: d.density,
+            spray_ms: d.spray_ms,
+            jitter_ct: d.jitter_ct,
+            reverse: d.reverse,
+            octave: d.octave,
+        }
+    }
+}
+
+/// The lab's tuned comb (`tune` in a patch file).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct TuneJson {
+    pub amount: f64,
+    pub note: f64,
+    pub ring: f64,
+}
+
+impl Default for TuneJson {
+    fn default() -> Self {
+        let d = TuneSettings::OFF;
+        TuneJson {
+            amount: d.amount,
+            note: d.note,
+            ring: d.ring,
+        }
+    }
+}
+
+/// The lab's sample math (`math` in a patch file): names, as the lab shows them.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct MathJson {
+    pub stages: Vec<StageJson>,
+    pub quirk: Option<QuirkJson>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct StageJson {
+    pub op: String,
+    #[serde(default)]
+    pub src: String,
+    #[serde(default)]
+    pub k: u32,
+    #[serde(default = "half")]
+    pub amount: f64,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct QuirkJson {
+    pub kind: String,
+    #[serde(default = "half")]
+    pub amount: f64,
+    #[serde(default = "half")]
+    pub speed: f64,
+    #[serde(default = "d_one")]
+    pub mix: f64,
+}
+
+impl MathJson {
+    /// Unknown names mean "off".
+    pub fn settings(&self) -> MathSettings {
+        let index =
+            |names: &[&str], name: &str| names.iter().position(|n| *n == name).unwrap_or(0) as u8;
+        let mut m = MathSettings::OFF;
+        for (s, j) in m.stages.iter_mut().zip(&self.stages) {
+            *s = Stage {
+                op: index(&OPS, &j.op),
+                src: index(&SOURCES, &j.src),
+                k: j.k.min(MAX_K),
+                amount: j.amount.clamp(0.0, 1.0),
+            };
+        }
+        if let Some(q) = &self.quirk {
+            m.quirk = index(&QUIRKS, &q.kind);
+            m.amount = q.amount.clamp(0.0, 1.0);
+            m.speed = q.speed.clamp(0.0, 1.0);
+            m.mix = q.mix.clamp(0.0, 1.0);
+        }
+        m
+    }
+}
+
 /// Voice-level settings saved next to the elements.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct VoiceJson {
@@ -158,6 +264,12 @@ pub struct PatchFile {
     pub master: f64,
     pub beater: Option<BeaterJson>,
     pub reverb: Option<ReverbJson>,
+    #[serde(default)]
+    pub granular: GrainJson,
+    #[serde(default)]
+    pub tune: TuneJson,
+    #[serde(default)]
+    pub math: MathJson,
     #[serde(default)]
     pub voice: VoiceJson,
     pub patch: Vec<ElementJson>,
@@ -206,6 +318,9 @@ pub struct BusSettings {
     pub reverb: ReverbSettings,
     pub steal: Steal,
     pub duck: f64,
+    pub grain: GrainSettings,
+    pub tune: TuneSettings,
+    pub math: MathSettings,
 }
 
 impl BusSettings {
@@ -214,6 +329,9 @@ impl BusSettings {
         e.reverb = self.reverb;
         e.steal = self.steal;
         e.duck = self.duck;
+        e.grain = self.grain;
+        e.tune = self.tune;
+        e.math = self.math;
     }
 }
 fn master() -> f64 {
@@ -265,6 +383,27 @@ impl PatchFile {
                 Steal::Oldest
             },
             duck: self.voice.duck.clamp(0.0, 1.0),
+            grain: {
+                let g = &self.granular;
+                GrainSettings {
+                    amount: g.amount,
+                    size_ms: g.size_ms,
+                    density: g.density,
+                    spray_ms: g.spray_ms,
+                    jitter_ct: g.jitter_ct,
+                    reverse: g.reverse,
+                    octave: g.octave,
+                    freeze: false,
+                }
+                .clamped()
+            },
+            tune: TuneSettings {
+                amount: self.tune.amount,
+                note: self.tune.note,
+                ring: self.tune.ring,
+            }
+            .clamped(),
+            math: self.math.settings(),
         }
     }
 
@@ -440,9 +579,15 @@ impl Rig {
     }
 }
 
-/// A fresh engine on the heap (it is large: 16 voices of state plus reverb buffers).
+/// A fresh engine on the heap. It is several MB (voices, reverb and effect histories) and may pass
+/// through the stack on the way, so it is built on a thread with room for that.
 pub fn new_engine(sr: f64) -> Box<Engine> {
-    let mut e = Box::new(Engine::new_const());
+    let mut e = std::thread::Builder::new()
+        .stack_size(32 << 20)
+        .spawn(|| Box::new(Engine::new_const()))
+        .expect("engine thread")
+        .join()
+        .expect("engine");
     e.set_sample_rate(sr);
     e
 }

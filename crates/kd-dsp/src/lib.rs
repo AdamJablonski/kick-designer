@@ -3,12 +3,18 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod beater;
+pub mod granular;
 pub mod methods;
 pub mod reverb;
+pub mod samplefx;
 pub mod shaper;
+pub mod tuner;
 pub mod util;
 
 pub use beater::{BeaterKind, BodyRing, Contact, ToneFilter};
+pub use granular::{GrainSettings, Granular};
 pub use methods::{Hit, Method, MAX_PARAMS};
 pub use reverb::{Reverb, ReverbKind, ReverbSettings};
+pub use samplefx::{MathSettings, SampleFx, Stage};
 pub use shaper::{Shape, ShapeKind, Shaper};
+pub use tuner::{TuneSettings, Tuner};

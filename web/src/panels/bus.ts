@@ -1,12 +1,50 @@
-// Bus panel (reverb, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
+// Bus panel (granular and reverb FX, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
 // Both edit engine-wide / note-level settings in `lab`, never the sound being edited.
-import { DEFAULT_TIMES, REVERBS } from '../engine';
+import { DEFAULT_TIMES, GRAIN_FIELDS, REVERBS } from '../engine';
+import { showMath } from './math';
 import { aphexVary, noteLabel } from '../notes';
 import { changed, lab, setEdit } from '../state';
 import { $, attachDrag, clamp, linDrag, num, status } from '../ui';
 
 const rvSel = () => $<HTMLSelectElement>('rvkind');
+/** Input ids of the granular settings, in the order of `GRAIN_FIELDS`. */
+const GRAIN_IDS = ['gramt', 'grsize', 'grdens', 'grspray', 'grjit', 'grrev', 'groct'];
+function showGrain() {
+  const g = lab.bus.granular;
+  GRAIN_FIELDS.forEach(([k], i) => ($<HTMLInputElement>(GRAIN_IDS[i]).value = String(g[k])));
+  const f = $('grfreeze');
+  f.classList.toggle('go', g.freeze); f.setAttribute('aria-pressed', String(g.freeze));
+}
+export function setFreeze(on: boolean) {
+  if (lab.bus.granular.freeze === on) return;
+  lab.bus.granular.freeze = on; showGrain(); changed();
+}
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const TUNE: [string, 'amount' | 'note' | 'ring', number, number, number][] = [['tnamt', 'amount', 0, 1, 2], ['tnnote', 'note', 24, 84, 0], ['tnring', 'ring', 0, 1, 2]];
+function showTune() {
+  const t = lab.bus.tune;
+  for (const [id, k] of TUNE) $<HTMLInputElement>(id).value = String(t[k]);
+  $('tnname').textContent = `${NOTE_NAMES[Math.round(t.note) % 12]}${Math.floor(Math.round(t.note) / 12) - 1}`;
+}
+function bindTune() {
+  for (const [id, k, lo, hi, digits] of TUNE) {
+    const el = $<HTMLInputElement>(id);
+    el.onchange = () => { lab.bus.tune[k] = clamp(num(el.value, lab.bus.tune[k]), lo, hi); showTune(); changed(); };
+    attachDrag(el, linDrag(lo, hi, digits));
+  }
+}
+function bindGrain() {
+  GRAIN_FIELDS.forEach(([k, lo, hi], i) => {
+    const el = $<HTMLInputElement>(GRAIN_IDS[i]), whole = hi > 1;
+    el.onchange = () => { lab.bus.granular[k] = clamp(num(el.value, lab.bus.granular[k]), lo, hi); showGrain(); changed(); };
+    attachDrag(el, linDrag(lo, hi, whole ? 0 : 2));
+  });
+  $('grfreeze').onclick = () => setFreeze(!lab.bus.granular.freeze);
+}
 export function showBus() {
+  showGrain();
+  showTune();
+  showMath();
   const r = lab.bus.reverb;
   rvSel().value = r.kind;
   $<HTMLInputElement>('rvtime').value = String(r.time);
@@ -18,6 +56,8 @@ export function showBus() {
 }
 
 export function bindBus() {
+  bindGrain();
+  bindTune();
   REVERBS.forEach(n => rvSel().add(new Option(n, n)));
   const time = $<HTMLInputElement>('rvtime'), mix = $<HTMLInputElement>('rvmix'), damp = $<HTMLInputElement>('rvdamp');
   const read = (typeChanged = false) => {

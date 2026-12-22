@@ -9,8 +9,9 @@
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
-    BeaterKind, BodyRing, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
-    ToneFilter, MAX_PARAMS,
+    BeaterKind, BodyRing, Contact, GrainSettings, Granular, Hit, MathSettings, Method, Reverb,
+    ReverbKind, ReverbSettings, SampleFx, Shape, Shaper, ToneFilter, TuneSettings, Tuner,
+    MAX_PARAMS,
 };
 use libm::{cos, exp, log10, pow, sin, tanh};
 
@@ -209,6 +210,15 @@ pub struct Engine {
     /// Master-bus reverb (off by default in the engine; the lab defaults to a 4 s hall).
     pub reverb: ReverbSettings,
     rv: Reverb,
+    /// Master-bus granular smear (amount 0 = off), before the reverb.
+    pub grain: GrainSettings,
+    gr: Granular,
+    /// Sample math and quirk, after the grains and before the reverb (everything off = untouched).
+    pub math: MathSettings,
+    mx: [SampleFx; 2],
+    /// Subtle tuned comb after the sample math (amount 0 = off).
+    pub tune: TuneSettings,
+    tn: [Tuner; 2],
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
@@ -238,6 +248,12 @@ impl Engine {
             beater: Beater::NONE,
             reverb: ReverbSettings::OFF,
             rv: Reverb::new_const(),
+            grain: GrainSettings::OFF,
+            gr: Granular::new_const(),
+            math: MathSettings::OFF,
+            mx: [SampleFx::new_const(), SampleFx::new_const()],
+            tune: TuneSettings::OFF,
+            tn: [Tuner::new_const(), Tuner::new_const()],
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
@@ -284,6 +300,13 @@ impl Engine {
             v.active = false;
         }
         self.rv.reset();
+        self.gr.reset();
+        for m in self.mx.iter_mut() {
+            m.reset();
+        }
+        for t in self.tn.iter_mut() {
+            t.reset();
+        }
         self.cg = 1.0;
         self.duck_env = 0.0;
         self.peak = 0.0;
@@ -453,7 +476,7 @@ impl Engine {
     fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
         self.render_voices(l, r);
         self.time += l.len() as u64;
-        // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
+        // granular smear, sample math, tuned comb, then reverb, on the summed voices, before master gain and the limiter; its tail keeps ringing
         // after the voices have ended
         let sr = self.sr;
         self.rv.configure(self.reverb, sr);
@@ -461,10 +484,24 @@ impl Engine {
         let mix = self.reverb.mix;
         let (datk, drel) = (exp(-1.0 / (2e-3 * sr)), exp(-1.0 / (150e-3 * sr)));
         for (sl, sr_) in l.iter_mut().zip(r.iter_mut()) {
-            let (dl, dr) = (*sl as f64, *sr_ as f64);
+            let (mut dl, mut dr) = (*sl as f64, *sr_ as f64);
+            // ducking follows the dry hit, not the grains
+            let dry = 0.5 * (dl + dr);
+            let (gl, gr) = self.gr.tick(&self.grain, *sl, *sr_, sr);
+            if self.grain.amount > 0.0 {
+                dl += gl;
+                dr += gr;
+            }
+            let ml = self.mx[0].tick(&self.math, dl, sr);
+            let mr = self.mx[1].tick(&self.math, dr, sr);
+            if self.math.active() {
+                (dl, dr) = (ml, mr);
+            }
+            dl = self.tn[0].tick(&self.tune, dl, sr);
+            dr = self.tn[1].tick(&self.tune, dr, sr);
             let mid = 0.5 * (dl + dr);
             let duck = if self.duck > 0.0 {
-                let a = mid.abs();
+                let a = dry.abs();
                 let c = if a > self.duck_env { datk } else { drel };
                 self.duck_env = c * self.duck_env + (1.0 - c) * a;
                 1.0 - self.duck.clamp(0.0, 1.0) * (2.0 * self.duck_env).min(1.0)
@@ -1115,6 +1152,165 @@ mod tests {
             "the hall must still ring after the kick has ended"
         );
         assert!(wet.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn granular_is_silent_at_zero_and_smears_past_the_hit() {
+        let mut dry = Engine::new_const();
+        kick(&mut dry);
+        let mut off = Engine::new_const();
+        kick(&mut off);
+        off.grain = GrainSettings {
+            spray_ms: 900.0,
+            density: 90.0,
+            ..GrainSettings::OFF
+        };
+        let mut wet = Engine::new_const();
+        kick(&mut wet);
+        wet.grain = GrainSettings {
+            amount: 0.8,
+            ..off.grain
+        };
+        for e in [&mut dry, &mut off, &mut wet] {
+            e.trigger(1.0);
+        }
+        let (a, b, c) = (
+            render(&mut dry, 48000),
+            render(&mut off, 48000),
+            render(&mut wet, 48000),
+        );
+        assert_eq!(a, b);
+        let tail = |x: &[f32]| x[24000..].iter().map(|v| (v * v) as f64).sum::<f64>();
+        assert!(tail(&c) > 10.0 * tail(&a) + 1e-3);
+    }
+
+    #[test]
+    fn granular_does_not_depend_on_the_block_size_and_reset_repeats_it() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.grain = GrainSettings {
+            amount: 1.0,
+            reverse: 0.5,
+            octave: 0.5,
+            jitter_ct: 100.0,
+            size_ms: 500.0,
+            spray_ms: 1500.0,
+            density: 100.0,
+            freeze: false,
+        };
+        e.trigger(1.0);
+        let whole = render(&mut e, 96000);
+        e.reset();
+        e.trigger(1.0);
+        let mut parts = std::vec::Vec::new();
+        for _ in 0..960 {
+            parts.extend(render(&mut e, 100));
+        }
+        assert_eq!(whole, parts);
+        assert!(whole.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn freeze_holds_the_last_sound_until_released() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.grain.amount = 1.0;
+        e.trigger(1.0);
+        render(&mut e, 24000);
+        e.grain.freeze = true;
+        render(&mut e, 96000);
+        let held = render(&mut e, 48000);
+        assert!(
+            held.iter().any(|v| v.abs() > 0.01),
+            "frozen grains keep playing"
+        );
+        e.grain.freeze = false;
+        render(&mut e, 96000);
+        let after = render(&mut e, 4800);
+        assert!(
+            after.iter().all(|v| v.abs() < 1e-4),
+            "released: silence again"
+        );
+    }
+
+    fn math_kick(math: MathSettings, n: usize) -> std::vec::Vec<f32> {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.math = math;
+        e.trigger(1.0);
+        render(&mut e, n)
+    }
+
+    #[test]
+    fn sample_math_off_leaves_the_sound_alone() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.trigger(1.0);
+        let dry = render(&mut e, 24000);
+        assert_eq!(dry, math_kick(MathSettings::OFF, 24000));
+    }
+
+    #[test]
+    fn every_quirk_and_operation_stays_bounded_and_dies_away() {
+        use kd_dsp::samplefx::{OPS, QUIRKS};
+        let dry = math_kick(MathSettings::OFF, 48000);
+        for (q, name) in QUIRKS.iter().enumerate().skip(1) {
+            for (amount, speed) in [(0.0, 0.0), (0.6, 0.45), (1.0, 1.0)] {
+                let m = MathSettings {
+                    quirk: q as u8,
+                    amount,
+                    speed,
+                    ..MathSettings::OFF
+                };
+                let x = math_kick(m, 48000 * 8);
+                let ok = x.iter().all(|v| v.is_finite() && v.abs() <= 1.0);
+                assert!(ok, "{name} at {amount}");
+                // a full-amount string or membrane rings on; nothing may sit there humming
+                let tail = x[48000 * 7..].iter().fold(0.0f32, |a, v| a.max(v.abs()));
+                assert!(tail < 0.02, "{name} at {amount}: tail {tail}");
+                if (amount, speed) == (0.6, 0.45) {
+                    assert!(x[..48000] != dry[..], "{name} does nothing");
+                }
+            }
+        }
+        for (op, name) in OPS.iter().enumerate().skip(1) {
+            for src in 0..4 {
+                let mut m = MathSettings::OFF;
+                for s in m.stages.iter_mut() {
+                    *s = kd_dsp::Stage {
+                        op: op as u8,
+                        src,
+                        k: 4800,
+                        amount: 1.0,
+                    };
+                }
+                let x = math_kick(m, 48000);
+                assert!(x.iter().all(|v| v.is_finite() && v.abs() <= 1.0), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_tuned_comb_gives_noise_a_pitch() {
+        // white noise through the comb correlates with itself one period later
+        let mut t = kd_dsp::Tuner::new_const();
+        let set = TuneSettings {
+            amount: 1.0,
+            note: 45.0,
+            ring: 0.6,
+        };
+        let mut seed = 1u64;
+        let y: std::vec::Vec<f64> = (0..48000)
+            .map(|_| {
+                seed = (seed * 48271) % 2147483647;
+                t.tick(&set, seed as f64 / 2147483647.0 - 0.5, 48000.0)
+            })
+            .collect();
+        let at = |lag: usize| (lag..y.len()).map(|i| y[i] * y[i - lag]).sum::<f64>();
+        assert!(at(436) > 0.2 * at(0), "ratio {}", at(436) / at(0));
+        assert!(at(436) > 3.0 * at(300).abs());
+        let off = TuneSettings::OFF;
+        assert_eq!(t.tick(&off, 0.25, 48000.0), 0.25);
     }
 
     #[test]
