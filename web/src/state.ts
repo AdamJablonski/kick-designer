@@ -6,7 +6,7 @@
 // (`view`) and every change is diffed against the base into the step's locks.
 import { Bus, Patch, Sound, Spec, cloneSound, defaultBeater, defaultBus, emptyPatch } from './engine';
 import { Kit, PlayContext, resolveNote } from './kit';
-import { BeaterWheel, ModEntry, applyMods, applyWheel, emptyWheel } from './mods';
+import { BeaterWheel, ModEntry, applyMods, applyWheel, emptyWheel, lfoRoutes } from './mods';
 import { AphexSettings, Locks, applyLocks, defaultAphex, diffLocks, ghost, morphSound } from './notes';
 import { Morph, Seq, chainOf, newSeq, stepNote } from './seq';
 
@@ -65,6 +65,7 @@ export const effectiveBase = (): Sound => ({
   patch: applyMods(lab.spec, lab.base.patch, lab.mods, lab.knob),
   beater: applyWheel(lab.base.beater, lab.wheel, lab.wheelKnob),
   choke: lab.base.choke,
+  routes: lfoRoutes(lab.mods),
 });
 export const playContext = (): PlayContext => ({
   spec: lab.spec, base: effectiveBase(), kit: lab.kit, kitOn: lab.kitOn, aphex: lab.aphex, pitchScale: lab.pitchScale,

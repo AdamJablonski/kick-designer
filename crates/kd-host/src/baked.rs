@@ -126,6 +126,7 @@ pub fn prepared_from_packed(s: &[f64], sr: f64) -> Result<Prepared, String> {
     let (beater, choke) = layout::unpack_sound_globals(s);
     Ok(Prepared {
         elements,
+        lfo: layout::unpack_lfo(s),
         beater,
         choke,
     })
