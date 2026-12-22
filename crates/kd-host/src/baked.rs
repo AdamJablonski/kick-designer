@@ -157,6 +157,7 @@ impl Baked {
             grain: layout::unpack_grain(&j.sounds[0]),
             tune,
             math,
+            racks: layout::unpack_racks(&j.sounds[0]),
         };
         let mut steps = [[Step {
             on: false,

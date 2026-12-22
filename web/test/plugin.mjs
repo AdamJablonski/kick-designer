@@ -26,14 +26,14 @@ if (!m.some(x => x.type === 'hello')) fail.push('no hello sent to the host');
 if (!(await p.evaluate(() => document.body.classList.contains('in-plugin')))) fail.push('page did not switch to plugin mode');
 if (!(await p.isHidden('#seqplay'))) fail.push('sequencer Play should be hidden in the plugin');
 
-// a key press plays through the host: a packed sound (10 x 43 + 42 numbers) and the velocity
+// a key press plays through the host: a packed sound (10 x 43 + 122 numbers) and the velocity
 await p.evaluate(() => { window.__sent.length = 0; });
 await p.keyboard.press('a');
 await p.waitForTimeout(200);
 m = await sent();
 const play = m.find(x => x.type === 'play');
 if (!play) fail.push('key press sent no play message');
-else if (play.data.length !== 10 * 43 + 42 || !(play.velocity > 0)) fail.push(`play message: ${play.data.length} numbers, vel ${play.velocity}`);
+else if (play.data.length !== 10 * 43 + 122 || !(play.velocity > 0)) fail.push(`play message: ${play.data.length} numbers, vel ${play.velocity}`);
 if (await p.evaluate(() => window.__audio)) fail.push('the page created a browser AudioContext inside the plugin');
 
 // the host reports which build this is: shown in the header and the tab title
@@ -48,7 +48,7 @@ const bake = (await sent()).find(x => x.type === 'bake');
 if (!bake) fail.push('no bake sent after a change');
 else {
   const bundle = JSON.parse(bake.bundle), state = JSON.parse(bake.state);
-  if (bundle.format !== 'kick-lab-baked' || !bundle.sounds.length || bundle.sounds.some(s => s.length !== 10 * 43 + 42)) fail.push('bundle shape');
+  if (bundle.format !== 'kick-lab-baked' || !bundle.sounds.length || bundle.sounds.some(s => s.length !== 10 * 43 + 122)) fail.push('bundle shape');
   if (!Array.isArray(state.patch) || !state.seq) fail.push('state is not a patch file');
 }
 

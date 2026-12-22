@@ -1,7 +1,8 @@
 // The hidden sample-math panel (double tap the FX title): four math columns and a quirk column, four
 // knobs each, plus a tape to choose how far back a column looks. No keyboard needed (arrows work too).
 // The sound is made by the engine (crates/kd-dsp/src/samplefx.rs); this only edits `lab.bus.math`.
-import { FIRST_PHYSICS, MAX_K, OPS, QUIRKS, SOURCES, SampleMath, Stage, defaultMath, mathOn, offStage } from '../engine';
+import { Fx, FIRST_PHYSICS, MAX_K, OPS, QUIRKS, SOURCES, SampleMath, Stage, defaultMath, mathOn, offStage } from '../engine';
+import { fx } from './fxtarget';
 import { changed, lab } from '../state';
 import { $, clamp } from '../ui';
 
@@ -20,11 +21,11 @@ const STARTS: Record<string, Stage[]> = {
   'Tuned comb': [stage('+', 'output', 436, 0.9), stage('mix', 'input', 1, 0.5)],
   Dust: [stage('hold', 'input', 12, 0.5), stage('crush', 'input', 1, 0.3), stage('xor', 'input', 97, 0.35)],
 };
-const math = () => lab.bus.math;
+const math = () => fx().math;
 const stagesFrom = (list: Stage[]) => [0, 1, 2, 3].map(i => ({ ...(list[i] ?? offStage()) }));
 
 let selected = 0, built = false;
-let before: SampleMath | null = null;
+let before: { of: Fx; math: SampleMath } | null = null;
 
 /** One knob: its value as 0..1, what it shows, and how it is set. */
 interface Knob { col: number; label: string; get(): number; set(u: number): void; text(): string; step: number; tap?(): void; el?: HTMLElement }
@@ -114,15 +115,15 @@ function build() {
   box.innerHTML = '<h2>Sample math</h2>';
   const top = bar(box, '');
   button(top, 'Dice', () => edit(() => {
-    before = structuredClone(math());
+    before = { of: fx(), math: structuredClone(math()) };
     const R = Math.random, used = 1 + Math.floor(R() * 3);
     math().stages = [0, 1, 2, 3].map(i => (i < used
       ? stage(OPS[1 + Math.floor(R() * (OPS.length - 1))], SOURCES[Math.floor(R() * 3)], Math.round(Math.exp(R() * Math.log(1500))), +(0.2 + R() * 0.7).toFixed(2))
       : offStage()));
     math().quirk = { kind: QUIRKS[Math.floor(R() * QUIRKS.length)], amount: +(0.2 + R() * 0.7).toFixed(2), speed: +R().toFixed(2), mix: +(0.5 + R() * 0.5).toFixed(2) };
   }));
-  button(top, 'Undo dice', () => { if (before) edit(() => { lab.bus.math = before!; before = null; }); });
-  button(top, 'All off', () => edit(() => (lab.bus.math = defaultMath())));
+  button(top, 'Undo dice', () => { if (before) edit(() => { before!.of.math = before!.math; before = null; }); });
+  button(top, 'All off', () => edit(() => (fx().math = defaultMath())));
   const starts = bar(box, 'start from');
   for (const [name, list] of Object.entries(STARTS)) button(starts, name, () => edit(() => { math().stages = stagesFrom(list); selected = 0; }));
   const screen = document.createElement('div');
@@ -238,7 +239,7 @@ function drawScreens() {
 
 /** Redraw from `lab` (nothing to do while the panel has never been opened). */
 export function showMath() {
-  $('fxtitle').textContent = mathOn(math()) ? 'FX ·' : 'FX'; // a dot says hidden math is on
+  $('fxtitle').textContent = [lab.bus, ...lab.bus.racks].some(f => mathOn(f.math)) ? 'FX ·' : 'FX'; // a dot says hidden math is on
   if (!built || $('mathpanel').hidden) return;
   document.querySelectorAll('.mcol').forEach((c, i) => c.classList.toggle('sel', i === selected));
   for (const k of knobs) {

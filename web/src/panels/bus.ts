@@ -1,6 +1,7 @@
 // Bus panel (granular and reverb FX, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
 // Both edit engine-wide / note-level settings in `lab`, never the sound being edited.
 import { DEFAULT_TIMES, GRAIN_FIELDS, REVERBS } from '../engine';
+import { fx, target } from './fxtarget';
 import { showMath } from './math';
 import { aphexVary, noteLabel } from '../notes';
 import { changed, lab, setEdit } from '../state';
@@ -10,42 +11,51 @@ const rvSel = () => $<HTMLSelectElement>('rvkind');
 /** Input ids of the granular settings, in the order of `GRAIN_FIELDS`. */
 const GRAIN_IDS = ['gramt', 'grsize', 'grdens', 'grspray', 'grjit', 'grrev', 'groct'];
 function showGrain() {
-  const g = lab.bus.granular;
+  const g = fx().granular;
   GRAIN_FIELDS.forEach(([k], i) => ($<HTMLInputElement>(GRAIN_IDS[i]).value = String(g[k])));
   const f = $('grfreeze');
   f.classList.toggle('go', g.freeze); f.setAttribute('aria-pressed', String(g.freeze));
 }
 export function setFreeze(on: boolean) {
-  if (lab.bus.granular.freeze === on) return;
-  lab.bus.granular.freeze = on; showGrain(); changed();
+  if (fx().granular.freeze === on) return;
+  fx().granular.freeze = on; showGrain(); changed();
 }
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const TUNE: [string, 'amount' | 'note' | 'ring', number, number, number][] = [['tnamt', 'amount', 0, 1, 2], ['tnnote', 'note', 24, 84, 0], ['tnring', 'ring', 0, 1, 2]];
 function showTune() {
-  const t = lab.bus.tune;
+  const t = fx().tune;
   for (const [id, k] of TUNE) $<HTMLInputElement>(id).value = String(t[k]);
   $('tnname').textContent = `${NOTE_NAMES[Math.round(t.note) % 12]}${Math.floor(Math.round(t.note) / 12) - 1}`;
 }
 function bindTune() {
   for (const [id, k, lo, hi, digits] of TUNE) {
     const el = $<HTMLInputElement>(id);
-    el.onchange = () => { lab.bus.tune[k] = clamp(num(el.value, lab.bus.tune[k]), lo, hi); showTune(); changed(); };
+    el.onchange = () => { fx().tune[k] = clamp(num(el.value, fx().tune[k]), lo, hi); showTune(); changed(); };
     attachDrag(el, linDrag(lo, hi, digits));
   }
 }
 function bindGrain() {
   GRAIN_FIELDS.forEach(([k, lo, hi], i) => {
     const el = $<HTMLInputElement>(GRAIN_IDS[i]), whole = hi > 1;
-    el.onchange = () => { lab.bus.granular[k] = clamp(num(el.value, lab.bus.granular[k]), lo, hi); showGrain(); changed(); };
+    el.onchange = () => { fx().granular[k] = clamp(num(el.value, fx().granular[k]), lo, hi); showGrain(); changed(); };
     attachDrag(el, linDrag(lo, hi, whole ? 0 : 2));
   });
-  $('grfreeze').onclick = () => setFreeze(!lab.bus.granular.freeze);
+  $('grfreeze').onclick = () => setFreeze(!fx().granular.freeze);
+}
+/** Run `f` with the panel on the whole sound's effects: MIDI controllers always move those. */
+export function onWhole(f: () => void) {
+  const n = target.n;
+  if (n) { target.n = 0; showBus(); }
+  f();
+  if (n) { target.n = n; showBus(); }
 }
 export function showBus() {
+  $<HTMLSelectElement>('fxtarget').value = String(target.n);
+  $<HTMLInputElement>('duck').disabled = target.n > 0;
   showGrain();
   showTune();
   showMath();
-  const r = lab.bus.reverb;
+  const r = fx().reverb;
   rvSel().value = r.kind;
   $<HTMLInputElement>('rvtime').value = String(r.time);
   $<HTMLInputElement>('rvmix').value = String(r.mix);
@@ -56,13 +66,14 @@ export function showBus() {
 }
 
 export function bindBus() {
+  $<HTMLSelectElement>('fxtarget').onchange = e => { target.n = +(e.target as HTMLSelectElement).value; showBus(); };
   bindGrain();
   bindTune();
   REVERBS.forEach(n => rvSel().add(new Option(n, n)));
   const time = $<HTMLInputElement>('rvtime'), mix = $<HTMLInputElement>('rvmix'), damp = $<HTMLInputElement>('rvdamp');
   const read = (typeChanged = false) => {
     const kind = rvSel().value;
-    lab.bus.reverb = {
+    fx().reverb = {
       kind,
       time: typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(time.value, 4), 0.1, 12),
       mix: clamp(num(mix.value, 0.04), 0, 1),

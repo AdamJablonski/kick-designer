@@ -108,6 +108,33 @@ else {
     if (!(rel < 0.02)) fail.push(`chord baked loop differs from the lab by ${(rel * 100).toFixed(1)} %`);
   }
 }
+// element effect racks: two elements through differently set racks, lab against patch file and bundle
+{
+  const rd = f => { const buf = fs.readFileSync(f); const n = Math.floor((buf.length - 44) / 6); const a = new Float64Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = buf.readIntLE(44 + 3 * i, 3) / 8388607; return a; };
+  const diff = (A, B) => { let ea = 0, ed = 0; for (let i = 0; i < Math.min(A.length, B.length); i++) { ea += A[i] ** 2; ed += (A[i] - B[i]) ** 2; } return Math.sqrt(ed / ea); };
+  // a plain loop again: --loop knows nothing of chords
+  await p.click('#seqclear');
+  for (const s of [0, 3, 8, 11]) await p.locator('#seqgrid .stepbtn').nth(s).click();
+  await p.check('#elements tr:nth-child(3) input[type=checkbox]');
+  const before = rd(await dl('#seqwav'));
+  const set = async (id, v) => { await p.fill(id, v); await p.press(id, 'Enter'); };
+  await p.selectOption('#fxtarget', '1'); await p.selectOption('#rvkind', 'room'); await set('#rvmix', '0.6'); await set('#tnamt', '1');
+  await p.selectOption('#fxtarget', '2'); await set('#gramt', '0.8');
+  await p.selectOption('#fxtarget', '0');
+  if (await p.inputValue('#gramt') !== '0') fail.push('rack settings leaked into the whole sound');
+  await p.locator('#elements tr:nth-child(2) select').last().selectOption('a');
+  await p.locator('#elements tr:nth-child(3) select').last().selectOption('b');
+  const wavR = await dl('#seqwav'), patchR = await dl('#save'), bakeR = await dl('#bake');
+  const A = rd(wavR), heard = diff(A, before);
+  if (!(heard > 0.05)) fail.push(`racks are not heard (${(heard * 100).toFixed(1)} %)`);
+  for (const [file, flag] of [[patchR, '--loop'], [bakeR, '--baked']]) {
+    const host = `${out}/racks${flag}.wav`, r5 = spawnSync(bin, [file, host, flag], { encoding: 'utf8' });
+    if (r5.status !== 0) { fail.push(`kd-render ${flag} (racks) failed: ${r5.stderr}`); continue; }
+    const rel = diff(A, rd(host));
+    console.log(`racks, ${flag} vs lab: difference ${(rel * 100).toFixed(2)} %`);
+    if (!(rel < 0.02)) fail.push(`racks: ${flag} differs from the lab by ${(rel * 100).toFixed(1)} %`);
+  }
+}
 console.log(fail.length ? fail : 'parity ok');
 srv.kill(); await b.close();
 process.exit(fail.length ? 1 : 0);
