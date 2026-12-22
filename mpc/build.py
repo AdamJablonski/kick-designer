@@ -5,6 +5,7 @@ with a zig wrapper that links the matching Rust library.
     python3 mpc/build.py            # build/<Manufacturer> - VST - <Name>/ for every standalone MPC
 """
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,11 @@ RUST = {"arm": "armv7-unknown-linux-gnueabihf", "aarch64": "aarch64-unknown-linu
 
 WRAPPER = """#!/bin/sh
 # zig, plus the Rust library for the target being linked
+# On a Mac, name the target even for "this computer": zig then links its own copy of the system
+# library, where its native detection fails to link against newer macOS SDKs.
+if [ "$1" = "c++" ] && [ -n "{default}" ]; then
+  case " $* " in *" -target "*) ;; *) shift; set -- c++ -target {default} "$@";; esac
+fi
 link=0; lib="{native}"; prev=""; unwind="{unwind}"
 for a in "$@"; do
   [ "$a" = "-shared" ] || [ "$a" = "-dynamiclib" ] && link=1
@@ -84,8 +90,12 @@ def main():
     out = HERE / "build"
     out.mkdir(exist_ok=True)
     wrapper = out / "zig-with-rust"
-    unwind = "" if sys.platform == "darwin" else "-lunwind"
-    wrapper.write_text(WRAPPER.format(zig=zig_command(), unwind=unwind, **libs))
+    mac = sys.platform == "darwin"
+    unwind = "" if mac else "-lunwind"
+    default = ""
+    if mac:
+        default = "aarch64-macos" if platform.machine() == "arm64" else "x86_64-macos"
+    wrapper.write_text(WRAPPER.format(zig=zig_command(), unwind=unwind, default=default, **libs))
     wrapper.chmod(0o755)
     skin()
     run(sys.executable, SDK / "tools" / "build.py", HERE, *sys.argv[1:], env={**os.environ, "ZIG": str(wrapper)})
