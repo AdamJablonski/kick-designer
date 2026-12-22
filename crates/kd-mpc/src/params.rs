@@ -127,6 +127,8 @@ pub enum Key {
     Chaos,
     Pick,
     Popup,
+    /// The method of the element the open mod row points at (read only, for the target names).
+    RowMethod,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -476,6 +478,7 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
         strings(&["Patch", "Kit Key"]),
     );
     t.int(K::Element, "el", "Element", 1, 10);
+    let row_methods = methods.clone();
     t.choice(K::Method, "method", "Method", methods);
     t.bool(K::ElOn, "el_on", "Element On");
     t.float(K::Gain, "gain", "Gain", 0.0, 4.0);
@@ -614,5 +617,6 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     // the plugin's own choice lists (mpc/gen_skin.py): a tap on a cell picks which one to open
     t.int(K::Pick, "pick", "Pick List", 0, LIST_KINDS * 16 + 15);
     t.int(K::Popup, "popup", "Open List", 0, LIST_KINDS);
+    t.choice(K::RowMethod, "rowmethod", "Row Method", row_methods);
     t.0
 }

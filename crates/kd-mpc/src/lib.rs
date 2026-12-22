@@ -112,6 +112,14 @@ pub unsafe extern "C" fn kd_set(k: *mut KdMpc, i: i32, v: f32) {
     (*k).inst.set(i as usize, v as f64);
 }
 
+/// Changes when a mod row's target names do, so the screen can be drawn again.
+#[no_mangle]
+pub unsafe extern "C" fn kd_row_methods(s: *const Shared) -> u64 {
+    (*s).row_method.iter().fold(0, |all, m| {
+        (all << 4) | u64::from(m.load(Ordering::Relaxed))
+    })
+}
+
 /// Screen name of method parameter `slot` (0-based) of method `method`, "-" if it has none.
 #[no_mangle]
 pub unsafe extern "C" fn kd_slot_name(k: *const KdMpc, method: i32, slot: i32) -> *const c_char {
@@ -135,11 +143,12 @@ pub unsafe extern "C" fn kd_format(
     cap: usize,
 ) -> i32 {
     let shared: &Shared = &*s;
-    let Some(text) = shared
-        .keys
-        .get(i as usize)
-        .and_then(|&key| params::format(key, plain as f64, lane.max(0) as usize))
-    else {
+    let Some(text) = shared.keys.get(i as usize).and_then(|&key| match key {
+        params::Key::ModCell(row, params::ModField::Target) => {
+            Some(shared.target_name(row as usize, plain as usize).to_string())
+        }
+        _ => params::format(key, plain as f64, lane.max(0) as usize),
+    }) else {
         return 0;
     };
     if text.len() >= cap {

@@ -158,6 +158,10 @@ def action(on, handler, handle, extra=""):
 FOCUS_LOST = [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", "handleName": "Focus Lost", "additionalData": ""}]
 
 
+def is_row_target(pid):
+    return re.fullmatch(r"m\d+_target", pid) is not None
+
+
 def overlay(kind, data):
     """An overlay as the SDK's own skin writer makes it, on an opaque background."""
     child = entry("overlay", kind, data, (0, 0, 1280, 800))
@@ -306,7 +310,8 @@ class Page:
     # -- live
     def label(self, pid, box, size=24, colour=TXT, when=None):
         p = self.skin.by_id[pid]
-        if p["kind"] in ("choice", "bool"):
+        # a mod target's text is the plugin's own: the parameter's name for that row's method
+        if p["kind"] in ("choice", "bool") and not is_row_target(pid):
             self.skin.used_choices.add(pid)
         data = {"version": 1, "textStyle": self.style(size, colour), "type": "Value", "handleName": "Data"}
         self.children.append(entry("value", "Label", data, box, self.skin.handle(pid), when=when))
@@ -351,7 +356,8 @@ class Page:
             self.tap(pid, box, qlink)
             return
         if kind == "choice":
-            self.skin.used_choices.add(pid)
+            if not is_row_target(pid):
+                self.skin.used_choices.add(pid)
             listed = list_of(pid)
             if listed:
                 which, at = listed
@@ -381,17 +387,32 @@ class Page:
         back = Image.new("RGBA", (W, H), (14, 14, 18, 255))
         d = ImageDraw.Draw(back)
         d.text((24, 22), title, font=font(30), fill=TXT)
-        for (x, y, cw, ch), name in list(zip(cells, names)) + [(close, "CLOSE")]:
+        targets = pid == "modtarget"  # past gain and attack, named by the row's method (below)
+        shown = 2 if targets else len(names)
+        for (x, y, cw, ch), name in list(zip(cells, names))[:shown] + [(close, "CLOSE")]:
             d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=HEAD)
             centred(d, (x, y, cw, ch), name, 26 if cols < 5 else 21, TXT)
         name = "list%d.png" % which
         back.save(OUT / name)
         is_open = self.skin.when("popup", which, len(LISTS) + 1)
         self.image_at(name, (0, 0, W, H), is_open, under=False)
+        if targets:
+            for m, slots in enumerate(self.skin.methods):
+                sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                sd = ImageDraw.Draw(sheet)
+                for (x, y, cw, ch), name in zip(cells[2:], slots):
+                    sd.rectangle([x, y, x + cw - 1, y + ch - 1], fill=HEAD)
+                    centred(sd, (x, y, cw, ch), name, 24, TXT)
+                sheet.save(OUT / ("targets%d.png" % m))
+                self.image_at("targets%d.png" % m, (0, 0, W, H), is_open + self.skin.when("rowmethod", m), under=False)
         for i, ((x, y, cw, ch), text) in enumerate(zip(cells, names)):
-            lit = Image.new("RGBA", (cw, ch), TXT + (255,))
-            centred(ImageDraw.Draw(lit), (0, 0, cw, ch), text, 26 if cols < 5 else 21, (10, 10, 12))
             picture = "list%d_%d.png" % (which, i)
+            if targets:  # see-through, so that the name under it stays
+                lit = Image.new("RGBA", (cw, ch), TXT + (60,))
+                ImageDraw.Draw(lit).rectangle([0, 0, cw - 1, ch - 1], outline=TXT + (255,), width=4)
+            else:
+                lit = Image.new("RGBA", (cw, ch), TXT + (255,))
+                centred(ImageDraw.Draw(lit), (0, 0, cw, ch), text, 26 if cols < 5 else 21, (10, 10, 12))
             lit.save(OUT / picture)
             self.radio(pid, (x, y, cw, ch), i, len(names), picture, when=is_open)
             # the value it already has sends no change, so this closes the list for it
@@ -735,7 +756,7 @@ def mod_page(s):
         x += 58
         for pid, width in [("m%d_el" % n, 62), ("m%d_target" % n, 138)]:
             p.box((x, y, width, 66))
-            rows_value(pid, (x, y, width, 66), 31)
+            rows_value(pid, (x, y, width, 66), 27 if pid.endswith("target") else 31)
             x += width
         depth = "m%d_depth" % n
         p.box((x, y, 228, 66), None, tint(COL[col], 0.24))

@@ -453,3 +453,24 @@ fn a_tapped_list_cell_opens_the_list_and_choosing_closes_it() {
     set(&mut k, Key::Popup, 0.0);
     assert_eq!(get(&k, Key::Popup), 0.0);
 }
+
+#[test]
+fn a_mod_target_is_named_by_the_method_of_its_element() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::ModCell(0, ModField::Element), 1.0);
+    set(&mut k, Key::Method, 0.0);
+    assert!(k.sync_mirror());
+    let first = k.shared.spec.params(0)[0].name.clone();
+    assert_eq!(k.shared.target_name(0, 0), "gain");
+    assert_eq!(k.shared.target_name(0, 2), first);
+    assert_eq!(k.shared.target_name(0, 26), "-");
+    // the popup's cell for a slot the method does not have changes nothing
+    set(&mut k, Key::Pick, (7 * 16) as f64);
+    set(&mut k, Key::ModTarget, 2.0);
+    set(&mut k, Key::ModTarget, 26.0);
+    assert_eq!(get(&k, Key::ModCell(0, ModField::Target)), 2.0);
+    set(&mut k, Key::Method, 1.0);
+    assert!(k.sync_mirror());
+    assert_eq!(get(&k, Key::RowMethod), 1.0);
+    assert_eq!(k.shared.target_name(0, 2), k.shared.spec.params(1)[0].name);
+}

@@ -11,7 +11,7 @@ use kd_dsp::Method;
 use kd_dsp::{BeaterKind, ReverbKind};
 use kd_engine::{Engine, Steal, NO_NOTE as NO_KEY};
 use kd_host::{new_engine, BEATERS};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PENDING: usize = 128;
@@ -49,6 +49,28 @@ pub struct Shared {
     pub preset_names: Vec<String>,
     /// A preset the MPC's browser asked for, or `NO_PRESET`.
     pub wanted_preset: AtomicUsize,
+    /// The method of the element each mod row points at, for the target names on screen.
+    pub row_method: [AtomicU8; MODS],
+}
+
+impl Shared {
+    /// What target `target` of mod row `row` is called.
+    pub fn target_name(&self, row: usize, target: usize) -> &str {
+        match target {
+            0 => "gain",
+            1 => "attack",
+            t => {
+                let method = self
+                    .row_method
+                    .get(row)
+                    .map_or(0, |m| m.load(Ordering::Relaxed));
+                self.spec
+                    .params(method as usize)
+                    .get(t - 2)
+                    .map_or("-", |p| p.name.as_str())
+            }
+        }
+    }
 }
 
 pub const NO_PRESET: usize = usize::MAX;
@@ -122,6 +144,7 @@ impl Instrument {
                 staged,
                 preset_names: presets.list.iter().map(|p| p.name.clone()).collect(),
                 wanted_preset: AtomicUsize::new(NO_PRESET),
+                row_method: Default::default(),
             }),
             defs,
             presets,
@@ -190,6 +213,9 @@ impl Instrument {
     }
 
     pub fn sync_mirror(&self) -> bool {
+        for (r, shared) in self.shared.row_method.iter().enumerate() {
+            shared.store(self.row_method(r), Ordering::Relaxed);
+        }
         match self.shared.mirror.try_lock() {
             Ok(mut m) => {
                 m.copy_from(&self.state);
@@ -197,6 +223,11 @@ impl Instrument {
             }
             Err(_) => false,
         }
+    }
+
+    fn row_method(&self, row: usize) -> u8 {
+        let el = self.state.mods[row].el as usize;
+        self.state.base.el.get(el).map_or(0, |e| e.method as u8)
     }
 
     // ---- sounds ------------------------------------------------------------------------------
@@ -801,6 +832,7 @@ impl Instrument {
             Key::Master => st.master,
             Key::Preset => self.state.view.preset as f64,
             Key::Popup => self.popup as f64,
+            Key::RowMethod => self.row_method(self.state.view.mod_row) as f64,
             Key::ModDie => self.die(0),
             Key::WheelDie => self.die(1),
             Key::Target => b(self.state.view.target_key),
@@ -997,7 +1029,14 @@ impl Instrument {
             Key::ModRow => self.state.view.mod_row = n - 1,
             Key::ModUsed => self.state.mods[self.state.view.mod_row].used = on,
             Key::ModElement => self.state.mods[self.state.view.mod_row].el = n as u8 - 1,
-            Key::ModTarget => self.state.mods[self.state.view.mod_row].target = n as u8,
+            // the popup has a cell for every slot; a slot the method does not have does nothing
+            Key::ModTarget => {
+                let row = self.state.view.mod_row;
+                let slots = self.shared.spec.params(self.row_method(row) as usize).len();
+                if n < slots + 2 {
+                    self.state.mods[row].target = n as u8;
+                }
+            }
             Key::ModDepth => self.state.mods[self.state.view.mod_row].depth = v,
             Key::ModCurve => self.state.mods[self.state.view.mod_row].curve = n as u8,
             Key::WheelKnob => self.turn_wheel(v),
