@@ -1,6 +1,6 @@
 // Mod table (big knob) and beater wheel: random tables that move parameters when a knob turns. Pure.
 import { BEATERS, Beater, Patch, Spec } from './engine';
-import { fromUnit, toUnit } from './notes';
+import { fromUnit, modulated, toUnit } from './notes';
 import { clamp, rng } from './util';
 
 export type Curve = 'lin' | 'sq' | 'sin' | 'step';
@@ -38,7 +38,7 @@ export function applyMods(spec: Spec, patch: Patch, mods: ModEntry[], knob: numb
     if (m.target === 'attack_ms') { e.attack_ms = clamp((e.attack_ms ?? 0) + 5 * d, 0, 5); continue; }
     const k = spec.methods[e.method].findIndex(p => p.name === m.target); if (k < 0) continue;
     const p = spec.methods[e.method][k];
-    e.params[k] = fromUnit(p, toUnit(p, e.params[k]) + d);
+    e.params[k] = modulated(p, e.params[k], fromUnit(p, toUnit(p, e.params[k]) + d));
   }
   return eff;
 }
