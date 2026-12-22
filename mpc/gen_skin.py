@@ -274,9 +274,9 @@ class Page:
         return {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": float(size)},
                 "colour": argb(colour), "justification": "horizontallyCentred verticallyCentred", "case": "Original"}
 
-    def cell(self, pid, box, widget, qlink=None, menu=False, when=None):
+    def cell(self, pid, box, widget, qlink=None, when=None):
         """A control filling `box`, with `widget` (kind, data) under the finger or mouse. Touching it also
-        picks the Q-Link column of `qlink`; `menu` opens the list of choices on one tap."""
+        picks the Q-Link column of `qlink`; a double tap opens the big editor or the list of choices."""
         _, _, w, h = box
         ring = entry("focus", "Focus", {"version": 1, "backgroundColour": "19ffffff", "outlineColour": "ffffffff",
                                         "backgroundInset": 2.0, "outlineThickness": 2.0}, (0, 0, w, h))
@@ -287,12 +287,10 @@ class Page:
         actions = []
         if qlink:
             actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
-        if menu:
-            actions.append(action("Mouse Down", "Show Overlay", "Data", "menu overlay"))
-            actions.append(action("Enter Pressed", "Show Overlay", "Data", "menu overlay"))
-        elif widget and widget[0] == "Knob":
-            actions.append(action("Double Click", "Show Overlay", "Data", "bar"))
-            actions.append(action("Enter Pressed", "Show Overlay", "Data", "bar"))
+        if widget and widget[0] == "Knob":
+            over = "menu overlay" if self.skin.by_id[pid]["kind"] == "choice" else "bar"
+            actions.append(action("Double Click", "Show Overlay", "Data", over))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", over))
         name = self.skin.define(component(actions, children))
         self.children.append(entry("cell", name, {"version": 1, "handleName": "Data"}, box, self.skin.handle(pid), "Yes", when))
 
@@ -304,20 +302,19 @@ class Page:
         self.cell(pid, box, ("Button", data), qlink)
 
     def value(self, pid, box, size=24, qlink=None, colour=TXT, when=None):
-        """A value that is changed in place: numbers by dragging up and down, lists by a tap,
-        switches by a tap."""
+        """A value that is changed in place: numbers and lists by dragging up and down (a double tap
+        also lists the choices on the MPC), switches by a tap. The desktop app draws a tapped list
+        without its names, so dragging is the way that works everywhere."""
         kind = self.skin.by_id[pid]["kind"]
-        if kind in ("float", "int"):
-            data = {"version": 4, "knobType": "ValueSlider", "textStyle": self.style(size, colour),
-                    "dragOrientation": "Vertical", "handleName": "Data"}
-            self.cell(pid, box, ("Knob", data), qlink, when=when)
-        else:
+        if kind == "bool":
             self.label(pid, box, size, colour, when)
-            if kind == "bool":
-                self.tap(pid, box, qlink)
-            else:
-                self.skin.used_choices.add(pid)
-                self.cell(pid, box, None, qlink, menu=True, when=when)
+            self.tap(pid, box, qlink)
+            return
+        if kind == "choice":
+            self.skin.used_choices.add(pid)
+        data = {"version": 4, "knobType": "ValueSlider", "textStyle": self.style(size, colour),
+                "dragOrientation": "Vertical", "handleName": "Data"}
+        self.cell(pid, box, ("Knob", data), qlink, when=when)
 
     def radio(self, pid, box, step, steps, lit=None, when=None):
         """A tap sets `pid` to `step` of `steps`; `lit` is the picture drawn while it is there."""
@@ -575,7 +572,8 @@ def params_page(s, sub):
             for i, name in enumerate(here):
                 d.text((i // 4 * 316 + 18, (i % 4) * 130 + 8), name, font=font(21, False), fill=(215, 215, 222, 255))
 
-        p.image_at(p.picture((1260, 520), paint), (10, 98, 1260, 520), s.when("method", m), under=False)
+        # under the cells: a picture on top would take their taps and drags
+        p.image_at(p.picture((1260, 520), paint), (10, 98, 1260, 520), s.when("method", m))
 
 
 def sound_page(s):

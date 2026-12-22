@@ -22,7 +22,7 @@ columns, numbers the cells 1 to 4, and the MPC frames the active column. Tapping
 knobs to its column.
 
 Every value can also be changed on screen (or with the mouse in MPC desktop): drag a number up or
-down, tap a list value to choose from it, tap a switch to flip it. Editing a cell of a table points
+down, drag a list value to step through it (on the MPC a double tap lists the choices), tap a switch to flip it. Editing a cell of a table points
 the Q-Links at its row.
 
 | Tab | Table | Columns A / B / C / D |
