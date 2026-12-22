@@ -27,6 +27,7 @@ the Q-Links at its row.
 
 | Tab | Table | Columns A / B / C / D |
 |---|---|---|
+| PERFORM | the main controls, presets, elements on/off | Aphex / beater / variation / preset, master, reverb |
 | PRESET | preset, master, what is edited | sound / editing |
 | ELEMENTS | ten elements; tap a row to select it | gain to attack / shaper to width / on, method / row |
 | PARAMS (two pages) | the selected element's method parameters | four cards of four |
@@ -38,6 +39,15 @@ the Q-Links at its row.
 
 For a parameter lock, pick the step in the p-locks row of STEPS, switch P-LOCK on and change values
 on the other tabs.
+
+PERFORM is the first screen: Aphex, beater and variation each have a Q-Link column, with REROLL and
+NEW MODS, and BACK returns to the previous seed or mod table.
+
+## Presets
+
+The lab's presets are also in the MPC's preset browser, numbered and grouped as in the lab. Loading
+one there changes the sound only; your kit, patterns and mod table stay. `mpc/browser_presets.py`
+makes the files from `web/public/presets.json` at every build.
 
 ## Try it on a Mac first
 

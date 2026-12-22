@@ -99,6 +99,7 @@ def main():
     wrapper.chmod(0o755)
     skin()
     run(sys.executable, SDK / "tools" / "build.py", HERE, *sys.argv[1:], env={**os.environ, "ZIG": str(wrapper)})
+    run(sys.executable, HERE / "browser_presets.py", SDK)
 
 
 if __name__ == "__main__":

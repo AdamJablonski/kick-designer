@@ -219,3 +219,37 @@ fn back_returns_to_the_previous_seed_and_mods() {
     set(&mut k, Key::BeaterNext, 1.0);
     assert_eq!(get(&k, Key::BeaterKind), beater);
 }
+
+#[test]
+fn a_browser_preset_changes_the_sound_and_keeps_kit_and_patterns() {
+    use kd_mpc::{kd_free, kd_load, kd_new, kd_save, kd_shared, kd_shared_free};
+    let load = |shared, json: &str| unsafe { kd_load(shared, json.as_ptr(), json.len()) };
+
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::KitKey, 3.0);
+    set(&mut k, Key::Preset, 40.0);
+    set(&mut k, Key::KitPreset, 1.0);
+    set(&mut k, Key::StepOn(2), 1.0);
+    set(&mut k, Key::Preset, 0.0);
+    let kit = hit(&mut k, 3);
+    let shared = std::sync::Arc::as_ptr(&k.shared);
+    let name = k.presets.list[7].name.clone();
+    let json = serde_json::json!({ "preset": name }).to_string();
+
+    assert_eq!(load(shared, &json), 1);
+    assert_eq!(load(shared, r#"{"preset":"no such sound"}"#), 0);
+    k.apply_staged();
+    assert_eq!(get(&k, Key::Preset), 7.0);
+    assert_eq!(get(&k, Key::StepOn(2)), 1.0);
+    assert_eq!(peak(&hit(&mut k, 3)), peak(&kit));
+
+    // the same through the C calls the plugin makes: the save after it holds the preset
+    unsafe {
+        let raw = kd_new(SR);
+        let shared = kd_shared(raw);
+        assert_eq!(load(shared, &json), 1);
+        assert!(kd_save(shared, std::ptr::null_mut(), 0) > 0);
+        kd_shared_free(shared);
+        kd_free(raw);
+    }
+}

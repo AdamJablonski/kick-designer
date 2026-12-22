@@ -9,6 +9,7 @@ use crate::state::{State, KEY_HI, KEY_LO};
 use kd_dsp::{BeaterKind, ReverbKind};
 use kd_engine::{Engine, Steal};
 use kd_host::{new_engine, BEATERS};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PENDING: usize = 128;
@@ -32,7 +33,13 @@ pub struct Shared {
     pub keys: Vec<Key>,
     pub mirror: Mutex<State>,
     pub staged: Mutex<(bool, State)>,
+    /// Lab preset names, in the order of `Instrument::presets`.
+    pub preset_names: Vec<String>,
+    /// A preset the MPC's browser asked for, or `NO_PRESET`.
+    pub wanted_preset: AtomicUsize,
 }
+
+pub const NO_PRESET: usize = usize::MAX;
 
 #[derive(Clone, Copy)]
 struct Pending {
@@ -88,6 +95,8 @@ impl Instrument {
                 keys: defs.iter().map(|d| d.key).collect(),
                 mirror,
                 staged,
+                preset_names: presets.list.iter().map(|p| p.name.clone()).collect(),
+                wanted_preset: AtomicUsize::new(NO_PRESET),
             }),
             defs,
             presets,
@@ -129,7 +138,7 @@ impl Instrument {
         self.engine.reset();
     }
 
-    /// Swap in a state loaded on the UI thread.
+    /// Swap in what was loaded on the UI thread: a project's state, then a preset.
     pub fn apply_staged(&mut self) {
         if let Ok(mut s) = self.shared.staged.try_lock() {
             if s.0 {
@@ -137,6 +146,10 @@ impl Instrument {
                 self.state.copy_from(&s.1);
                 self.dirty = true;
             }
+        }
+        let i = self.shared.wanted_preset.swap(NO_PRESET, Ordering::AcqRel);
+        if i != NO_PRESET {
+            self.load_preset(i);
         }
     }
 

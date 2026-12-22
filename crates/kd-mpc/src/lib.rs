@@ -10,8 +10,9 @@ pub mod seq;
 pub mod sound;
 pub mod state;
 
-use instrument::{Instrument, Shared, Transport};
+use instrument::{Instrument, Shared, Transport, NO_PRESET};
 use std::ffi::{c_char, CString};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 /// The instrument plus C strings for its names (built once).
@@ -232,17 +233,34 @@ pub unsafe extern "C" fn kd_save(s: *const Shared, out: *mut u8, cap: usize) -> 
     json.len()
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresetRequest {
+    preset: String,
+}
+
 /// Stage a saved state; the audio thread takes it at its next reset or block.
+///
+/// `{"preset": "<name>"}` (the files the MPC's preset browser loads) changes only the sound:
+/// the kit, patterns and mod table stay.
 #[no_mangle]
 pub unsafe extern "C" fn kd_load(s: *const Shared, data: *const u8, len: usize) -> i32 {
     let s = &*s;
     let bytes = std::slice::from_raw_parts(data, len);
-    let Some(state) = std::str::from_utf8(bytes)
-        .ok()
-        .and_then(|j| state::State::from_json(&s.spec, j))
-    else {
+    let Ok(json) = std::str::from_utf8(bytes) else {
         return 0;
     };
+    if let Ok(p) = serde_json::from_str::<PresetRequest>(json) {
+        let Some(i) = s.preset_names.iter().position(|n| *n == p.preset) else {
+            return 0;
+        };
+        s.wanted_preset.store(i, Ordering::Release);
+        return 1;
+    }
+    let Some(state) = state::State::from_json(&s.spec, json) else {
+        return 0;
+    };
+    s.wanted_preset.store(NO_PRESET, Ordering::Release);
     if let Ok(mut m) = s.mirror.lock() {
         m.copy_from(&state);
     }
