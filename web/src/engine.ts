@@ -20,6 +20,13 @@ export interface Element {
 }
 export type Patch = Element[];
 
+/** Whether releasing the key damps the sound (a tine with `release_ms` > 0); every other sound is a
+ *  one-shot. The sustain pedal holds damped sounds and means ghost notes for the rest. */
+export const damped = (spec: Spec, patch: Patch) => {
+  const k = spec.methods.tine?.findIndex(p => p.name === 'release_ms') ?? -1;
+  return patch.some(e => e.enabled && e.method === 'tine' && e.params[k] > 0);
+};
+
 export const BEATERS = ['none', 'felt', 'metal ball', 'plastic', 'wood stick', 'brush'] as const;
 /** The strike applied to every element: kind, hardness 0..1 (0.5 nominal), contact-transient level, tone-filter wet. */
 export interface Beater { kind: string; hardness: number; layer: number; tone: number }

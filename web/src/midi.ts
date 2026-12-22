@@ -2,7 +2,7 @@
 export interface MidiHandlers {
   noteOn(note: number, velocity: number): void;
   noteOff(note: number): void;
-  /** Sustain pedal (CC 64) down or up: acts as the Shift key (ghost notes). */
+  /** Sustain pedal (CC 64) down or up: holds damped sounds, else acts as the Shift key (ghost notes). */
   sustain(down: boolean): void;
   /** Any other controller (CC 0-127, value 0-127): maps to parameters (midimap.ts). */
   cc?(cc: number, value: number): void;

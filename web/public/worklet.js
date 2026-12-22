@@ -28,7 +28,10 @@ class KD extends AudioWorkletProcessor {
       new Float64Array(this.x.memory.buffer, this.x.kd_patch_ptr(), this.x.kd_patch_len()).set(m.data);
       this.x.kd_commit_patch();
     } else if (m.type === 'master') this.x.kd_set_master(m.value);
-    else if (m.type === 'trigger') this.x.kd_trigger(m.velocity);
+    else if (m.type === 'trigger') {
+      if (m.note === undefined) this.x.kd_trigger(m.velocity);
+      else this.x.kd_trigger_note(m.velocity, m.note);
+    } else if (m.type === 'release') this.x.kd_release(m.note);
   }
   process(_i, outputs) {
     const out = outputs[0][0], outR = outputs[0][1] ?? null; // stereo: left, right

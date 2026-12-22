@@ -4,7 +4,7 @@
 //! (see `spec/golden.json`). Methods whose Python reference peak-normalises over the first
 //! 0.4 s (Duffing, dispersion chirp, modal) do the same here by probing a clone at trigger
 //! time. That costs one 0.4 s render per hit; fine offline, to be moved off the audio thread.
-use libm::{cos, exp, rint, sin, tanh};
+use libm::{cos, exp, pow, rint, sin, tanh};
 
 use crate::util::{decay, decay_mul, flush, soft_drive, Click, TAU};
 
@@ -30,9 +30,10 @@ pub enum Method {
     Metal = 8,
     Hat = 9,
     Rattle = 10,
+    Tine = 11,
 }
 
-pub const METHODS: [Method; 11] = [
+pub const METHODS: [Method; 12] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -44,6 +45,7 @@ pub const METHODS: [Method; 11] = [
     Method::Metal,
     Method::Hat,
     Method::Rattle,
+    Method::Tine,
 ];
 
 impl Method {
@@ -63,10 +65,11 @@ impl Method {
             "metal",
             "hat",
             "rattle",
+            "tine",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9][self as usize]
+        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9, 19][self as usize]
     }
 }
 
@@ -79,6 +82,107 @@ fn probe_peak(mut f: impl FnMut() -> f64, n: usize) -> f64 {
         }
     }
     peak
+}
+
+// ---------------------------------------------------------------------------- tine
+/// Velocity at which the tine sounds exactly as its parameters say.
+const TINE_NOMINAL_VEL: f64 = 0.8;
+
+/// Struck tine in front of an electromagnetic pickup (tine electric piano; also bells, tuned
+/// percussion and kicks). The tine swings almost as a sine (fundamental, plus a tone bar a fraction of a
+/// hertz away) with a short inharmonic overtone for the bell. The pickup sees it through a bell-shaped
+/// flux curve `exp(-z^2)`, `z = offset + depth * x`, and puts out the flux's rate of change, which is
+/// where the harmonics come from: a larger swing barks, an offset of 0 jumps to the octave.
+/// Params: f0, drop, drop_ms, t60, depth, offset, bell, bell_ratio, bell_t60, punch, punch_t60, beat,
+/// vel_sens, click, click_ms, drive, then trem_hz, trem and release_ms (used by the engine).
+/// Mirrors `experiments/kdeval/synth/tine.py`.
+#[derive(Clone)]
+struct Tine {
+    sr: f64,
+    f0: f64,
+    drop_m1: f64,
+    drop_env: f64,
+    drop_mul: f64,
+    amp: f64,
+    amp_mul: f64,
+    punch: f64,
+    punch_mul: f64,
+    bell: f64,
+    bell_ratio: f64,
+    bell_mul: f64,
+    beat: f64,
+    depth: f64,
+    offset: f64,
+    vel_sens: f64,
+    norm: f64,
+    phase: f64,
+    bar: f64,
+    over: f64,
+    flux: f64,
+}
+
+impl Tine {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let (depth, offset) = (p[4], p[5]);
+        // level: the largest pickup output of a steady sine swing of this depth (independent of pitch)
+        let mut top = 0.05f64;
+        for i in 0..64 {
+            let a = TAU * i as f64 / 64.0;
+            let z = offset + depth * sin(a);
+            top = top.max((2.0 * z * exp(-z * z) * depth * cos(a)).abs());
+        }
+        // an overtone above 0.4 x the sample rate would alias: leave it out
+        let bell = if p[0] * p[7] < 0.4 * sr { p[6] } else { 0.0 };
+        Tine {
+            sr,
+            f0: p[0],
+            drop_m1: p[1] - 1.0,
+            drop_env: 1.0,
+            drop_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
+            amp: 1.0,
+            amp_mul: decay_mul(p[3], sr),
+            punch: p[9],
+            punch_mul: decay_mul(p[10], sr),
+            bell,
+            bell_ratio: p[7],
+            bell_mul: decay_mul(p[8], sr),
+            beat: p[11],
+            depth,
+            offset,
+            vel_sens: p[12],
+            norm: 1.0 / top,
+            phase: 0.0,
+            bar: 0.0,
+            over: 0.0,
+            flux: exp(-offset * offset),
+        }
+    }
+
+    fn set_velocity(&mut self, velocity: f64) {
+        let v = velocity.clamp(0.05, 1.0) / TINE_NOMINAL_VEL;
+        self.depth *= pow(v, 1.5 * self.vel_sens);
+        self.bell *= pow(v, 2.0 * self.vel_sens);
+    }
+
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let f = self.f0 * (1.0 + self.drop_m1 * self.drop_env);
+        self.phase += f / self.sr;
+        self.bar += (f + 1.5 * self.beat) / self.sr;
+        self.over += f * self.bell_ratio / self.sr;
+        let mix = 0.3 * self.beat;
+        let body = (1.0 - mix) * sin(TAU * self.phase) + mix * sin(TAU * self.bar);
+        let x = body * self.amp * (1.0 + self.punch) + self.bell * sin(TAU * self.over);
+        let z = self.offset + self.depth * x;
+        let flux = exp(-z * z);
+        let y = (flux - self.flux) * self.sr / (TAU * f) * self.norm;
+        self.flux = flux;
+        decay(&mut self.drop_env, self.drop_mul);
+        decay(&mut self.amp, self.amp_mul);
+        decay(&mut self.punch, self.punch_mul);
+        decay(&mut self.bell, self.bell_mul);
+        y
+    }
 }
 
 // ---------------------------------------------------------------------------- osc
@@ -908,6 +1012,7 @@ enum Src {
     Metal(Metal),
     Hat(Hat),
     Rattle(Rattle),
+    Tine(Tine),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -941,7 +1046,8 @@ impl Hit {
             | Method::Fm4
             | Method::Metal
             | Method::Hat
-            | Method::Rattle => 1.0,
+            | Method::Rattle
+            | Method::Tine => 1.0,
         }
     }
 
@@ -998,12 +1104,25 @@ impl Hit {
                 p[10],
             ),
             Method::Rattle => (Src::Rattle(Rattle::new(p, sr)), Click::off(), p[8]),
+            Method::Tine => (
+                Src::Tine(Tine::new(p, sr)),
+                Click::new(p[13], p[14], 2000.0, sr, seed),
+                p[15],
+            ),
         };
         Hit {
             src,
             click,
             drive,
             age: 0,
+        }
+    }
+
+    /// How hard the key was struck (0..1). Only the tine uses it: a harder strike swings further past
+    /// the pickup and rings more bell, so the tone changes and not just the level.
+    pub fn set_velocity(&mut self, velocity: f64) {
+        if let Src::Tine(t) = &mut self.src {
+            t.set_velocity(velocity);
         }
     }
 
@@ -1034,6 +1153,7 @@ impl Hit {
             Src::Metal(s) => s.tick(),
             Src::Hat(s) => s.tick(exc),
             Src::Rattle(s) => s.tick(),
+            Src::Tine(s) => s.tick(),
         };
         self.age += 1;
         let y = y + self.click.tick();

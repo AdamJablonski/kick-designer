@@ -74,6 +74,17 @@ pub extern "C" fn kd_trigger(velocity: f64) {
     unsafe { ENGINE.trigger(velocity) }
 }
 
+/// A hit from a held key: `kd_release(note)` damps it if the sound has a damper.
+#[no_mangle]
+pub extern "C" fn kd_trigger_note(velocity: f64, note: i32) {
+    unsafe { ENGINE.trigger_note(velocity, note) }
+}
+
+#[no_mangle]
+pub extern "C" fn kd_release(note: i32) {
+    unsafe { ENGINE.release(note) }
+}
+
 /// Highest pre-limiter level since the last call (> 1.0 = the limiter is saturating).
 #[no_mangle]
 pub extern "C" fn kd_take_peak() -> f64 {

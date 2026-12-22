@@ -2,7 +2,7 @@
 // side (Player, Transport, Offline). State lives in state.ts; panels in panels/*; pure models in
 // engine/notes/seq/kit/mods. This file only wires: it owns no data model of its own.
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
-import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch } from './engine';
+import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped } from './engine';
 import { ClockTempo, connectMidi } from './midi';
 import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
@@ -71,10 +71,31 @@ let previewTimer = 0;
 const schedulePreview = (ms = 120, quiet = false) => { clearTimeout(previewTimer); previewTimer = window.setTimeout(() => preview(quiet), ms); };
 
 /** Play a resolved sound now. */
-async function audition(sound: Sound, velocity = lab.vel) {
+async function audition(sound: Sound, velocity = lab.vel, note?: number) {
   await player.start();
   player.setMaster(lab.master);
-  player.play(sound, lab.bus, velocity);
+  player.play(sound, lab.bus, velocity, undefined, note);
+  // the key came up while audio was still starting
+  if (note !== undefined && !isDown(note) && !pedalled.has(note)) player.release(note);
+}
+
+// Held keys (computer keyboard and MIDI), for sounds that stop when the key comes up.
+const down = new Map<string, number>(); // key or MIDI id -> note
+const pedalled = new Set<number>();     // released while the sustain pedal was down
+let sustain = false;                    // MIDI sustain pedal (CC 64)
+const isDown = (note: number) => [...down.values()].includes(note);
+function keyUp(id: string) {
+  const note = down.get(id);
+  if (note === undefined) return;
+  down.delete(id);
+  if (isDown(note)) return;
+  if (sustain) pedalled.add(note); else player.release(note);
+}
+function setSustain(on: boolean) {
+  sustain = on;
+  if (on) return;
+  for (const n of pedalled) if (!isDown(n)) player.release(n);
+  pedalled.clear();
 }
 
 // Unlock audio on the first gesture of any kind (click, tap, key), so the very first note (also one from
@@ -151,7 +172,8 @@ function playKey(note: number, velocity = lab.vel, shift = false) {
   const vel = shift ? velocity * GHOST_VEL : velocity;
   recorder.push({ t: performance.now() / 1000, note, vel, ghost: shift });
   status(`${noteLabel([note])}${slot ? ` · kit: ${slot.name}` : lab.aphex.on ? ' · aphex variation' : ''}${shift ? ` · ghost (Shift): vel ${vel.toFixed(2)}` : ''}`);
-  audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel);
+  pedalled.delete(note);
+  audition(shift ? ghost(lab.spec, noteSound(note), note) : noteSound(note), vel, note);
   if (lab.aphex.on || slot) schedulePreview(60, true);
 }
 /** Hit / Space: the sound being edited (base patch at note 0, the kit slot, or the locked step).
@@ -205,14 +227,14 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (e.repeat) return;
   const note = k + 12 * (Math.round(+oct.value) || 0);
-  trackNote(note, e.code); playKey(note, lab.vel, e.shiftKey);
+  trackNote(note, e.code); down.set(e.code, note); playKey(note, lab.vel, e.shiftKey);
 });
 // A focused button would otherwise also "click" on Space release.
 addEventListener('keyup', e => {
-  held.delete(e.code); modHeld.delete(MOD_KEYS.indexOf(e.key.toLowerCase()));
+  held.delete(e.code); keyUp(e.code); modHeld.delete(MOD_KEYS.indexOf(e.key.toLowerCase()));
   if (e.code === 'Space' && !isTextEntry(e.target)) e.preventDefault();
 });
-addEventListener('blur', () => { held.clear(); modHeld.clear(); });
+addEventListener('blur', () => { held.clear(); modHeld.clear(); for (const id of [...down.keys()]) if (!id.startsWith('midi')) keyUp(id); });
 // Caps Lock resets the rhythm capture: the next note played becomes the first step of pattern A.
 addEventListener('keydown', e => {
   if (e.key !== 'CapsLock' || e.repeat) return;
@@ -224,16 +246,15 @@ addEventListener('change', e => { if (e.target instanceof HTMLSelectElement) e.t
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Escape') && e.target instanceof HTMLInputElement && e.target.id !== 'chain') e.target.blur(); });
 attachDrag(oct, (v0, dy) => clamp(Math.round(v0 + dy / 25), -3, 3));
 
-/** MIDI sustain pedal held: MIDI notes are ghost notes, like Shift on the keyboard. */
-let sustain = false;
 $('midi').onclick = async () => {
   const tempo = new ClockTempo();
   const sync = () => $<HTMLInputElement>('midisync').checked;
   const conn = await connectMidi({
-    sustain: d => { sustain = d; },
+    sustain: setSustain,
     cc: (n, v) => { handleCC(n, v); },
-    noteOn: (n, v) => { trackNote(n, `midi${n}`); playKey(n, Math.max(0.05, v), sustain); },
-    noteOff: n => held.delete(`midi${n}`),
+    // the pedal holds damped sounds; for one-shots it makes ghost notes, like Shift on the keyboard
+    noteOn: (n, v) => { trackNote(n, `midi${n}`); down.set(`midi${n}`, n); playKey(n, Math.max(0.05, v), sustain && !damped(lab.spec, noteSound(n).patch)); },
+    noteOff: n => { held.delete(`midi${n}`); keyUp(`midi${n}`); },
     clock: () => {
       if (!sync()) return;
       const bpm = tempo.tick(performance.now() / 1000);
