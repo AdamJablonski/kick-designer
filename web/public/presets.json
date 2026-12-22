@@ -11865,114 +11865,86 @@
   {
    "name": "Velour \u00b7 suitcase",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Warm tine piano with a clear bell on the attack",
+   "inspiration": "Warm tine piano with the slow stereo tremolo of a suitcase model",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.35,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      0.8,
+      4.2,
+      0.35,
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 glass tine",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Glassy, bright tine over a soft body",
+   "inspiration": "Glassy, bright tine with a clear chime",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.1,
-      220,
-      0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.45,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
+      9.0,
       0.5,
-      11.0,
-      2.0,
-      120,
+      0.55,
+      0.18,
+      7.1,
+      0.5,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.05,
+      4,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -11984,109 +11956,81 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      0.9,
-      220,
-      0.05,
-      0.08,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.15,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      9.0,
+      0.35,
+      0.25,
+      0.04,
+      7.1,
+      0.3,
+      0.3,
+      0.6,
+      0.2,
+      0.7,
+      0.02,
       4,
-      0.5,
-      5.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 hard bark",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Struck hard: growling midrange and a sharp front",
+   "inspiration": "Close to the pickup: growling midrange when struck hard",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      3.6,
-      300,
-      0.05,
+      9.0,
+      1.25,
+      0.45,
+      0.08,
+      7.1,
       0.3,
-      1.5,
-      1.6
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
       1.0,
+      0.6,
+      0.2,
+      1.0,
+      0.05,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      1.4,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -12098,45 +12042,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      2.0,
-      220,
+      9.0,
+      0.75,
+      0.4,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.25,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
@@ -12147,274 +12077,204 @@
   {
    "name": "Velour \u00b7 wide shimmer",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Two detuned bodies spread across the stereo field",
+   "inspiration": "Slow beating and a wide stereo image",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.35,
+      0.1,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.6,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.35,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.67652,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.0,
-      1.5,
-      0.8
+      220
      ],
-     "pan": 0.35
+     "width": 0.6
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 chorus dream",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Slow chorused shimmer in a long plate",
+   "inspiration": "Two tines a few cents apart, left and right",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.0,
-      220,
+      9.0,
+      0.6,
+      0.35,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.4,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
+      220
+     ],
+     "pan": -0.4
     },
     {
      "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
+     "method": "tine",
+     "gain": 0.7,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
-      263.46140999999994,
+      262.67652,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.0,
-      220,
-      0.05,
+      9.0,
+      0.6,
+      0.35,
+      0.03,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.0,
-      1.5,
-      0.8
+      4,
+      0.8,
+      4.5,
+      0.0,
+      220
      ],
-     "pan": 0.35
+     "pan": 0.4
     }
    ],
    "reverb": {
     "kind": "plate",
     "time": 2.6,
-    "mix": 0.2,
+    "mix": 0.18,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 starlight",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Very sparkly: high tine and a bright tail",
+   "inspiration": "Very sparkly: long bell and a bright voicing",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.55,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
+      9.0,
+      0.6,
+      0.7,
+      0.3,
+      7.1,
       0.9,
-      12.0,
-      3.0,
-      120,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.05,
+      4,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
     "time": 2.2,
-    "mix": 0.18,
+    "mix": 0.16,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 bell top",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Bell-like attack on an inharmonic tine",
+   "inspiration": "Bell-like attack from a high tine overtone",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.5,
+      0.35,
+      9.4,
+      0.45,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.45,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
       0.8,
-      3.5,
-      2.4,
-      120,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -12426,109 +12286,81 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.4,
-      1.0,
-      0.5,
-      220,
-      0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.5,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
-      0.5,
       9.0,
-      1.4,
-      120,
+      0.3,
+      0.85,
+      0.16,
+      7.1,
+      0.3,
+      0.2,
+      0.6,
+      0.2,
+      0.7,
+      0.05,
+      4,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 amber night",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Mellow late night voicing",
+   "inspiration": "Mellow late night voicing with a soft tremolo",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.0,
-      380,
+      9.0,
+      0.45,
+      0.22,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.18,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.05,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      0.8,
+      3.2,
+      0.22,
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "hall",
     "time": 2.8,
-    "mix": 0.14,
+    "mix": 0.13,
     "damp": 0.35
    }
   },
@@ -12540,45 +12372,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.2,
-      220,
-      0.05,
-      0.1,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.25,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
+      9.0,
       0.5,
-      7.0,
-      1.6,
-      120,
+      0.3,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.02,
+      4,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
@@ -12597,45 +12415,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.4,
-      220,
+      9.0,
+      0.8,
+      0.35,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      1.4
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      1.7,
+      5.0,
+      0.2,
+      220
      ]
     }
    ],
@@ -12649,50 +12453,36 @@
   {
    "name": "Velour \u00b7 pocket comp",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Short chord stabs for comping",
+   "inspiration": "Short chords for comping",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      0.55,
-      1.0,
-      2.2,
-      120,
-      0.05,
+      2.5,
+      0.85,
+      0.35,
+      0.08,
+      7.1,
       0.3,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
       1.0,
+      0.2,
+      0.2,
+      0.7,
+      0.05,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      90
      ]
     }
    ],
@@ -12711,45 +12501,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      0.3,
+      0.45,
       1.0,
-      2.6,
-      60,
-      0.05,
       0.35,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      0.05,
+      7.1,
+      0.3,
+      1.2,
+      0.08,
+      0.2,
+      0.7,
+      0.05,
       4,
-      0.15,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      60
      ]
     }
    ],
@@ -12760,154 +12536,80 @@
   {
    "name": "Velour \u00b7 long sustain",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Longest ringing body",
+   "inspiration": "Longest ringing tine",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.8,
-      1.0,
-      1.3,
-      400,
-      0.05,
-      0.18,
+      15.0,
+      0.55,
+      0.35,
+      0.08,
+      7.1,
+      0.3,
+      0.4,
       1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      0.2,
+      0.7,
+      0.05,
       4,
-      1.0,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      450
      ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.284075,
-      1.0,
-      10,
-      1.8,
-      1.0,
-      1.3,
-      400,
-      0.05,
-      0.0,
-      1.5,
-      0.8
-     ],
-     "pan": 0.35
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 tape keys",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Slightly saturated, as if from tape",
+   "inspiration": "Saturated and wavering, as if from tape",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.2,
-      220,
+      9.0,
+      0.7,
+      0.35,
       0.05,
-      0.18,
-      1.5,
-      2.2
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.2,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.8,
+      0.7,
+      0.05,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      2.4,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.93814999999995,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      1.2,
-      220,
-      0.05,
-      0.0,
-      1.5,
-      2.2
-     ],
-     "pan": 0.35
     }
    ],
    "reverb": {
@@ -12925,45 +12627,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       523.26,
       1.0,
       10,
-      1.6,
-      1.0,
+      6.0,
+      0.35,
+      0.6,
+      0.2,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
       0.7,
-      220,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.4,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      523.26,
-      1.0,
       4,
-      0.5,
-      4.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
@@ -12982,45 +12670,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       130.815,
       1.0,
       10,
-      1.6,
-      1.0,
-      2.0,
-      220,
+      12.0,
+      0.85,
+      0.3,
+      0.1,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.35,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      130.815,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
@@ -13034,267 +12708,181 @@
   {
    "name": "Velour \u00b7 octave glow",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Body with an upper octave halo",
+   "inspiration": "Voiced over the pickup: mostly the octave above",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.55,
+      0.06,
+      0.06,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "osc",
-     "gain": 0.22,
-     "delay_ms": 0.0,
-     "dur_ms": 1600,
-     "attack_ms": 0.0,
-     "params": [
-      420,
-      1.0,
-      5,
-      1.0,
-      0.0,
-      2828.42712474619,
-      4.47213595499958,
-      0.5
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 fifth sparkle",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "A quiet high fifth adds glitter",
+   "inspiration": "A quiet high fifth tine adds glitter",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.45,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.25,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     },
     {
      "enabled": true,
-     "method": "osc",
+     "method": "tine",
      "gain": 0.14,
      "delay_ms": 0.0,
-     "dur_ms": 1200,
-     "attack_ms": 0.0,
-     "params": [
-      420,
-      1.0,
-      5,
-      0.7,
-      0.0,
-      2828.42712474619,
-      4.47213595499958,
-      0.5
-     ],
-     "width": 0.8
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.12,
-     "delay_ms": 0.0,
-     "dur_ms": 700,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       784.89,
       1.0,
-      4,
+      10,
+      2.5,
+      0.25,
       0.5,
-      2.0,
+      0.1,
+      7.1,
+      0.3,
+      0.2,
+      0.6,
+      0.2,
+      0.7,
+      0.0,
+      4,
       0.8,
-      80,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.6
+      220
      ],
      "width": 0.8
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
   {
    "name": "Velour \u00b7 stardust",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Delayed sparkle that follows each note",
+   "inspiration": "A faint high tine answers each note",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.35,
+      0.08,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      7.0,
-      1.6,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     },
     {
      "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.41488999999996,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.0,
-      1.5,
-      0.8
-     ],
-     "pan": 0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 0.14,
-     "delay_ms": 110,
-     "dur_ms": 900,
+     "delay_ms": 130,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       1046.52,
       1.0,
+      10,
+      1.2,
+      0.3,
+      0.6,
+      0.0,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.0,
       4,
-      0.6,
-      1.0,
-      0.6,
-      80,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.6
+      220
      ],
      "width": 1.0
     }
@@ -13309,93 +12897,43 @@
   {
    "name": "Velour \u00b7 tine ring",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Metal tine resonance rings under the note",
+   "inspiration": "The tine overtone keeps ringing under the note",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.2,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
-      0.5,
-      7.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "reson",
-     "gain": 0.18,
-     "delay_ms": 0.0,
-     "dur_ms": 1600,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      4.0,
-      6.3,
       9.0,
-      10.9,
-      1.0,
-      1.0,
-      1.0,
-      0.5,
-      0.9,
       0.6,
       0.4,
-      0.3,
-      0.1,
-      0.1,
-      0.1,
-      0.0,
+      0.14,
+      6.27,
+      2.2,
+      0.6,
+      0.6,
+      0.2,
       0.7,
-      0.5,
-      0.35,
-      0.25,
+      0.05,
+      4,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     "width": 0.7
+      220
+     ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -13407,70 +12945,38 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.45,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
-      0.5,
-      7.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "osc",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 60,
-     "attack_ms": 0.0,
-     "params": [
-      180,
-      1.5,
-      4,
-      0.05,
+      9.0,
+      0.6,
+      0.35,
+      0.08,
+      7.1,
       0.3,
-      2000,
-      3,
-      1.0
+      1.0,
+      0.12,
+      0.2,
+      0.7,
+      0.35,
+      9,
+      0.8,
+      4.5,
+      0.0,
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -13482,45 +12988,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      0.8,
-      300,
-      0.05,
-      0.08,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.3,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
+      9.0,
+      0.3,
+      0.18,
+      0.02,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
+      0.02,
       4,
-      0.5,
-      2.0,
-      1.0,
-      120,
+      0.6,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
@@ -13534,80 +13026,43 @@
   {
    "name": "Velour \u00b7 neon city",
    "group": "Keys \u00b7 Velour rhodes",
-   "inspiration": "Bright eighties gloss",
+   "inspiration": "Bright eighties gloss with fast tremolo",
    "master": 0.5,
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.6,
-      220,
+      9.0,
+      0.6,
+      0.75,
+      0.22,
+      7.1,
+      0.3,
+      0.6,
+      0.6,
+      0.6,
+      0.7,
       0.05,
-      0.18,
-      1.5,
-      1.1
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.5,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      0.5,
-      10.0,
-      2.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      1.2,
+      6.0,
+      0.3,
+      220
      ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      263.72303999999997,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      1.6,
-      220,
-      0.05,
-      0.0,
-      1.5,
-      1.1
-     ],
-     "pan": 0.35
     }
    ],
    "reverb": {
     "kind": "plate",
     "time": 1.8,
-    "mix": 0.16,
+    "mix": 0.15,
     "damp": 0.35
    }
   },
@@ -13619,52 +13074,38 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
+      9.0,
+      0.35,
+      0.5,
+      0.45,
+      3.5,
       1.6,
-      1.0,
+      0.6,
+      0.6,
+      0.2,
       0.7,
-      220,
       0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.5,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
       4,
-      1.2,
-      5.0,
-      2.8,
-      120,
+      0.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      220
      ]
     }
    ],
    "reverb": {
     "kind": "plate",
-    "time": 1.4,
-    "mix": 0.1,
+    "time": 1.6,
+    "mix": 0.09,
     "damp": 0.35
    }
   },
@@ -13676,69 +13117,32 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
+      9.0,
+      0.3,
+      0.3,
+      0.03,
+      7.1,
+      0.3,
       0.6,
-      220,
-      0.05,
-      0.06,
-      1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.15,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
+      0.6,
       0.5,
-      7.0,
-      1.6,
-      120,
+      0.7,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      4,
+      0.8,
+      2.4,
+      0.15,
+      220
      ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.93814999999995,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      0.6,
-      220,
-      0.05,
-      0.0,
-      1.5,
-      0.8
-     ],
-     "pan": 0.35
     }
    ],
    "reverb": {
@@ -13756,45 +13160,31 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      0.8,
-      1.0,
-      4.5,
-      90,
-      0.05,
-      0.18,
-      1.5,
-      1.8
-     ],
-     "width": 0.0
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.2,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
-      0.5,
-      7.0,
+      2.0,
       1.6,
-      120,
+      0.7,
+      0.08,
+      7.1,
+      0.3,
+      0.8,
+      0.15,
+      0.2,
+      0.7,
+      0.05,
+      4,
+      1.8,
+      4.5,
       0.0,
-      0.0,
-      4.47213595499958,
-      0.7
+      80
      ]
     }
    ],
@@ -13810,69 +13200,32 @@
    "patch": [
     {
      "enabled": true,
-     "method": "fm",
+     "method": "tine",
      "gain": 1.0,
      "delay_ms": 0.0,
-     "dur_ms": 2600,
+     "dur_ms": 10000,
      "attack_ms": 0.0,
      "params": [
       261.63,
       1.0,
       10,
-      1.6,
-      1.0,
-      1.0,
-      220,
-      0.05,
-      0.18,
-      1.5,
-      0.8
-     ],
-     "width": 0.0,
-     "pan": -0.35
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.35,
-     "delay_ms": 0.0,
-     "dur_ms": 900,
-     "attack_ms": 0.0,
-     "params": [
-      261.63,
-      1.0,
-      4,
+      9.0,
+      0.5,
+      0.5,
+      0.12,
+      7.1,
       1.1,
-      8.0,
-      1.6,
-      120,
-      0.0,
-      0.0,
-      4.47213595499958,
-      0.7
-     ]
-    },
-    {
-     "enabled": true,
-     "method": "fm",
-     "gain": 0.6,
-     "delay_ms": 0.0,
-     "dur_ms": 2600,
-     "attack_ms": 0.0,
-     "params": [
-      262.41488999999996,
-      1.0,
-      10,
-      1.6,
-      1.0,
-      1.0,
-      220,
+      0.6,
+      0.6,
+      0.2,
+      0.7,
       0.05,
-      0.0,
-      1.5,
-      0.8
-     ],
-     "pan": 0.35
+      4,
+      0.8,
+      2.0,
+      0.25,
+      220
+     ]
     }
    ],
    "reverb": {
@@ -13880,6 +13233,694 @@
     "time": 3.2,
     "mix": 0.2,
     "damp": 0.35
+   }
+  },
+  {
+   "name": "Tine \u00b7 kick",
+   "group": "Tine percussion",
+   "inspiration": "A tine dropped two octaves in pitch, driven into the pickup",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      52,
+      4.0,
+      16,
+      0.7,
+      0.7,
+      0.9,
+      0.0,
+      7.1,
+      0.3,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.2,
+      4,
+      2.2,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Tine \u00b7 knock kick",
+   "group": "Tine percussion",
+   "inspiration": "Short kick with a metallic knock from the tine overtone",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      60,
+      3.0,
+      10,
+      0.35,
+      1.3,
+      0.8,
+      0.35,
+      5.4,
+      0.06,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.25,
+      4,
+      1.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Tine \u00b7 barking tom",
+   "group": "Tine percussion",
+   "inspiration": "Low tom whose swing barks then clears",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      98,
+      1.7,
+      40,
+      1.2,
+      1.7,
+      0.5,
+      0.1,
+      7.1,
+      0.3,
+      1.2,
+      0.12,
+      0.0,
+      0.7,
+      0.12,
+      4,
+      1.2,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 octave conga",
+   "group": "Tine percussion",
+   "inspiration": "Voiced over the pickup, so it jumps an octave as it is hit",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      147,
+      1.3,
+      14,
+      0.45,
+      1.1,
+      0.04,
+      0.08,
+      7.1,
+      0.3,
+      0.8,
+      0.05,
+      0.0,
+      0.7,
+      0.18,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 snare",
+   "group": "Tine percussion",
+   "inspiration": "Tine body under a burst of noise",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      186,
+      1.6,
+      8,
+      0.22,
+      1.6,
+      0.7,
+      0.2,
+      2.3,
+      0.1,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.2,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 260,
+     "attack_ms": 0.0,
+     "params": [
+      1800,
+      2.8,
+      1.0,
+      0.16,
+      0.5,
+      0.4,
+      0.0,
+      1.0,
+      0.3,
+      4,
+      1.6,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 rim tick",
+   "group": "Tine percussion",
+   "inspiration": "Dry high tick",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      820,
+      1.0,
+      10,
+      0.07,
+      1.2,
+      0.8,
+      0.5,
+      2.7,
+      0.03,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.3,
+      2,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.4,
+    "mix": 0.05,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 hat",
+   "group": "Tine percussion",
+   "inspiration": "Metallic tick from two high overtones",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      1600,
+      1.0,
+      10,
+      0.05,
+      1.8,
+      0.9,
+      1.0,
+      3.7,
+      0.08,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.6,
+      12,
+      3.0,
+      4.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      1930,
+      1.0,
+      10,
+      0.05,
+      2.0,
+      0.9,
+      1.0,
+      2.9,
+      0.06,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.0,
+      4,
+      3.0,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Tine \u00b7 cowbell",
+   "group": "Tine percussion",
+   "inspiration": "Two clanging tines",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      540,
+      1.0,
+      10,
+      0.35,
+      1.5,
+      0.1,
+      0.15,
+      2.76,
+      0.2,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.15,
+      4,
+      2.0,
+      4.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      800,
+      1.0,
+      10,
+      0.28,
+      1.3,
+      0.1,
+      0.1,
+      7.1,
+      0.3,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.0,
+      4,
+      2.0,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 agogo",
+   "group": "Tine percussion",
+   "inspiration": "Two pitched metal knocks",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      659,
+      1.0,
+      10,
+      0.5,
+      0.9,
+      0.2,
+      0.25,
+      2.8,
+      0.15,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.12,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 0.8,
+     "delay_ms": 140,
+     "dur_ms": 1500,
+     "attack_ms": 0.0,
+     "params": [
+      880,
+      1.0,
+      10,
+      0.4,
+      0.9,
+      0.2,
+      0.25,
+      2.8,
+      0.12,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.12,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 thumb piano",
+   "group": "Tine percussion",
+   "inspiration": "Plucked metal tongue with a buzz",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.0,
+      10,
+      1.6,
+      0.9,
+      0.45,
+      0.3,
+      5.9,
+      0.12,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.15,
+      4,
+      1.6,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 music box",
+   "group": "Tine percussion",
+   "inspiration": "Tiny high chime",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 3000,
+     "attack_ms": 0.0,
+     "params": [
+      1046.52,
+      1.0,
+      10,
+      2.2,
+      0.3,
+      0.5,
+      0.25,
+      2.76,
+      0.3,
+      0.0,
+      0.6,
+      0.0,
+      0.7,
+      0.05,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.8,
+    "mix": 0.16,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 steel pan",
+   "group": "Tine percussion",
+   "inspiration": "Bending pitched pan",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      261.63,
+      1.04,
+      40,
+      1.4,
+      0.9,
+      0.08,
+      0.2,
+      3.0,
+      0.5,
+      0.0,
+      0.6,
+      0.5,
+      0.7,
+      0.06,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.5,
+    "mix": 0.12,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Tine \u00b7 gong",
+   "group": "Tine percussion",
+   "inspiration": "Large slow gong of beating tines",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 9000,
+     "attack_ms": 0.0,
+     "params": [
+      98,
+      1.0,
+      10,
+      8.0,
+      1.2,
+      0.15,
+      0.3,
+      2.41,
+      2.5,
+      0.8,
+      1.0,
+      1.0,
+      0.7,
+      0.1,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "tine",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 9000,
+     "attack_ms": 0.0,
+     "params": [
+      139,
+      1.0,
+      10,
+      6.0,
+      1.0,
+      0.25,
+      0.2,
+      3.17,
+      1.8,
+      0.0,
+      0.6,
+      0.7,
+      0.7,
+      0.0,
+      4,
+      0.8,
+      4.5,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.5,
+    "mix": 0.18,
+    "damp": 0.45
    }
   },
   {

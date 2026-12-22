@@ -184,6 +184,14 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// Whether releasing the key damps this sound (a tine element with `release_ms` > 0). The sustain
+    /// pedal holds such a sound; for every other (one-shot) sound it means ghost notes.
+    pub fn damped(&self) -> bool {
+        self.elements
+            .iter()
+            .any(|e| e.enabled && e.method == Method::Tine && e.params[18] > 0.0)
+    }
+
     pub fn load(&self, e: &mut Engine) {
         e.patch = self.elements;
         e.beater = self.beater;

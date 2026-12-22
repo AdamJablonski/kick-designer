@@ -16,7 +16,7 @@ export function tagsOf(p: Preset): string[] {
   if (m.has('metal')) t.add('metallic');
   if (m.has('modal') || m.has('reson') || m.has('dispersion')) t.add('resonant');
   if (m.has('fm') || m.has('fm4')) t.add('fm');
-  if (m.has('osc') || m.has('duffing') || m.has('cycle')) t.add('tonal');
+  if (m.has('osc') || m.has('duffing') || m.has('cycle') || m.has('tine')) t.add('tonal');
   t.add(dur < 250 ? 'short' : dur > 900 ? 'long' : 'medium');
   if (p.patch.length >= 3) t.add('layered');
   return [...t];

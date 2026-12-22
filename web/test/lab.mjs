@@ -301,7 +301,7 @@ if ((await p.textContent('#seqplay')) !== 'Play') fail.push('MIDI stop did not s
 // patch browser: filter, search, random / next load a preset (dropdown follows), the search box does not play notes
 {
   const n0 = +(await p.textContent('#pbcount')).split('/')[1];
-  if (n0 < 265) fail.push('browser lists ' + n0 + ' presets');
+  if (n0 < 278) fail.push('browser lists ' + n0 + ' presets');
   for (const g of ['Inspired · Lantern minimal', 'Inspired · Nettle raw', 'Inspired · Basalt industrial', 'Inspired · Mangrove breaks', 'Inspired · Dynamo machines'])
     if (await p.$$eval('#pbgroup option', (o, g) => o.filter(x => x.value === g).length, g) !== 1) fail.push('browser: missing group ' + g);
   const nIns = await p.$$eval('#preset optgroup', gs => gs.filter(g => g.label.startsWith('Inspired')).reduce((a, g) => a + g.children.length, 0));

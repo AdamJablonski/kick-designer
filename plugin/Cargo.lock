@@ -1290,6 +1290,7 @@ dependencies = [
  "base64 0.22.1",
  "cocoa 0.25.0",
  "include_dir",
+ "kd-engine",
  "kd-host",
  "nih_plug",
  "nih_plug_webview",

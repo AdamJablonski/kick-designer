@@ -5,7 +5,8 @@
 //! |----------------|---------|
 //! | `{type:"hello"}` | the page is up; the plugin answers with `restore` if the project has a saved session |
 //! | `{type:"bake", bundle, state}` | the lab's resolved sounds and sequence (played by the plugin) and its full state |
-//! | `{type:"play", data, velocity}` | audition one packed sound now (computer keyboard, Hit button) |
+//! | `{type:"play", data, velocity, note?}` | audition one packed sound now (computer keyboard, Hit button) |
+//! | `{type:"release", note}` | the key of `note` came up: damp it |
 //! | `{type:"export", name, data}` | a rendered file (base64): written to a temp folder, answered with `exported` |
 //! | `{type:"drag", path}` | start a native drag of a file written by `export` (macOS) so the DAW can take it |
 //!
@@ -111,8 +112,14 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                             .map(|a| a.iter().filter_map(Value::as_f64).collect())
                             .unwrap_or_default();
                         let vel = v.get("velocity").and_then(Value::as_f64).unwrap_or(0.9);
-                        if let Err(e) = shared.audition(&data, vel) {
+                        let note = v.get("note").and_then(Value::as_i64).map(|n| n as i32);
+                        if let Err(e) = shared.audition(&data, vel, note) {
                             nih_plug::nih_error!("play: {e}");
+                        }
+                    }
+                    Some("release") => {
+                        if let Some(n) = v.get("note").and_then(Value::as_i64) {
+                            shared.release(n as i32);
                         }
                     }
                     Some("export") => {
