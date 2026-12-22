@@ -106,8 +106,10 @@ struct Tine {
     amp: f64,
     amp_mul: f64,
     punch: f64,
+    punch0: f64,
     punch_mul: f64,
     bell: f64,
+    bell0: f64,
     bell_ratio: f64,
     bell_mul: f64,
     beat: f64,
@@ -142,8 +144,10 @@ impl Tine {
             amp: 1.0,
             amp_mul: decay_mul(p[3], sr),
             punch: p[9],
+            punch0: p[9],
             punch_mul: decay_mul(p[10], sr),
             bell,
+            bell0: bell,
             bell_ratio: p[7],
             bell_mul: decay_mul(p[8], sr),
             beat: p[11],
@@ -162,6 +166,7 @@ impl Tine {
         let v = velocity.clamp(0.05, 1.0) / TINE_NOMINAL_VEL;
         self.depth *= pow(v, 1.5 * self.vel_sens);
         self.bell *= pow(v, 2.0 * self.vel_sens);
+        self.bell0 = self.bell;
     }
 
     #[inline]
@@ -311,6 +316,8 @@ struct Dispersion {
     tail_env: f64,
     tail_mul: f64,
     tail_level: f64,
+    /// Keeps the tail continuous when a retune changes its frequency (radians).
+    tail_off: f64,
 }
 
 impl Dispersion {
@@ -341,6 +348,7 @@ impl Dispersion {
             tail_env: 1.0,
             tail_mul: decay_mul(p[6], sr),
             tail_level: p[7],
+            tail_off: 0.0,
         }
     }
     fn norm(p: &[f64], sr: f64) -> f64 {
@@ -372,7 +380,9 @@ impl Dispersion {
             self.n += 1;
             0.0
         };
-        let tail = sin(TAU * self.tail_f * n as f64 / self.sr) * self.tail_env * self.tail_level;
+        let tail = sin(TAU * self.tail_f * n as f64 / self.sr + self.tail_off)
+            * self.tail_env
+            * self.tail_level;
         decay(&mut self.env, self.env_mul);
         decay(&mut self.tail_env, self.tail_mul);
         c + tail
@@ -382,13 +392,15 @@ impl Dispersion {
 // -------------------------------------------------------------------------- cycle
 #[derive(Clone)]
 struct Cycle {
+    sr: f64,
     bounds: [f64; N_CYCLES + 1],
     period: [f64; N_CYCLES],
     amp_lin: [f64; N_CYCLES],
     m0: f64,
     kc: f64,
     ci: usize,
-    n: usize,
+    /// Sample position (fractional after a retune).
+    n: f64,
     amp: f64,
     amp_mul: f64,
 }
@@ -396,13 +408,14 @@ struct Cycle {
 impl Cycle {
     fn new(p: &[f64], sr: f64) -> Self {
         let mut c = Cycle {
+            sr,
             bounds: [0.0; N_CYCLES + 1],
             period: [0.0; N_CYCLES],
             amp_lin: [1.0; N_CYCLES],
             m0: p[4],
             kc: p[5],
             ci: 0,
-            n: 0,
+            n: 0.0,
             amp: 1.0,
             amp_mul: decay_mul(p[3], sr),
         };
@@ -420,7 +433,7 @@ impl Cycle {
     }
     #[inline]
     fn tick(&mut self) -> f64 {
-        let n = self.n as f64;
+        let n = self.n;
         while self.ci < N_CYCLES - 1 && n >= self.bounds[self.ci + 1] {
             self.ci += 1;
         }
@@ -430,7 +443,7 @@ impl Cycle {
         let shaped = tanh(4.0 * s) / tanh(4.0);
         let y = ((1.0 - morph) * s + morph * shaped) * self.amp * self.amp_lin[self.ci];
         decay(&mut self.amp, self.amp_mul);
-        self.n += 1;
+        self.n += 1.0;
         y
     }
 }
@@ -509,6 +522,7 @@ impl Modal {
 /// peaks at about `g`; a unit-area force pulse therefore excites low modes at full level.
 #[derive(Clone)]
 struct Reson {
+    sr: f64,
     c1: [f64; 2 * N_RES],
     c2: [f64; 2 * N_RES],
     b: [f64; 2 * N_RES],
@@ -528,6 +542,7 @@ fn doublet_factor(seed: &mut u32, doublet: f64) -> f64 {
 impl Reson {
     fn new(p: &[f64], sr: f64) -> Self {
         let mut r = Reson {
+            sr,
             c1: [0.0; 2 * N_RES],
             c2: [0.0; 2 * N_RES],
             b: [0.0; 2 * N_RES],
@@ -588,6 +603,7 @@ struct Fm {
     env: f64,
     env_mul: f64,
     idx: f64,
+    idx0: f64,
     idx_mul: f64,
     amp: f64,
     amp_mul: f64,
@@ -607,6 +623,7 @@ impl Fm {
             env: 1.0,
             env_mul: exp(-1.0 / (p[2] * 1e-3 * sr)),
             idx: p[5],
+            idx0: p[5],
             idx_mul: exp(-1.0 / (p[6] * 1e-3 * sr)),
             amp: 1.0,
             amp_mul: decay_mul(p[3], sr),
@@ -815,6 +832,7 @@ const N_PLATE: usize = 32;
 /// click, click_ms, drive. Mirrors `experiments/kdeval/synth/hat.py` (same integer LCG).
 #[derive(Clone)]
 struct Hat {
+    sr: f64,
     c1: [f64; 2 * N_PLATE],
     c2: [f64; 2 * N_PLATE],
     b: [f64; 2 * N_PLATE],
@@ -834,6 +852,7 @@ struct Hat {
 impl Hat {
     fn new(p: &[f64], sr: f64) -> Self {
         let mut h = Hat {
+            sr,
             c1: [0.0; 2 * N_PLATE],
             c2: [0.0; 2 * N_PLATE],
             b: [0.0; 2 * N_PLATE],
@@ -996,6 +1015,106 @@ impl Rattle {
     }
 }
 
+// -------------------------------------------------------------------------- retune
+// `n.carry(old)`: `n` was just built from new parameters; take over the running state of `old`
+// (phases, envelopes, filter memory) so the sound carries on without a restart.
+
+/// A decaying level that started at `old0`, moved to a source that starts at `new0`.
+fn rescale(level: f64, old0: f64, new0: f64) -> f64 {
+    if old0 != 0.0 {
+        level * (new0 / old0)
+    } else {
+        0.0
+    }
+}
+
+impl Tine {
+    fn carry(&mut self, o: &Tine) {
+        self.drop_env = o.drop_env;
+        self.amp = o.amp;
+        self.punch = rescale(o.punch, o.punch0, self.punch0);
+        self.bell = rescale(o.bell, o.bell0, self.bell0);
+        self.phase = o.phase;
+        self.bar = o.bar;
+        self.over = o.over;
+        self.flux = o.flux;
+    }
+}
+impl Osc {
+    fn carry(&mut self, o: &Osc) {
+        (self.phase, self.env, self.amp) = (o.phase, o.env, o.amp);
+    }
+}
+impl Duffing {
+    fn carry(&mut self, o: &Duffing) {
+        (self.x, self.v) = (o.x, o.v);
+    }
+}
+impl Dispersion {
+    fn carry(&mut self, o: &Dispersion) {
+        self.chain.z = o.chain.z;
+        (self.n, self.env, self.tail_env) = (o.n, o.env, o.tail_env);
+        self.tail_off = o.tail_off + TAU * (o.tail_f - self.tail_f) * o.n as f64 / o.sr;
+    }
+}
+impl Cycle {
+    fn carry(&mut self, o: &Cycle) {
+        // same cycle, same place within it
+        let phi = (o.n - o.bounds[o.ci]) / o.period[o.ci];
+        self.ci = o.ci;
+        self.n = if self.period[o.ci] == o.period[o.ci] && self.bounds[o.ci] == o.bounds[o.ci] {
+            o.n
+        } else {
+            self.bounds[o.ci] + phi * self.period[o.ci]
+        };
+        self.amp = o.amp;
+    }
+}
+impl Modal {
+    fn carry(&mut self, o: &Modal) {
+        (self.genv, self.phase, self.amp) = (o.genv, o.phase, o.amp);
+    }
+}
+impl Reson {
+    fn carry(&mut self, o: &Reson) {
+        (self.y1, self.y2) = (o.y1, o.y2);
+    }
+}
+impl Fm {
+    fn carry(&mut self, o: &Fm) {
+        (self.pc, self.pm, self.m, self.env, self.amp) = (o.pc, o.pm, o.m, o.env, o.amp);
+        self.idx = rescale(o.idx, o.idx0, self.idx0);
+    }
+}
+impl Fm4 {
+    fn carry(&mut self, o: &Fm4) {
+        (self.env, self.phase, self.amp, self.s4) = (o.env, o.phase, o.amp, o.s4);
+    }
+}
+impl Metal {
+    fn carry(&mut self, o: &Metal) {
+        (self.env, self.amp, self.phase, self.s) = (o.env, o.amp, o.phase, o.s);
+    }
+}
+impl Hat {
+    fn carry(&mut self, o: &Hat) {
+        (self.y1, self.y2) = (o.y1, o.y2);
+        (self.rem, self.snap_env) = (o.rem, o.snap_env);
+    }
+}
+impl Rattle {
+    fn carry(&mut self, o: &Rattle) {
+        (self.seed, self.next, self.voice, self.i) = (o.seed, o.next, o.voice, o.i);
+        self.gap = if self.p[0] == o.p[0] {
+            o.gap
+        } else {
+            o.gap * (o.p[0] / self.p[0])
+        };
+        (self.c1, self.c2, self.b) = (o.c1, o.c2, o.b);
+        (self.y1, self.y2, self.amp) = (o.y1, o.y2, o.amp);
+    }
+}
+
 // ----------------------------------------------------------------------------- hit
 #[derive(Clone)]
 // no_std without alloc: variants live inline in static voice storage, so boxing is not an option.
@@ -1118,6 +1237,82 @@ impl Hit {
         }
     }
 
+    pub fn is_tine(&self) -> bool {
+        matches!(self.src, Src::Tine(_))
+    }
+
+    /// New parameter values for a sounding hit: the source carries on from where it is. The noise
+    /// click has already fired and the peak normalisation stays as at the strike. `velocity` and
+    /// `drive_scale` are those given to [`Hit::set_velocity`] and [`Hit::scale_drive`].
+    pub fn retune(&mut self, p: &[f64], velocity: f64, drive_scale: f64) {
+        macro_rules! swap {
+            ($old:ident, $new:expr) => {{
+                let mut n = $new;
+                n.carry($old);
+                *$old = n;
+            }};
+        }
+        let drive_at = match &mut self.src {
+            Src::Osc(s) => {
+                swap!(s, Osc::new(p, s.sr));
+                Some(7)
+            }
+            Src::Duffing(s) => {
+                let sr = 1.0 / (s.dt * Duffing::OS as f64);
+                swap!(s, Duffing::new(p, sr, Some(s.gain)));
+                Some(6)
+            }
+            Src::Dispersion(s) => {
+                swap!(s, Dispersion::new(p, s.sr, Some(s.gain)));
+                Some(8)
+            }
+            Src::Cycle(s) => {
+                swap!(s, Cycle::new(p, s.sr));
+                Some(8)
+            }
+            Src::Modal(s) => {
+                swap!(s, Modal::new(p, s.sr, Some(s.norm)));
+                None
+            }
+            Src::Reson(s) => {
+                swap!(s, Reson::new(p, s.sr));
+                None
+            }
+            Src::Fm(s) => {
+                swap!(s, Fm::new(p, s.sr));
+                Some(10)
+            }
+            Src::Fm4(s) => {
+                swap!(s, Fm4::new(p, s.sr));
+                Some(17)
+            }
+            Src::Metal(s) => {
+                swap!(s, Metal::new(p, s.sr));
+                Some(9)
+            }
+            Src::Hat(s) => {
+                swap!(s, Hat::new(p, s.sr));
+                Some(10)
+            }
+            Src::Rattle(s) => {
+                swap!(s, Rattle::new(p, s.sr));
+                Some(8)
+            }
+            Src::Tine(s) => {
+                swap!(s, {
+                    let mut t = Tine::new(p, s.sr);
+                    t.set_velocity(velocity);
+                    t
+                });
+                Some(15)
+            }
+        };
+        if let Some(k) = drive_at {
+            self.drive = p[k];
+            self.scale_drive(drive_scale);
+        }
+    }
+
     /// How hard the key was struck (0..1). Only the tine uses it: a harder strike swings further past
     /// the pickup and rings more bell, so the tone changes and not just the level.
     pub fn set_velocity(&mut self, velocity: f64) {
@@ -1161,6 +1356,89 @@ impl Hit {
             soft_drive(y, self.drive)
         } else {
             y
+        }
+    }
+}
+
+#[cfg(test)]
+mod retune_tests {
+    use super::*;
+
+    /// Plausible values for each method, in `METHODS` order.
+    fn params(m: Method) -> std::vec::Vec<f64> {
+        let v: &[f64] = match m {
+            Method::Osc => &[50.0, 4.0, 15.0, 0.4, 0.2, 3000.0, 6.0, 2.0],
+            Method::Duffing => &[60.0, 0.05, 10.0, 0.0, 3000.0, 6.0, 2.0],
+            Method::Dispersion => &[0.5, 80.0, -0.9, -0.6, 0.4, 60.0, 0.4, 0.5, 2.0],
+            Method::Cycle => &[200.0, 50.0, 5.0, 0.5, 0.5, 8.0, 0.0, 5.0, 2.0],
+            Method::Modal => &[
+                80.0, 0.1, 50.0, 0.0, 5.0, 1.6, 2.1, 2.3, 2.7, 3.0, 0.6, 0.4, 0.3, 0.2, 0.2, 0.1,
+                1.0, 0.6, 0.4, 0.3, 0.2, 0.1,
+            ],
+            Method::Reson => &[
+                150.0, 2.0, 3.1, 4.7, 6.3, 7.9, 9.4, 11.0, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2, 0.15, 0.1,
+                1.0, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1,
+            ],
+            Method::Fm => &[60.0, 3.0, 10.0, 0.4, 1.41, 4.0, 40.0, 0.3, 0.1, 5.0, 2.0],
+            Method::Fm4 => &[
+                60.0, 3.0, 10.0, 0.4, 2.0, 1.41, 2.0, 3.5, 4.0, 2.0, 3.0, 40.0, 80.0, 30.0, 0.3,
+                0.1, 5.0, 2.0,
+            ],
+            Method::Metal => &[200.0, 2.0, 10.0, 0.4, 0.2, 1500.0, 9000.0, 0.1, 5.0, 2.0],
+            Method::Hat => &[3000.0, 2.5, 0.5, 0.3, 0.5, 0.6, 0.3, 1.0, 0.1, 5.0, 2.0],
+            Method::Rattle => &[30.0, 0.9, 0.3, 1500.0, 2.0, 0.05, 0.5, 0.8, 2.0],
+            Method::Tine => &[
+                220.0, 1.0, 10.0, 4.0, 0.6, 0.3, 0.2, 6.0, 0.2, 0.5, 0.3, 0.2, 0.5, 0.1, 3.0, 1.0,
+                4.0, 0.3, 200.0,
+            ],
+        };
+        let mut p = std::vec![0.0; MAX_PARAMS];
+        p[..v.len()].copy_from_slice(v);
+        p
+    }
+
+    fn run(m: Method, change: impl Fn(usize, &mut Hit, &[f64])) -> std::vec::Vec<f64> {
+        let p = params(m);
+        let mut h = Hit::new(m, &p, 48000.0, 7);
+        h.set_velocity(0.5);
+        h.scale_drive(1.2);
+        (0..4800)
+            .map(|i| {
+                if i > 0 && i % 32 == 0 {
+                    change(i, &mut h, &p);
+                }
+                h.tick_with(if i < 24 { 0.05 } else { 0.0 })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn retuning_to_the_same_values_changes_nothing() {
+        for m in METHODS {
+            let plain = run(m, |_, _, _| {});
+            let same = run(m, |_, h, p| h.retune(p, 0.5, 1.2));
+            assert!(plain == same, "{}", m.name());
+        }
+    }
+
+    #[test]
+    fn a_moving_pitch_is_heard_and_stays_bounded() {
+        for m in METHODS {
+            let plain = run(m, |_, _, _| {});
+            let moved = run(m, |i, h, p| {
+                let mut q = p.to_vec();
+                // the dispersion chirp's first value is a pulse length; its tail pitch is the sixth
+                let pitch = if m == Method::Dispersion { 5 } else { 0 };
+                q[pitch] *= 1.0 + 0.3 * sin(TAU * i as f64 / 1600.0);
+                h.retune(&q, 0.5, 1.2);
+            });
+            assert!(plain != moved, "{}", m.name());
+            let top = plain.iter().fold(1.0f64, |a, x| a.max(x.abs()));
+            assert!(
+                moved.iter().all(|x| x.is_finite() && x.abs() < 4.0 * top),
+                "{}",
+                m.name()
+            );
         }
     }
 }

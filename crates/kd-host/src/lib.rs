@@ -8,7 +8,7 @@ use kd_dsp::{
     BeaterKind, GrainSettings, Hit, MathSettings, Method, ReverbKind, ReverbSettings, Shape,
     ShapeKind, Stage, TuneSettings, MAX_PARAMS,
 };
-use kd_engine::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
+use kd_engine::{Beater, Element, Engine, LfoSet, Steal, MAX_ELEMENTS};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -86,6 +86,10 @@ pub struct ElementJson {
     /// Haas stereo width 0..1 (mono below 200 Hz).
     #[serde(default)]
     pub width: f64,
+    /// The lab uses this element as an LFO. Patch files carry no LFO playback here (the lab's baked
+    /// bundle does), so it is left silent.
+    #[serde(default)]
+    pub lfo: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -291,6 +295,7 @@ pub struct PatchFile {
 #[derive(Clone, Copy)]
 pub struct Prepared {
     pub elements: [Element; MAX_ELEMENTS],
+    pub lfo: LfoSet,
     pub beater: Beater,
     pub choke: u8,
 }
@@ -307,6 +312,7 @@ impl Prepared {
     pub fn load(&self, e: &mut Engine) {
         e.patch = self.elements;
         e.beater = self.beater;
+        e.lfo = self.lfo;
         e.choke = self.choke;
     }
 }
@@ -456,6 +462,7 @@ impl PatchFile {
         let (sound, semis) = self.resolve(note, locks);
         Ok(Prepared {
             elements: elements_of(&sound.patch, semis, sr)?,
+            lfo: LfoSet::OFF,
             beater: beater_of(sound.beater.as_ref()),
             choke: sound.choke,
         })
@@ -466,6 +473,7 @@ impl PatchFile {
         self.bus().load(engine);
         Prepared {
             elements: self.elements(semitones, engine.sample_rate())?,
+            lfo: LfoSet::OFF,
             beater: beater_of(self.beater.as_ref()),
             choke: self.voice.choke,
         }
@@ -499,7 +507,7 @@ pub fn elements_of(
     let ratio = (2.0f64).powf(semitones / 12.0);
     let mut out = [Element::OFF; MAX_ELEMENTS];
     for (i, e) in patch.iter().take(MAX_ELEMENTS).enumerate() {
-        if !e.enabled {
+        if !e.enabled || e.lfo {
             continue;
         }
         let mi = spec

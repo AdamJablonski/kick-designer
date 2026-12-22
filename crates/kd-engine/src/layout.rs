@@ -8,8 +8,10 @@
 //! reverb: 0 off, 1 room, 2 hall, 3 plate; steal: 0 oldest, 1 quietest), followed by the granular
 //! settings `[amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze]`, the tuned comb
 //! `[amount, note, ring]` and the sample math `[quirk, amount, speed, mix]` followed by four stages
-//! of `[op, source, k, amount]`.
-use crate::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
+//! of `[op, source, k, amount]`, then the LFOs: a speed multiplier per element (0 = not an LFO) and
+//! `MAX_ROUTES` rows of `[source element + 1 (0 = unused), target element, parameter (-1 = gain), depth,
+//! curve, lo, hi, log]` (see `kd_engine::lfo`).
+use crate::{Beater, Element, Engine, LfoSet, Route, Steal, MAX_ELEMENTS, MAX_ROUTES};
 use kd_dsp::samplefx::{MAX_K, OPS, QUIRKS, SOURCES};
 use kd_dsp::{
     BeaterKind, GrainSettings, MathSettings, Method, ReverbKind, ReverbSettings, Shape, ShapeKind,
@@ -17,7 +19,10 @@ use kd_dsp::{
 };
 
 pub const STRIDE: usize = 11 + MAX_PARAMS;
-pub const GLOBALS: usize = 42;
+/// Globals up to and including the sample math.
+const GLOBALS_FX: usize = 42;
+const ROUTE: usize = 8;
+pub const GLOBALS: usize = GLOBALS_FX + MAX_ELEMENTS + MAX_ROUTES * ROUTE;
 /// Globals up to and including the granular settings.
 const GLOBALS_GRAIN: usize = 19;
 /// Globals in bundles saved before the granular settings were appended.
@@ -116,7 +121,7 @@ pub fn unpack_grain(packed: &[f64]) -> GrainSettings {
 pub fn unpack_fx(packed: &[f64]) -> (TuneSettings, MathSettings) {
     let g = &packed[MAX_ELEMENTS * STRIDE..];
     let (mut tune, mut math) = (TuneSettings::OFF, MathSettings::OFF);
-    if g.len() < GLOBALS {
+    if g.len() < GLOBALS_FX {
         return (tune, math);
     }
     if g[19] > 0.0 {
@@ -143,12 +148,44 @@ pub fn unpack_fx(packed: &[f64]) -> (TuneSettings, MathSettings) {
     (tune, math)
 }
 
+/// The LFO elements and their routes (none when `packed` predates them).
+pub fn unpack_lfo(packed: &[f64]) -> LfoSet {
+    let g = &packed[MAX_ELEMENTS * STRIDE..];
+    let mut set = LfoSet::OFF;
+    if g.len() < GLOBALS {
+        return set;
+    }
+    for (e, m) in set.mult.iter_mut().enumerate() {
+        // only an oscillator element can be an LFO
+        if packed[e * STRIDE + 1] == Method::Osc as usize as f64 {
+            *m = g[GLOBALS_FX + e].clamp(0.0, 16.0);
+        }
+    }
+    for v in g[GLOBALS_FX + MAX_ELEMENTS..GLOBALS].chunks_exact(ROUTE) {
+        if v[0] >= 1.0 {
+            set.routes[set.n] = Route {
+                src: (v[0] - 1.0) as u8,
+                dst: v[1] as u8,
+                param: v[2].clamp(-1.0, (MAX_PARAMS - 1) as f64) as i8,
+                depth: v[3].clamp(-1.0, 1.0),
+                curve: v[4] as u8,
+                lo: v[5],
+                hi: v[6],
+                log: v[7] != 0.0,
+            };
+            set.n += 1;
+        }
+    }
+    set
+}
+
 /// Load a whole packed patch (sound and bus) into an engine.
 pub fn apply(e: &mut Engine, packed: &[f64]) {
     e.patch = unpack_elements(packed);
     let (beater, choke) = unpack_sound_globals(packed);
     e.beater = beater;
     e.choke = choke;
+    e.lfo = unpack_lfo(packed);
     let (reverb, steal, duck) = unpack_bus_globals(packed);
     e.reverb = reverb;
     e.steal = steal;

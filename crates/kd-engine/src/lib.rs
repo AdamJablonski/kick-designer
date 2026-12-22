@@ -16,6 +16,9 @@ use kd_dsp::{
 use libm::{cos, exp, log10, pow, sin, tanh};
 
 pub mod layout;
+pub mod lfo;
+pub use lfo::{LfoSet, Route, MAX_ROUTES};
+use lfo::{LfoVoice, CTRL};
 
 pub const MAX_ELEMENTS: usize = 10;
 pub const VOICES: usize = 16;
@@ -148,6 +151,8 @@ struct Voice {
     /// Stereo tremolo per element: rate (Hz) and depth (0 = off).
     trem_hz: [f64; MAX_ELEMENTS],
     trem: [f64; MAX_ELEMENTS],
+    /// Elements acting as LFOs, and what they move while this voice sounds.
+    lfo: LfoVoice,
 }
 
 // A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
@@ -183,7 +188,23 @@ const IDLE: Voice = Voice {
     rel_mul: 1.0,
     trem_hz: [0.0; MAX_ELEMENTS],
     trem: [0.0; MAX_ELEMENTS],
+    lfo: LfoVoice::IDLE,
 };
+
+/// An element's level `a` samples after its start: raised-cosine fade-in over `attack` samples,
+/// half-Hann fade-out over the last `fade` samples.
+#[inline]
+fn envelope(a: usize, len: usize, attack: usize, fade: usize) -> f64 {
+    let mut y = 1.0;
+    if a < attack {
+        y *= 0.5 * (1.0 - cos(PI * a as f64 / attack as f64));
+    }
+    let left = len - a;
+    if left < fade {
+        y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
+    }
+    y
+}
 
 /// How loud the beater's own ring is relative to its tick at the same `layer`.
 /// A ringing beater never keeps a voice alive longer than this many samples (about 10 s at 48 kHz).
@@ -207,6 +228,8 @@ pub struct Engine {
     pub master: f64,
     pub patch: [Element; MAX_ELEMENTS],
     pub beater: Beater,
+    /// Elements used as LFOs instead of being heard, and the parameters they drive.
+    pub lfo: LfoSet,
     /// Master-bus reverb (off by default in the engine; the lab defaults to a 4 s hall).
     pub reverb: ReverbSettings,
     rv: Reverb,
@@ -246,6 +269,7 @@ impl Engine {
             master: 0.7,
             patch: [Element::OFF; MAX_ELEMENTS],
             beater: Beater::NONE,
+            lfo: LfoSet::OFF,
             reverb: ReverbSettings::OFF,
             rv: Reverb::new_const(),
             grain: GrainSettings::OFF,
@@ -403,20 +427,23 @@ impl Engine {
             (b.layer * 2.0).clamp(0.0, 1.0)
         };
         let drive_scale = pow(2.0, couple * (1.5 * (b.hardness - 0.5) + (velocity - 0.8)));
+        voice.lfo.start(&self.lfo, patch, velocity, drive_scale);
         for (e, el) in patch.iter().enumerate() {
             if el.enabled {
                 self.seed = self
                     .seed
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
+                let mult = voice.lfo.mult[e];
+                let params = lfo::source_params(&el.params, mult);
                 voice.hits[e] = Some(Hit::with_norm(
                     el.method,
-                    &el.params,
+                    &params,
                     sr,
                     self.seed >> 11,
                     (el.norm > 0.0).then_some(el.norm),
                 ));
-                if let Some(h) = voice.hits[e].as_mut() {
+                if let Some(h) = voice.hits[e].as_mut().filter(|_| mult <= 0.0) {
                     h.scale_drive(drive_scale);
                     h.set_velocity(velocity);
                 }
@@ -438,7 +465,8 @@ impl Engine {
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
                 voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
-                voice.gain[e] = el.gain * velocity;
+                voice.gain[e] = el.gain * if mult > 0.0 { 1.0 } else { velocity };
+                voice.lfo.gain_to[e] = voice.gain[e];
                 voice.shape[e] = Shaper::new(el.shape);
                 (voice.pl[e], voice.pr[e]) = pan_gains(el.pan);
                 let w = el.width.clamp(0.0, 1.0);
@@ -535,7 +563,30 @@ impl Engine {
                 let age = v.age + i;
                 let (force, layer) = v.contact.tick();
                 let (mut al, mut ar) = (0.0, 0.0);
+                if v.lfo.active() {
+                    for e in 0..MAX_ELEMENTS {
+                        if v.lfo.mult[e] <= 0.0 {
+                            continue;
+                        }
+                        let mut y = 0.0;
+                        if let Some(h) = v.hits[e].as_mut() {
+                            if age >= v.delay[e] && age - v.delay[e] < v.len[e] {
+                                let a = age - v.delay[e];
+                                y = v.shape[e].tick(h.tick()) * v.gain[e];
+                                y *= envelope(a, v.len[e], v.attack[e], fade);
+                            }
+                        }
+                        v.lfo.value[e] = y.clamp(-1.0, 1.0);
+                    }
+                    if age % CTRL == 0 {
+                        v.lfo.apply(&mut v.hits, &mut v.trem_hz, &mut v.trem);
+                    }
+                    v.lfo.glide(&mut v.gain);
+                }
                 for e in 0..MAX_ELEMENTS {
+                    if v.lfo.mult[e] > 0.0 {
+                        continue; // an LFO is not heard, and does not keep the voice alive
+                    }
                     if let Some(h) = v.hits[e].as_mut() {
                         if age < v.delay[e] {
                             any = true;
@@ -547,15 +598,7 @@ impl Engine {
                         }
                         any = true;
                         let mut y = v.shape[e].tick(h.tick_with(force)) * v.gain[e];
-                        if a < v.attack[e] {
-                            // raised-cosine fade-in over the first attack_ms
-                            y *= 0.5 * (1.0 - cos(PI * a as f64 / v.attack[e] as f64));
-                        }
-                        let left = v.len[e] - a;
-                        if left < fade {
-                            // half-Hann fade-out over the last FADE_MS
-                            y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
-                        }
+                        y *= envelope(a, v.len[e], v.attack[e], fade);
                         // suitcase tremolo: the sound swings between the two sides
                         let (mut pl, mut pr) = (v.pl[e], v.pr[e]);
                         if v.trem[e] > 0.0 {
@@ -1574,5 +1617,79 @@ mod tests {
             amount: 1.0,
         });
         assert_ne!(plain, crushed);
+    }
+
+    /// Element 0 is a kick, element 1 an LFO driving it through `routes`.
+    fn lfo_kick(routes: &[Route]) -> Engine {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.patch[1] = e.patch[0];
+        e.patch[1].dur_ms = 400.0;
+        e.lfo.mult[1] = 0.2; // 10 Hz at the end of its drop
+        e.lfo.routes[..routes.len()].copy_from_slice(routes);
+        e.lfo.n = routes.len();
+        e
+    }
+
+    const PITCH: Route = Route {
+        src: 1,
+        dst: 0,
+        param: 0,
+        depth: 0.4,
+        lo: 28.0,
+        hi: 420.0,
+        log: true,
+        curve: 0,
+    };
+
+    fn hit(e: &mut Engine) -> std::vec::Vec<f32> {
+        e.trigger(0.8);
+        render(e, 19200)
+    }
+
+    #[test]
+    fn an_lfo_element_is_not_heard_and_moves_the_sounding_note() {
+        let mut plain = Engine::new_const();
+        kick(&mut plain);
+        let dry = hit(&mut plain);
+        assert_eq!(dry, hit(&mut lfo_kick(&[])), "no rows: the LFO is silent");
+        let zero = Route {
+            depth: 0.0,
+            ..PITCH
+        };
+        assert_eq!(dry, hit(&mut lfo_kick(&[zero])), "depth 0 changes nothing");
+        let wet = hit(&mut lfo_kick(&[PITCH]));
+        assert_ne!(dry, wet);
+        assert!(
+            dry[..32]
+                .iter()
+                .zip(&wet[..32])
+                .all(|(a, b)| (a - b).abs() < 0.01),
+            "the LFO starts from zero"
+        );
+        let gain = Route { param: -1, ..PITCH };
+        assert_ne!(dry, hit(&mut lfo_kick(&[gain])));
+    }
+
+    #[test]
+    fn a_faster_multiplier_gives_a_different_sound_and_block_size_does_not() {
+        let mut slow = lfo_kick(&[PITCH]);
+        let mut fast = lfo_kick(&[PITCH]);
+        fast.lfo.mult[1] = 2.0;
+        assert_ne!(hit(&mut slow), hit(&mut fast));
+        let mut one = lfo_kick(&[PITCH]);
+        one.trigger(0.8);
+        let mut y = std::vec![0.0f32; 19200];
+        one.process(&mut y);
+        assert_eq!(y, hit(&mut lfo_kick(&[PITCH])));
+    }
+
+    #[test]
+    fn a_row_from_an_element_that_is_off_does_nothing() {
+        let mut e = lfo_kick(&[PITCH]);
+        e.patch[1].enabled = false;
+        let mut plain = Engine::new_const();
+        kick(&mut plain);
+        assert_eq!(hit(&mut plain), hit(&mut e));
     }
 }

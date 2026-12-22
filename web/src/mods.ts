@@ -1,5 +1,5 @@
 // Mod table (big knob) and beater wheel: random tables that move parameters when a knob turns. Pure.
-import { BEATERS, Beater, Patch, Spec } from './engine';
+import { BEATERS, Beater, Patch, Route, Spec, isLfo } from './engine';
 import { fromUnit, modulated, toUnit } from './notes';
 import { clamp, rng } from './util';
 
@@ -8,8 +8,15 @@ export const CURVES: Curve[] = ['lin', 'sq', 'sin', 'step'];
 export const curveFn = (c: Curve, k: number) =>
   c === 'lin' ? k : c === 'sq' ? Math.sign(k) * k * k : c === 'sin' ? Math.sin(Math.PI * k) : Math.round(k * 3) / 3;
 
-/** One row of the mod table: element `el`, its `target` (gain, attack_ms or a parameter name), depth -1..1. */
-export interface ModEntry { el: number; target: string; depth: number; curve: Curve }
+/** One row of the mod table: element `el`, its `target` (gain, attack_ms or a parameter name), depth -1..1.
+ *  `src` is the LFO element that drives it; without one the mod knob does. */
+export interface ModEntry { el: number; target: string; depth: number; curve: Curve; src?: number }
+
+/** The rows LFOs drive, as the sound carries them to the engine. */
+export const lfoRoutes = (mods: ModEntry[]): Route[] => mods.filter((m): m is ModEntry & { src: number } => m.src !== undefined).map(m => ({ ...m }));
+
+/** Everything a row of element `e` can move. */
+export const targetsOf = (spec: Spec, e: Patch[number]) => ['gain', 'attack_ms', ...spec.methods[e.method].map(p => p.name)];
 
 export function randomMods(spec: Spec, patch: Patch, n: number, maxDepth: number, seed: number): ModEntry[] {
   const r = rng(seed);
@@ -32,6 +39,7 @@ export function applyMods(spec: Spec, patch: Patch, mods: ModEntry[], knob: numb
   if (!mods.length || knob === 0) return patch;
   const eff: Patch = patch.map(e => ({ ...e, params: [...e.params] }));
   for (const m of mods) {
+    if (m.src !== undefined) continue; // driven by an LFO, while the sound plays
     const e = eff[m.el]; if (!e) continue;
     const d = m.depth * curveFn(m.curve, knob);
     if (m.target === 'gain') { e.gain *= Math.pow(2, 2 * d); continue; }
@@ -44,11 +52,13 @@ export function applyMods(spec: Spec, patch: Patch, mods: ModEntry[], knob: numb
 }
 
 export const validMods = (j: any, nEl: number): ModEntry[] => (Array.isArray(j) ? j : []).filter((m: ModEntry) =>
-  CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < nEl && typeof m.target === 'string');
+  CURVES.includes(m.curve) && Number.isFinite(m.depth) && Number.isInteger(m.el) && m.el >= 0 && m.el < nEl && typeof m.target === 'string' &&
+  (m.src === undefined || (Number.isInteger(m.src) && m.src >= 0 && m.src < nEl)));
 
 /** Does entry `m` move something in `patch`? (An element whose method lacks the parameter ignores it.) */
 export const modApplies = (spec: Spec, patch: Patch, m: ModEntry) => {
   const e = patch[m.el];
+  if (m.src !== undefined && (!patch[m.src]?.enabled || !isLfo(patch[m.src]) || m.target === 'attack_ms' || m.target === 'release_ms')) return false;
   return !!e && (m.target === 'gain' || m.target === 'attack_ms' || spec.methods[e.method]?.some(p => p.name === m.target));
 };
 

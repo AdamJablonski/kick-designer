@@ -41,7 +41,7 @@ export function kitFromJson(j: any): Kit {
   for (const [k, v] of Object.entries(j as Record<string, any>)) {
     const n = Number(k);
     if (Number.isInteger(n) && v?.sound?.patch && Array.isArray(v.sound.patch))
-      out[n] = { name: String(v.name ?? `note ${n}`), sound: { patch: v.sound.patch, beater: v.sound.beater, choke: +v.sound.choke || 0 } };
+      out[n] = { name: String(v.name ?? `note ${n}`), sound: { patch: v.sound.patch, beater: v.sound.beater, choke: +v.sound.choke || 0, routes: Array.isArray(v.sound.routes) ? v.sound.routes : undefined } };
   }
   return out;
 }
