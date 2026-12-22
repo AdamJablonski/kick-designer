@@ -8,6 +8,8 @@ use kd_host::{BEATERS, REVERBS};
 /// Pictures in a dice roll, and how long each stays.
 pub const DIE_STEPS: i32 = 5;
 pub const DIE_STEP_S: f64 = 0.07;
+/// Choice lists the screens can open, numbered from 1 in the order of `LISTS` in mpc/gen_skin.py.
+pub const LIST_KINDS: i32 = 18;
 /// Method parameter slots shown for the selected element (the largest method has 25).
 pub const SLOTS: usize = 25;
 
@@ -123,6 +125,8 @@ pub enum Key {
     ShapePrev,
     ShapeNext,
     Chaos,
+    Pick,
+    Popup,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -607,5 +611,8 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.button(K::ShapeNext, "snext", "Shaper Next");
     // hidden: a double tap on the VARIATION header
     t.button(K::Chaos, "chaos", "Chaos");
+    // the plugin's own choice lists (mpc/gen_skin.py): a tap on a cell picks which one to open
+    t.int(K::Pick, "pick", "Pick List", 0, LIST_KINDS * 16 + 15);
+    t.int(K::Popup, "popup", "Open List", 0, LIST_KINDS);
     t.0
 }

@@ -434,3 +434,22 @@ fn back_after_one_chaos_restores_the_sound() {
     set(&mut k, Key::ModsBack, 1.0);
     assert!(hit(&mut k, 0) == stored);
 }
+
+#[test]
+fn a_tapped_list_cell_opens_the_list_and_choosing_closes_it() {
+    let mut k = Instrument::new(SR);
+    // method of element 3: list 1, element index 2
+    set(&mut k, Key::Pick, (16 + 2) as f64);
+    assert_eq!(get(&k, Key::Popup), 1.0);
+    assert_eq!(get(&k, Key::Element), 3.0);
+    assert_eq!(get(&k, Key::Pick), 0.0);
+    set(&mut k, Key::Method, 4.0);
+    assert_eq!(get(&k, Key::Popup), 0.0);
+    assert_eq!(get(&k, Key::Method), 4.0);
+    // a mod row's target: list 7, row 5
+    set(&mut k, Key::Pick, (7 * 16 + 4) as f64);
+    assert_eq!(get(&k, Key::Popup), 7.0);
+    assert_eq!(get(&k, Key::ModRow), 5.0);
+    set(&mut k, Key::Popup, 0.0);
+    assert_eq!(get(&k, Key::Popup), 0.0);
+}

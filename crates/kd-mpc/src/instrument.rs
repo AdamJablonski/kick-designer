@@ -85,6 +85,8 @@ pub struct Instrument {
     sustain: bool,
     /// Frames left of the rolling animation of the mod and wheel dice.
     rolls: [usize; 2],
+    /// The choice list open on screen (0 = none).
+    popup: usize,
     /// Frames left in which a second tap on the hidden chaos spot rolls.
     armed: usize,
     /// The sounds (and mod tables) from before each chaos roll, for "back".
@@ -134,6 +136,7 @@ impl Instrument {
             sustain: false,
             rolls: [0; 2],
             armed: 0,
+            popup: 0,
             before_chaos: Vec::with_capacity(HISTORY),
             sustained: Vec::with_capacity(PENDING),
             last_note: 0,
@@ -163,6 +166,7 @@ impl Instrument {
         self.origin = None;
         self.sustain = false;
         self.sustained.clear();
+        self.popup = 0;
         self.engine.set_rotary_fast(None);
         self.engine.reset();
     }
@@ -174,6 +178,7 @@ impl Instrument {
                 s.0 = false;
                 self.state.copy_from(&s.1);
                 self.rolls = [0; 2];
+                self.popup = 0;
                 self.before_chaos.clear();
                 self.dirty = true;
             }
@@ -622,6 +627,38 @@ impl Instrument {
         self.state.mod_knob = 0.0;
     }
 
+    /// Open a list for the cell that was tapped: `at` is the element (method, shaper) or mod row it
+    /// belongs to; 15 leaves the selected element as it is.
+    fn open_list(&mut self, list: usize, at: usize) {
+        match list {
+            1 | 2 if at < kd_engine::MAX_ELEMENTS => self.state.view.el = at,
+            7 | 8 => self.state.view.mod_row = at.min(MODS - 1),
+            _ => {}
+        }
+        self.popup = list;
+    }
+
+    /// Choosing from the open list closes it.
+    fn chosen(&mut self, key: Key) {
+        let list = match key {
+            Key::Method => 1,
+            Key::ShapeKind => 2,
+            Key::BeaterKind => 3,
+            Key::ReverbKind => 4,
+            Key::Target => 5,
+            Key::Steal => 6,
+            Key::ModTarget => 7,
+            Key::ModCurve => 8,
+            Key::KitGroup => 9,
+            Key::Pattern => 10,
+            Key::Chain(i) => 11 + i as usize,
+            _ => return,
+        };
+        if self.popup == list {
+            self.popup = 0;
+        }
+    }
+
     fn step_beater(&mut self, by: usize) {
         if !self.state.view.plock {
             let kind = (self.view().beater.kind as usize + by) % BEATERS.len();
@@ -763,6 +800,7 @@ impl Instrument {
         match def.key {
             Key::Master => st.master,
             Key::Preset => self.state.view.preset as f64,
+            Key::Popup => self.popup as f64,
             Key::ModDie => self.die(0),
             Key::WheelDie => self.die(1),
             Key::Target => b(self.state.view.target_key),
@@ -868,9 +906,12 @@ impl Instrument {
         }
         let on = v >= 0.5;
         let n = v as usize;
+        self.chosen(key);
         match key {
             Key::Master => self.state.master = v,
             Key::Preset => self.load_preset(n),
+            Key::Popup => self.popup = n,
+            Key::Pick if n >= 16 => self.open_list(n / 16, n % 16),
             // a project saved mid roll finishes the roll when it is opened
             Key::ModDie => self.show_die(0, n),
             Key::WheelDie => self.show_die(1, n),

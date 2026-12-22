@@ -10,6 +10,7 @@ mpc/build.py runs both, and the SDK build copies mpc/skins/ into the plugin. Nee
 """
 import json
 import shutil
+import re
 import sys
 from pathlib import Path
 
@@ -56,6 +57,23 @@ def tint(c, a):
 PIPS = {1: [(2, 2)], 2: [(1, 1), (3, 3)], 3: [(1, 1), (2, 2), (3, 3)],
         4: [(1, 1), (3, 1), (1, 3), (3, 3)], 5: [(1, 1), (3, 1), (2, 2), (1, 3), (3, 3)],
         6: [(1, 1), (3, 1), (1, 2), (3, 2), (1, 3), (3, 3)]}
+
+
+# the lists the plugin draws itself; the plugin numbers them from 1 in this order (params.rs LIST_KINDS)
+LISTS = [("method", "METHOD"), ("shape", "SHAPER"), ("beater", "BEATER"), ("reverb", "REVERB"),
+         ("target", "EDITING"), ("steal", "VOICE STEAL"), ("modtarget", "MOD TARGET"), ("modcurve", "MOD CURVE"),
+         ("kitgroup", "PRESET GROUP"), ("pattern", "PATTERN")] + [("chain%d" % i, "CHAIN %d" % i) for i in range(1, 9)]
+
+
+def list_of(pid):
+    """(list number, element or mod row) that a cell of `pid` opens, or None; 15 = the selected element."""
+    ids = [p for p, _ in LISTS]
+    per_row = re.fullmatch(r"[em](\d+)_(method|shape|target|curve)", pid)
+    if per_row:
+        kind = per_row.group(2)
+        kind = {"target": "modtarget", "curve": "modcurve"}.get(kind, kind)
+        return ids.index(kind) + 1, int(per_row.group(1)) - 1
+    return (ids.index(pid) + 1, 15) if pid in ids else None
 
 
 def die_face(size, face, angle=0):
@@ -141,8 +159,7 @@ FOCUS_LOST = [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", 
 
 
 def overlay(kind, data):
-    """An overlay as the SDK's own skin writer makes it. It needs the opaque background: without
-    one, the desktop app drew the list's names invisibly."""
+    """An overlay as the SDK's own skin writer makes it, on an opaque background."""
     child = entry("overlay", kind, data, (0, 0, 1280, 800))
     child["handle remapping"]["map"] = []
     child["bounds"]["showWhenDataModelInvalid"] = "Show"
@@ -161,10 +178,6 @@ class Skin:
         self.seen = {}  # definition JSON -> name
         self.used_choices = set()
         self.pages = []
-        self.parts["menu overlay"] = overlay(  # the desktop app opens a list only by this name
-            "MenuOverlay",
-            {"version": 1, "version ": 1, "actions": FOCUS_LOST, "withNumbers": False, "handleName": "Data"},
-        )
         self.parts["bar"] = overlay(
             "KnobOverlay",
             {"version": 2, "version ": 1, "actions": FOCUS_LOST, "overlayType": "HorizontalBarSlider",
@@ -199,6 +212,9 @@ class Skin:
         return page
 
     def write(self):
+        for page in self.pages:  # first: they add to the parameters that need replacementStrings
+            for which in sorted(page.lists):
+                page.popup(which)
         replacements = []
         for p in self.params:
             if p["id"] not in self.used_choices:
@@ -263,6 +279,7 @@ class Page:
         self.frames = []  # the four Q-Link columns, A to D
         self.knobs = []  # per column, up to four parameter ids
         self.pictures = 0
+        self.lists = set()  # choice lists this page can open
 
     # -- painted on the background
     def title(self, text):
@@ -300,7 +317,7 @@ class Page:
 
     def cell(self, pid, box, widget, qlink=None, when=None):
         """A control filling `box`, with `widget` (kind, data) under the finger or mouse. Touching it also
-        picks the Q-Link column of `qlink`; a double tap opens the big editor or the list of choices."""
+        picks the Q-Link column of `qlink`; a double tap on a number opens the big editor."""
         _, _, w, h = box
         ring = entry("focus", "Focus", {"version": 1, "backgroundColour": "19ffffff", "outlineColour": "ffffffff",
                                         "backgroundInset": 2.0, "outlineThickness": 2.0}, (0, 0, w, h))
@@ -311,10 +328,9 @@ class Page:
         actions = []
         if qlink:
             actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
-        if widget and widget[0] == "Knob":
-            over = "menu overlay" if self.skin.by_id[pid]["kind"] == "choice" else "bar"
-            actions.append(action("Double Click", "Show Overlay", "Data", over))
-            actions.append(action("Enter Pressed", "Show Overlay", "Data", over))
+        if widget and widget[0] == "Knob" and self.skin.by_id[pid]["kind"] != "choice":
+            actions.append(action("Double Click", "Show Overlay", "Data", "bar"))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", "bar"))
         name = self.skin.define(component(actions, children))
         self.children.append(entry("cell", name, {"version": 1, "handleName": "Data"}, box, self.skin.handle(pid), "Yes", when))
 
@@ -326,9 +342,9 @@ class Page:
         self.cell(pid, box, ("Button", data), qlink)
 
     def value(self, pid, box, size=24, qlink=None, colour=TXT, when=None):
-        """A value that is changed in place: numbers and lists by dragging up and down (a double tap
-        also lists the choices on the MPC), switches by a tap. The desktop app draws a tapped list
-        without its names, so dragging is the way that works everywhere."""
+        """A value that is changed in place: numbers by dragging up and down (a double tap opens the
+        MPC's big editor), lists by a tap, which opens a list the plugin draws itself (the desktop app
+        draws the MPC's own lists without their names), switches by a tap."""
         kind = self.skin.by_id[pid]["kind"]
         if kind == "bool":
             self.label(pid, box, size, colour, when)
@@ -336,9 +352,52 @@ class Page:
             return
         if kind == "choice":
             self.skin.used_choices.add(pid)
+            listed = list_of(pid)
+            if listed:
+                which, at = listed
+                self.label(pid, box, size, colour, when)
+                self.lists.add(which)
+                self.skin.used_choices.add("pick")
+                steps = len(LISTS) * 16 + 16
+                tap = {"version": 2, "onImage": "hit_area.png", "offImage": "hit_area.png", "buttonId": which * 16 + at,
+                       "numButtonsInGroup": steps, "handleName": "Data", "gestureBehaviour": "Instant"}
+                self.cell("pick", box, ("Button", tap), qlink, when=when)
+                return
         data = {"version": 4, "knobType": "ValueSlider", "textStyle": self.style(size, colour),
                 "dragOrientation": "Vertical", "handleName": "Data"}
         self.cell(pid, box, ("Knob", data), qlink, when=when)
+
+    def popup(self, which):
+        """The list `which`, drawn over the whole page while it is open: a tap sets the value (and the
+        plugin closes the list), CLOSE or a tap on the current value just closes it."""
+        pid, title = LISTS[which - 1]
+        names = self.skin.by_id[pid]["choices"]
+        cols = 2 if len(names) <= 8 else 4 if len(names) <= 16 else 5
+        rows = (len(names) + cols - 1) // cols
+        w, h = 1240 // cols, min(96, 480 // rows)
+        cells = [(20 + (i % cols) * w, 80 + (i // cols) * h, w - 8, h - 8) for i in range(len(names))]
+        close = (1060, 12, 200, 56)
+
+        back = Image.new("RGBA", (W, H), (14, 14, 18, 255))
+        d = ImageDraw.Draw(back)
+        d.text((24, 22), title, font=font(30), fill=TXT)
+        for (x, y, cw, ch), name in list(zip(cells, names)) + [(close, "CLOSE")]:
+            d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=HEAD)
+            centred(d, (x, y, cw, ch), name, 26 if cols < 5 else 21, TXT)
+        name = "list%d.png" % which
+        back.save(OUT / name)
+        is_open = self.skin.when("popup", which, len(LISTS) + 1)
+        self.image_at(name, (0, 0, W, H), is_open, under=False)
+        for i, ((x, y, cw, ch), text) in enumerate(zip(cells, names)):
+            lit = Image.new("RGBA", (cw, ch), TXT + (255,))
+            centred(ImageDraw.Draw(lit), (0, 0, cw, ch), text, 26 if cols < 5 else 21, (10, 10, 12))
+            picture = "list%d_%d.png" % (which, i)
+            lit.save(OUT / picture)
+            self.radio(pid, (x, y, cw, ch), i, len(names), picture, when=is_open)
+            # the value it already has sends no change, so this closes the list for it
+            self.radio("popup", (x, y, cw, ch), 0, len(LISTS) + 1,
+                       when=is_open + self.skin.when(pid, i, len(names)))
+        self.radio("popup", close, 0, len(LISTS) + 1, when=is_open)
 
     def radio(self, pid, box, step, steps, lit=None, when=None):
         """A tap sets `pid` to `step` of `steps`; `lit` is the picture drawn while it is there."""
