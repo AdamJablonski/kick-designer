@@ -23,7 +23,8 @@ const bus = lab.defaultBus();
 const pack = s => Array.from(lab.pack(spec, s, bus));
 
 const cases = [];
-for (const i of [0, 7, 23, 51, 88, 120, 160]) {
+const tine = presets.findIndex(p => p.patch.some(e => e.method === 'tine'));
+for (const i of [0, 7, 23, 51, 88, 120, 160, tine]) {
   const base = sound(presets[i]);
   const t = { ...base, patch: lab.transpose(spec, base.patch, 7, 1) };
   cases.push({ preset: i, op: 'transpose', note: 7, out: pack(t) });

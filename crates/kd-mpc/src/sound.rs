@@ -140,6 +140,18 @@ pub fn from_unit(p: &ParamSpec, u: f64) -> f64 {
     }
 }
 
+/// A modulated parameter value. Whether a tine has a damper (`release_ms` > 0) is kept: a variation or
+/// the mod knob may change how fast it damps, but must not turn a ringing drum into a held note.
+pub fn modulated(p: &ParamSpec, before: f64, after: f64) -> f64 {
+    if p.name != "release_ms" {
+        after
+    } else if before > 0.0 {
+        after.max(20.0)
+    } else {
+        0.0
+    }
+}
+
 /// The lab's random stream (web/src/util.ts `rng`, mulberry32).
 pub struct Rng(u32);
 impl Rng {
@@ -198,7 +210,8 @@ pub fn aphex_vary(spec: &Spec, s: &mut Sound, note: i32, a: &Aphex) {
             if x < 0.5 {
                 continue;
             }
-            e.params[k] = from_unit(sp, to_unit(sp, e.params[k]) + (y * 2.0 - 1.0) * d);
+            let v = from_unit(sp, to_unit(sp, e.params[k]) + (y * 2.0 - 1.0) * d);
+            e.params[k] = modulated(sp, e.params[k], v);
         }
         let (g, at) = (r.uniform(), r.uniform());
         e.gain *= ((g * 2.0 - 1.0) * d).exp2();
@@ -470,7 +483,8 @@ pub fn apply_mods(spec: &Spec, s: &mut Sound, mods: &[Mod; MODS], knob: f64) {
             t => {
                 let k = t as usize - 2;
                 if let Some(p) = spec.params(e.method as usize).get(k) {
-                    e.params[k] = from_unit(p, to_unit(p, e.params[k]) + d);
+                    let v = from_unit(p, to_unit(p, e.params[k]) + d);
+                    e.params[k] = modulated(p, e.params[k], v);
                 }
             }
         }
