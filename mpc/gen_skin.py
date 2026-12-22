@@ -357,6 +357,18 @@ class Page:
         centred(self.d, (x, y, half, h), caption, 17, DIM)
         self.value(pid, (x + half, y, w - half, h), size)
 
+    def dice(self, pid, box):
+        """A square button showing a die: a tap runs the random action `pid`."""
+        x, y, w, h = box
+        self.box(box, None, HEAD)
+        m = w // 6
+        self.d.rounded_rectangle([x + m, y + m, x + w - 1 - m, y + h - 1 - m], radius=m, fill=TXT)
+        r = max(2, w // 18)
+        for fx, fy in [(1, 1), (3, 1), (2, 2), (1, 3), (3, 3)]:
+            cx, cy = x + m + (w - 2 * m) * fx // 4, y + m + (h - 2 * m) * fy // 4
+            self.d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 24))
+        self.tap(pid, box)
+
     def switch(self, pid, box, qlink):
         """A large switch that reads OFF or ON."""
         x, y, w, h = box
@@ -419,7 +431,7 @@ def perform_page(s):
         ("BEATER", [("beater", "beater"), ("hardness", "hardness"), ("layer", "tick"), ("tone", "tone")],
          [("bprev", "PREV"), ("bnext", "NEXT")]),
         ("VARIATION", [("knob", "mod knob"), ("modmax", "range"), ("modcount", "rows"), ("wheel", "beater wheel")],
-         [("rndmods", "NEW MODS"), ("modsback", "BACK"), ("clrmods", "CLEAR")]),
+         [("modsback", "BACK"), ("clrmods", "CLEAR")]),
     ]
     width = 418
     for c, (title, rows, buttons) in enumerate(columns):
@@ -430,13 +442,18 @@ def perform_page(s):
             p.box((x, y, width, 86), None, tint(COL[c], 0.14))
             p.d.rectangle([x, y, x + 5, y + 83], fill=COL[c])
             p.d.text((x + 16, y + 8), name, font=font(19, False), fill=(205, 205, 212))
-            p.d.text((x + width - 26, y + 8), str(r + 1), font=font(17), fill=COL[c])
+            # the mod knob and beater wheel have a dice (new random table) square to their right
+            dice = {"knob": "rndmods", "wheel": "rndwheel"}.get(pid)
+            side = 84 if dice else 0
+            p.d.text((x + width - 26 - side, y + 8), str(r + 1), font=font(17), fill=COL[c])
             if s.by_id[pid]["kind"] == "bool":
                 p.switch(pid, (x + 130, y + 10, width - 170, 66), pid)
             else:
-                p.value(pid, (x + 130, y + 4, width - 170, 64), 56, qlink=pid)
+                p.value(pid, (x + 130, y + 4, width - 170 - side, 64), 56, qlink=pid)
             if s.by_id[pid]["kind"] in ("float", "int"):
-                p.bar(pid, (x + 16, y + 70, width - 34, 8), c)
+                p.bar(pid, (x + 16, y + 70, width - 34 - side, 8), c)
+            if dice:
+                p.dice(dice, (x + width - 82, y + 3, 80, 80))
         p.frame((x, 104, width, 344), [pid for pid, _ in rows])
         bw = width // len(buttons)
         for k, (pid, text) in enumerate(buttons):
@@ -593,13 +610,13 @@ def sound_page(s):
 
 def mod_page(s):
     p = s.page("MOD", 5)
-    for i, (pid, caption) in enumerate([("knob", "knob"), ("modcount", "count"), ("modmax", "range")]):
-        p.field(pid, (10 + i * 150, 4, 146, 40), caption, 28)
-    p.button("rndmods", (460, 4, 100, 40), "RAND", 17)
-    p.button("clrmods", (564, 4, 100, 40), "CLEAR", 17)
-    p.field("wheel", (674, 4, 160, 40), "wheel", 28)
-    p.field("wheelkinds", (838, 4, 146, 40), "kinds", 28)
-    p.button("rndwheel", (988, 4, 138, 40), "RAND WHEEL", 16)
+    for x, pid, caption in [(10, "knob", "knob"), (204, "modcount", "count"), (354, "modmax", "range")]:
+        p.field(pid, (x, 4, 146, 40), caption, 28)
+    p.dice("rndmods", (160, 4, 40, 40))
+    p.button("clrmods", (504, 4, 160, 40), "CLEAR", 17)
+    p.field("wheel", (674, 4, 146, 40), "wheel", 28)
+    p.field("wheelkinds", (868, 4, 146, 40), "kinds", 28)
+    p.dice("rndwheel", (824, 4, 40, 40))
     p.button("clrwheel", (1130, 4, 140, 40), "CLEAR WHEEL", 16)
     columns = [("#", 50), ("used", 58), ("elem", 62), ("target", 138), ("depth", 228), ("curve", 92)]
     for half in range(2):

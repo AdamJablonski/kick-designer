@@ -318,3 +318,36 @@ fn the_mod_knob_works_without_new_mods() {
     set(&mut k, Key::ModKnob, 1.0);
     assert!(hit(&mut k, 0) == turned);
 }
+
+#[test]
+fn a_new_sound_has_mods_that_are_silent_until_the_knob_turns() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 3.0);
+    assert_eq!(get(&k, Key::ModKnob), 0.0);
+    let stored = hit(&mut k, 0);
+    set(&mut k, Key::ClearMods, 1.0);
+    assert!(hit(&mut k, 0) == stored, "the table was heard at knob 0");
+    // the dice: each press makes another variation at the same knob position
+    set(&mut k, Key::ModKnob, 1.0);
+    let first = hit(&mut k, 0);
+    set(&mut k, Key::RandMods, 1.0);
+    let second = hit(&mut k, 0);
+    set(&mut k, Key::RandMods, 1.0);
+    assert!(first != stored && second != first && hit(&mut k, 0) != second);
+    // the next preset starts plain again
+    set(&mut k, Key::Preset, 3.0);
+    assert!(hit(&mut k, 0) == stored);
+}
+
+#[test]
+fn the_beater_wheel_is_silent_at_zero_and_heard_when_turned() {
+    let mut k = Instrument::new(SR);
+    set(&mut k, Key::Preset, 0.0);
+    let stored = hit(&mut k, 0);
+    let kind = get(&k, Key::BeaterKind);
+    set(&mut k, Key::WheelKnob, 1.0);
+    assert!(hit(&mut k, 0) != stored, "the wheel did nothing");
+    set(&mut k, Key::WheelKnob, 0.0);
+    assert!(hit(&mut k, 0) == stored);
+    assert_eq!(get(&k, Key::BeaterKind), kind, "the sound got a beater");
+}

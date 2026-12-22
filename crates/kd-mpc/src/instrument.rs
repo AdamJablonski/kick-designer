@@ -403,6 +403,7 @@ impl Instrument {
             self.state.reverb = r;
         }
         self.state.view.target_key = false;
+        self.fresh_mods();
         self.dirty = true;
     }
 
@@ -483,6 +484,32 @@ impl Instrument {
         );
     }
 
+    /// Every new sound comes with its own mod table and the knob at zero, so it sounds as stored
+    /// until the knob is turned. The old table stays reachable with "back".
+    fn fresh_mods(&mut self) {
+        if self.state.mods.iter().any(|m| m.used) {
+            self.remember_mods();
+        }
+        self.new_mods();
+        self.state.mod_knob = 0.0;
+        // the beater wheel likewise; at zero it adds no beater to the sound
+        self.new_wheel();
+        self.state.wheel_knob = 0.0;
+    }
+
+    fn new_wheel(&mut self) {
+        let seed = (self.rng.uniform() * 4e9) as u32;
+        self.state.wheel = random_wheel(self.state.view.wheel_kinds, self.state.view.mod_max, seed);
+    }
+
+    /// Like the mod knob: an empty table is filled as the wheel is turned.
+    fn turn_wheel(&mut self, v: f64) {
+        if v != 0.0 && self.state.wheel.n_kinds == 0 {
+            self.new_wheel();
+        }
+        self.state.wheel_knob = v;
+    }
+
     /// The knob only scales the mod table, so turning it with an empty table fills the table first.
     fn turn_mod_knob(&mut self, v: f64) {
         if v != 0.0 && self.state.mods.iter().all(|m| !m.used) {
@@ -514,6 +541,7 @@ impl Instrument {
             Key::Init => {
                 self.state.base = Sound::empty(&self.shared.spec);
                 self.state.view.target_key = false;
+                self.fresh_mods();
             }
             Key::Reroll => {
                 remember(&mut self.seeds, self.state.aphex.seed);
@@ -548,11 +576,7 @@ impl Instrument {
                 self.remember_mods();
                 self.state.mods = [Mod::default(); MODS];
             }
-            Key::RandWheel => {
-                let seed = (self.rng.uniform() * 4e9) as u32;
-                self.state.wheel =
-                    random_wheel(self.state.view.wheel_kinds, self.state.view.mod_max, seed);
-            }
+            Key::RandWheel => self.new_wheel(),
             Key::ClearWheel => self.state.wheel = Wheel::default(),
             Key::KitStore => {
                 let s = self.resolve(self.state.view.key, &Locks::NONE, false);
@@ -803,7 +827,7 @@ impl Instrument {
             Key::ModTarget => self.state.mods[self.state.view.mod_row].target = n as u8,
             Key::ModDepth => self.state.mods[self.state.view.mod_row].depth = v,
             Key::ModCurve => self.state.mods[self.state.view.mod_row].curve = n as u8,
-            Key::WheelKnob => self.state.wheel_knob = v,
+            Key::WheelKnob => self.turn_wheel(v),
             Key::WheelKinds => self.state.view.wheel_kinds = n,
             Key::KitOn => self.state.kit_on = on,
             Key::KitKey => self.state.view.key = v as i32,
@@ -942,7 +966,7 @@ impl Instrument {
                         self.state.mod_knob = u * 2.0 - 1.0
                     }
                     1 => self.turn_mod_knob(u * 2.0 - 1.0),
-                    2 => self.state.wheel_knob = u * 2.0 - 1.0,
+                    2 => self.turn_wheel(u * 2.0 - 1.0),
                     7 => self.state.master = u,
                     _ => return,
                 }

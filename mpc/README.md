@@ -41,7 +41,9 @@ For a parameter lock, pick the step in the p-locks row of STEPS, switch P-LOCK o
 on the other tabs.
 
 PERFORM is the first screen: Aphex, beater and variation each have a Q-Link column, with REROLL and
-NEW MODS, and BACK returns to the previous seed or mod table.
+dice beside the mod knob and beater wheel, and BACK returns to the previous seed or mod table.
+Every preset you load comes with a fresh random mod table and wheel table, with both knobs at zero,
+so it sounds as stored until you turn them.
 
 ## Presets
 
