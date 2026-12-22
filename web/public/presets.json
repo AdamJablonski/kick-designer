@@ -3774,7 +3774,7 @@
    }
   },
   {
-   "name": "Vogel \u00b7 FM grind kick",
+   "name": "Magpie \u00b7 FM grind kick",
    "group": "Minimal / FM altered",
    "inspiration": "Kick whose body is torn by an irrational-ratio modulator and drive",
    "master": 0.6,
@@ -3803,7 +3803,7 @@
    ]
   },
   {
-   "name": "Vogel \u00b7 clank",
+   "name": "Magpie \u00b7 clank",
    "group": "Minimal / FM altered",
    "inspiration": "Metallic FM clank: inharmonic 3.17 ratio, metal ball strike",
    "master": 0.7,
@@ -3838,7 +3838,7 @@
    }
   },
   {
-   "name": "Vogel \u00b7 feedback hat",
+   "name": "Magpie \u00b7 feedback hat",
    "group": "Minimal / FM altered",
    "inspiration": "Operator feedback at maximum turns FM into noise: a hi-hat",
    "master": 0.5,
@@ -3940,7 +3940,7 @@
    }
   },
   {
-   "name": "Vogel \u00b7 warped conga",
+   "name": "Magpie \u00b7 warped conga",
    "group": "Minimal / FM altered",
    "inspiration": "Conga skin bent by a sub-octave modulator",
    "master": 0.7,
@@ -4048,7 +4048,7 @@
    }
   },
   {
-   "name": "Vogel \u00b7 metal tom",
+   "name": "Magpie \u00b7 metal tom",
    "group": "Minimal / FM altered",
    "inspiration": "Tom with a 2.41 modulator and a plate resonance underneath",
    "master": 0.7,
@@ -4120,7 +4120,7 @@
   {
    "name": "Minimal \u00b7 dub perc",
    "group": "Minimal / FM altered",
-   "inspiration": "Soft FM blip thrown into a plate (Basic-Channel-ish chord-perc)",
+   "inspiration": "Soft FM blip thrown into a plate (dub style chord perc)",
    "master": 0.7,
    "patch": [
     {
@@ -4153,7 +4153,7 @@
    }
   },
   {
-   "name": "Vogel \u00b7 glitch zap",
+   "name": "Magpie \u00b7 glitch zap",
    "group": "Minimal / FM altered",
    "inspiration": "Laser dive through maximal index and feedback, plus a dispersion chirp",
    "master": 0.55,
@@ -7294,8 +7294,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 dry tick kick",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 dry tick kick",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Short, dry, almost pitchless kick: a tuned tick with a soft body",
    "master": 0.65,
    "patch": [
@@ -7323,8 +7323,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 tuned thud",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 tuned thud",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Round mid-low thud at a fixed pitch, as in a sparse minimal loop",
    "master": 0.65,
    "patch": [
@@ -7352,8 +7352,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 rubber pluck",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 rubber pluck",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Pitch-bent rubbery pluck with a quick fall",
    "master": 0.6,
    "patch": [
@@ -7384,8 +7384,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 click clave",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 click clave",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Tiny woody click with a metallic edge",
    "master": 0.55,
    "patch": [
@@ -7433,8 +7433,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 muted conga",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 muted conga",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Hand-damped low conga with a short tail",
    "master": 0.6,
    "patch": [
@@ -7476,8 +7476,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 dub chord stab hit",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 dub chord stab hit",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Soft pitched hit that sits in a dub chord rhythm",
    "master": 0.6,
    "patch": [
@@ -7505,8 +7505,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 pin drop hat",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 pin drop hat",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Very short bright tick used as a closed hat",
    "master": 0.5,
    "patch": [
@@ -7538,8 +7538,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 soft shaker",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 soft shaker",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Quiet noisy shaker-like hat with a soft attack",
    "master": 0.5,
    "patch": [
@@ -7571,8 +7571,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 rim tick",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 rim tick",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Dry rim shot, narrow and bright",
    "master": 0.55,
    "patch": [
@@ -7620,8 +7620,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 hollow box",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 hollow box",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Hollow wooden box tone, short and dry",
    "master": 0.6,
    "patch": [
@@ -7680,8 +7680,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 low blip",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 low blip",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Sub-heavy blip with almost no tail",
    "master": 0.7,
    "patch": [
@@ -7709,8 +7709,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 cold FM tom",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 cold FM tom",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Cold, digital tom with a small FM bite",
    "master": 0.6,
    "patch": [
@@ -7738,8 +7738,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 glassy ping",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 glassy ping",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Short glassy ping, tuned high",
    "master": 0.45,
    "patch": [
@@ -7767,8 +7767,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 dust hat",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 dust hat",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Open-ish dusty hat with a medium decay",
    "master": 0.5,
    "patch": [
@@ -7797,8 +7797,8 @@
    ]
   },
   {
-   "name": "Dudzic \u00b7 sub tick",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 sub tick",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "A sub body under a very short click: minimal pulse",
    "master": 0.7,
    "patch": [
@@ -7844,8 +7844,8 @@
    }
   },
   {
-   "name": "Dudzic \u00b7 off-grid blip",
-   "group": "Inspired \u00b7 Dudzic minimal",
+   "name": "Lantern \u00b7 off-grid blip",
+   "group": "Inspired \u00b7 Lantern minimal",
    "inspiration": "Slightly detuned blip with a small bend, for offbeat accents",
    "master": 0.6,
    "patch": [
@@ -7873,8 +7873,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 raw acid kick",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 raw acid kick",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Punchy kick with a gritty, driven body",
    "master": 0.55,
    "patch": [
@@ -7906,8 +7906,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 squelch zap",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 squelch zap",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Resonant, squelchy downward zap with high FM index",
    "master": 0.5,
    "patch": [
@@ -7942,8 +7942,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 wobbly bass hit",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 wobbly bass hit",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Bass note with a wobble from feedback FM",
    "master": 0.55,
    "patch": [
@@ -7974,8 +7974,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 filthy stab",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 filthy stab",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Short harsh stab with a bit-crushed top",
    "master": 0.5,
    "patch": [
@@ -8010,8 +8010,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 pitch drop kick",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 pitch drop kick",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Fast pitch dive from high to low with a long sine tail",
    "master": 0.6,
    "patch": [
@@ -8039,8 +8039,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 gritty snare",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 gritty snare",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Noise-driven snare-like hit with a short shell tone",
    "master": 0.5,
    "patch": [
@@ -8087,8 +8087,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 rave hoover",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 rave hoover",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Broken, detuned stab with fast pitch bend",
    "master": 0.45,
    "patch": [
@@ -8120,8 +8120,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 dirty sub",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 dirty sub",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Overdriven sub that distorts the second harmonic",
    "master": 0.5,
    "patch": [
@@ -8153,8 +8153,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 broken clap",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 broken clap",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Rough clap-like burst, noisy and short",
    "master": 0.5,
    "patch": [
@@ -8205,8 +8205,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 acid ping",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 acid ping",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Resonant ping with a quick pitch slide, like a plucked acid note",
    "master": 0.5,
    "patch": [
@@ -8237,8 +8237,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 metal tom",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 metal tom",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Tom with a nasty metallic ring",
    "master": 0.55,
    "patch": [
@@ -8283,8 +8283,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 bleep cannon",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 bleep cannon",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "High-to-low bleep with a hard click",
    "master": 0.5,
    "patch": [
@@ -8312,8 +8312,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 crushed hat",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 crushed hat",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Hat bitcrushed into a harsh fizz",
    "master": 0.45,
    "patch": [
@@ -8349,8 +8349,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 rubber bass",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 rubber bass",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Soft, slapped rubber bass thump",
    "master": 0.6,
    "patch": [
@@ -8374,8 +8374,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 sweep stab",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 sweep stab",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Rising-feel stab with a slow FM sweep",
    "master": 0.5,
    "patch": [
@@ -8403,8 +8403,8 @@
    ]
   },
   {
-   "name": "Landstrumm \u00b7 scrap kick",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 scrap kick",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Kick with scrapy FM noise riding on top",
    "master": 0.55,
    "patch": [
@@ -8453,8 +8453,8 @@
    }
   },
   {
-   "name": "Landstrumm \u00b7 gate stab",
-   "group": "Inspired \u00b7 Landstrumm raw",
+   "name": "Nettle \u00b7 gate stab",
+   "group": "Inspired \u00b7 Nettle raw",
    "inspiration": "Chord-like stab cut short as if by a gate",
    "master": 0.5,
    "patch": [
@@ -8506,8 +8506,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 hard punch kick",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 hard punch kick",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Short, hard kick with a pitch-dive punch and a clipped tail",
    "master": 0.5,
    "patch": [
@@ -8539,8 +8539,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 folded sub",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 folded sub",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Long sub folded into odd harmonics",
    "master": 0.45,
    "patch": [
@@ -8572,8 +8572,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 machine stamp",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 machine stamp",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Mechanical press thud with a dull metallic clank",
    "master": 0.5,
    "patch": [
@@ -8618,8 +8618,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 concrete clank",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 concrete clank",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Heavy, dull clank like steel on concrete",
    "master": 0.5,
    "patch": [
@@ -8664,8 +8664,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 noise burst",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 noise burst",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Hard noise burst, like a closed industrial hat",
    "master": 0.45,
    "patch": [
@@ -8697,8 +8697,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 rotor hat",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 rotor hat",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Open hat with a rotating, metallic edge",
    "master": 0.45,
    "patch": [
@@ -8727,8 +8727,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 pipe hit",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 pipe hit",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Steel pipe hit with a long ring",
    "master": 0.5,
    "patch": [
@@ -8790,8 +8790,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 drone tom",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 drone tom",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Low tom with a long resonant drone",
    "master": 0.5,
    "patch": [
@@ -8819,8 +8819,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 wall kick",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 wall kick",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Wide, long kick with a distorted tail, for a wall-of-sound low end",
    "master": 0.45,
    "patch": [
@@ -8869,8 +8869,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 rail clang",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 rail clang",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Piercing clang with an inharmonic ring",
    "master": 0.45,
    "patch": [
@@ -8897,8 +8897,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 static snap",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 static snap",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Short static snap used as a snare replacement",
    "master": 0.45,
    "patch": [
@@ -8948,8 +8948,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 compressor kick",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 compressor kick",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Boomy kick that sounds squashed, with a flat decay",
    "master": 0.5,
    "patch": [
@@ -8981,8 +8981,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 bolt gun",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 bolt gun",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Sharp impact with a falling metallic tail",
    "master": 0.45,
    "patch": [
@@ -9033,8 +9033,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 boiler thump",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 boiler thump",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Hollow, resonant thump from a big metal tank",
    "master": 0.5,
    "patch": [
@@ -9093,8 +9093,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 fold perc",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 fold perc",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Short percussive hit with heavy wavefolding",
    "master": 0.45,
    "patch": [
@@ -9129,8 +9129,8 @@
    }
   },
   {
-   "name": "Surgeon \u00b7 tape hiss hat",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 tape hiss hat",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Long hissing hat with a slow decay",
    "master": 0.4,
    "patch": [
@@ -9159,8 +9159,8 @@
    ]
   },
   {
-   "name": "Surgeon \u00b7 dead room tom",
-   "group": "Inspired \u00b7 Surgeon industrial",
+   "name": "Basalt \u00b7 dead room tom",
+   "group": "Inspired \u00b7 Basalt industrial",
    "inspiration": "Dead, damp tom with only a short ring",
    "master": 0.55,
    "patch": [
@@ -9202,6 +9202,2664 @@
    ],
    "reverb": {
     "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 dust kick",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Muffled, sampled sounding break kick with a grainy top",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 420,
+     "attack_ms": 0.0,
+     "params": [
+      54,
+      2.6,
+      15,
+      0.34,
+      0.25,
+      2200,
+      6,
+      2.4
+     ],
+     "shape": {
+      "kind": "decimate",
+      "amount": 0.25
+     }
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 240,
+     "attack_ms": 0.0,
+     "params": [
+      96,
+      0.05,
+      40.0,
+      0.2,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.2,
+      0.15,
+      0.12,
+      0.1,
+      0.08,
+      0.06,
+      0.8,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.5,
+    "mix": 0.06,
+    "damp": 0.7
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 swamp sub",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Very deep sub that swells in and bends down slowly",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 8.0,
+     "params": [
+      38,
+      0.012,
+      45,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 1500,
+     "attack_ms": 12.0,
+     "params": [
+      33,
+      1.4,
+      70,
+      1.4,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 brush snare",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Brushed jazz snare with a loose shell",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 380,
+     "attack_ms": 4.0,
+     "params": [
+      1400,
+      3.0,
+      1.0,
+      0.24,
+      0.6,
+      0.2,
+      0.3,
+      0.4,
+      0.05,
+      12,
+      1.4,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.5,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      188,
+      0.03,
+      40.0,
+      0.1,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.18,
+      0.14,
+      0.11,
+      0.09,
+      0.07,
+      0.05,
+      0.8,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.9,
+    "mix": 0.1,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "brush",
+    "hardness": 0.4,
+    "layer": 0.5,
+    "tone": 0.9
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 crushed snare",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Hard chopped snare, bit crushed and short",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 240,
+     "attack_ms": 0.0,
+     "params": [
+      1900,
+      3.0,
+      0.9,
+      0.17,
+      0.7,
+      0.6,
+      0.05,
+      2.0,
+      0.4,
+      4,
+      3.2,
+      0.0
+     ],
+     "shape": {
+      "kind": "crush",
+      "amount": 0.45
+     }
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 180,
+     "attack_ms": 0.0,
+     "params": [
+      196,
+      2.0,
+      10,
+      0.13,
+      0.1,
+      2828.42712474619,
+      4.47213595499958,
+      2.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.4,
+    "mix": 0.05,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 ghost tap",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Very quiet ghost note for filling a break",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.55,
+     "delay_ms": 0.0,
+     "dur_ms": 160,
+     "attack_ms": 0.0,
+     "params": [
+      230,
+      0.02,
+      40.0,
+      0.15,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.1,
+      0.08,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.7,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.1
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      3200,
+      2.0,
+      1.0,
+      0.07,
+      0.8,
+      0.2,
+      0.0,
+      0.5,
+      0.0,
+      5.477225575051661,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.6,
+    "mix": 0.07,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 rim splinter",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Sharp dry rim with a splintery resonance",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 260,
+     "attack_ms": 0.0,
+     "params": [
+      840,
+      1.47,
+      2.09,
+      2.83,
+      3.9,
+      4.7,
+      6.2,
+      8.1,
+      0.09,
+      0.07,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.02,
+      0.02,
+      1.0,
+      0.8,
+      0.6,
+      0.5,
+      0.4,
+      0.3,
+      0.2,
+      0.2,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.5,
+    "mix": 0.08,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.8,
+    "layer": 0.7,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 upright walk",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Woody double bass note for dark walking lines",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 2.0,
+     "params": [
+      49,
+      1.04,
+      22,
+      0.8,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.4
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.6,
+     "delay_ms": 0.0,
+     "dur_ms": 1300,
+     "attack_ms": 0.0,
+     "params": [
+      49,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      0.8,
+      0.6400000000000001,
+      0.52,
+      0.4,
+      0.32000000000000006,
+      0.256,
+      0.2,
+      0.16000000000000003,
+      0.6,
+      0.45,
+      0.35,
+      0.25,
+      0.2,
+      0.14,
+      0.1,
+      0.07,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.9,
+    "mix": 0.06,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.5,
+    "layer": 0.35,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 bowed bass",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Slow bowed low string with a rising edge",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 120.0,
+     "params": [
+      49,
+      1.0,
+      40,
+      1.8,
+      1.0,
+      3.5,
+      400,
+      0.55,
+      0.0,
+      4.47213595499958,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 200.0,
+     "params": [
+      49.4,
+      1.0,
+      40,
+      1.8,
+      2.0,
+      1.5,
+      400,
+      0.3,
+      0.0,
+      4.47213595499958,
+      1.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 2.4,
+    "mix": 0.1,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 vinyl crackle",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Sparse crackle and pops, like a dusty record",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2500,
+     "attack_ms": 0.0,
+     "params": [
+      38,
+      1.0,
+      1.0,
+      2600,
+      2.6,
+      0.005,
+      1.0,
+      3.5,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 insect swarm",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Fast irregular chittering, wide in stereo",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      120,
+      1.002,
+      0.85,
+      4200,
+      0.8,
+      0.007,
+      0.7,
+      2.0,
+      2.0
+     ],
+     "width": 1.0
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 0.9,
+    "mix": 0.08,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 chain shaker",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Loose chain used as a shaker",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      170,
+      0.97,
+      0.9,
+      3000,
+      1.6,
+      0.012,
+      0.6,
+      0.35,
+      2.2
+     ],
+     "width": 0.6
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.5,
+    "mix": 0.06,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 noir ride",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Smoky jazz ride with a long soft wash",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2200,
+     "attack_ms": 0.0,
+     "params": [
+      620,
+      3.6,
+      0.55,
+      1.6,
+      0.8,
+      0.3,
+      0.3,
+      1.2,
+      0.15,
+      3,
+      1.1,
+      0.35
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 2.0,
+    "mix": 0.08,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 broken hat",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Short gritty hat that sounds resampled",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      4800,
+      2.0,
+      0.95,
+      0.11,
+      0.3,
+      0.6,
+      0.0,
+      1.5,
+      0.2,
+      2,
+      2.8,
+      0.0
+     ],
+     "shape": {
+      "kind": "decimate",
+      "amount": 0.45
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 reverse swell",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Slow swell that cuts off, like a reversed cymbal",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 850.0,
+     "params": [
+      1600,
+      3.4,
+      0.8,
+      2.5,
+      0.1,
+      0.5,
+      0.9,
+      0.0,
+      0.0,
+      5.477225575051661,
+      1.8,
+      0.0
+     ],
+     "width": 0.8
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 jungle tom",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Low hand drum with a bending head",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      84,
+      0.2,
+      80,
+      0.3,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.55,
+      0.35,
+      0.28,
+      0.2,
+      0.15,
+      0.1,
+      1.0,
+      0.7,
+      0.5,
+      0.35,
+      0.25,
+      0.15
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 0.45,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      84,
+      0.03,
+      45,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.1,
+    "mix": 0.12,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 bongo chop",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Tight high hand drum for fast fills",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 260,
+     "attack_ms": 0.0,
+     "params": [
+      340,
+      0.08,
+      20,
+      0.4,
+      4.47213595499958,
+      1.59,
+      2.14,
+      2.3,
+      2.65,
+      2.92,
+      0.14,
+      0.1,
+      0.08,
+      0.06,
+      0.05,
+      0.04,
+      1.0,
+      0.6,
+      0.45,
+      0.3,
+      0.2,
+      0.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.6,
+    "mix": 0.1,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 cello stab",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Dissonant string stab from an old film",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "attack_ms": 18.0,
+     "params": [
+      146.8,
+      1.0,
+      10,
+      0.55,
+      1.0,
+      4.0,
+      300,
+      0.4,
+      0.0,
+      4.47213595499958,
+      1.6
+     ],
+     "pan": -0.4
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "attack_ms": 25.0,
+     "params": [
+      155.6,
+      1.0,
+      10,
+      0.55,
+      1.0,
+      3.5,
+      300,
+      0.4,
+      0.0,
+      4.47213595499958,
+      1.6
+     ],
+     "pan": 0.4
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.0,
+    "mix": 0.2,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 vibes drop",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Vibraphone bar with a long glassy ring",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2400,
+     "attack_ms": 0.0,
+     "params": [
+      392,
+      4.0,
+      9.9,
+      2.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.9,
+      0.9,
+      0.3,
+      0.2,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      1.0,
+      0.45,
+      0.2,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 2.2,
+    "mix": 0.18,
+    "damp": 0.35
+   },
+   "beater": {
+    "kind": "felt",
+    "hardness": 0.6,
+    "layer": 0.15,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 prowl drone",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Low uneasy drone that sits under a beat",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm4",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2400,
+     "attack_ms": 200.0,
+     "params": [
+      41,
+      1.0,
+      40,
+      1.8,
+      2,
+      1.01,
+      1.5,
+      2.01,
+      2.5,
+      1.5,
+      1.0,
+      1000,
+      1000,
+      1000,
+      0.3,
+      0.0,
+      4.47213595499958,
+      2.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.5,
+    "mix": 0.15,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 scrape",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Metal scraped slowly in a big empty space",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      190,
+      0.996,
+      0.35,
+      900,
+      0.4,
+      0.03,
+      0.4,
+      1.3,
+      3.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 90.0,
+     "params": [
+      620,
+      1.3,
+      80,
+      1.2,
+      2.76,
+      5.0,
+      400,
+      0.7,
+      0.0,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.0,
+    "mix": 0.22,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 thunder hit",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Huge cinematic low impact",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      42,
+      0.014,
+      60,
+      0.45,
+      1200,
+      15,
+      3.2
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      220,
+      2.5,
+      1.0,
+      1.0,
+      1.2,
+      0.3,
+      0.3,
+      0.5,
+      0.3,
+      20,
+      2.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.5,
+    "mix": 0.2,
+    "damp": 0.7
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 wet clap",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Smeared clap with a damp room tail",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      1100,
+      2.2,
+      1.0,
+      0.12,
+      0.6,
+      0.4,
+      0.0,
+      1.5,
+      0.4,
+      8,
+      2.4,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.8,
+     "delay_ms": 14,
+     "dur_ms": 320,
+     "attack_ms": 0.0,
+     "params": [
+      1300,
+      2.2,
+      1.0,
+      0.2,
+      0.6,
+      0.4,
+      0.0,
+      1.0,
+      0.4,
+      8,
+      2.4,
+      0.0
+     ],
+     "width": 0.8
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 1.3,
+    "mix": 0.22,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 drip",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Single water drop in a cave",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 220,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      420,
+      3,
+      0.08,
+      0.0,
+      1,
+      0.0,
+      4.47213595499958,
+      0.6,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.4,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      1150,
+      1.6,
+      2.2,
+      3.0,
+      4.1,
+      5.3,
+      6.6,
+      8.0,
+      0.25,
+      0.12,
+      0.09,
+      0.07,
+      0.05,
+      0.04,
+      0.03,
+      0.02,
+      1.0,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.05,
+      0.05,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.2,
+    "mix": 0.3,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 growl bass",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Snarling low bass with a moving edge",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 900,
+     "attack_ms": 0.0,
+     "params": [
+      44,
+      1.3,
+      40,
+      0.8,
+      0.5,
+      5.0,
+      250,
+      0.45,
+      0.05,
+      4.47213595499958,
+      2.8
+     ],
+     "shape": {
+      "kind": "fold",
+      "amount": 0.35
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 tabla bend",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Tuned skin that swoops upward in feel",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      150,
+      0.25,
+      160,
+      0.25,
+      4.47213595499958,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      0.45,
+      0.35,
+      0.25,
+      0.18,
+      0.12,
+      0.08,
+      1.0,
+      0.8,
+      0.55,
+      0.35,
+      0.2,
+      0.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.8,
+    "mix": 0.09,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 bell ghost",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Faint detuned bell haunting the offbeats",
+   "master": 0.35,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1600,
+     "attack_ms": 6.0,
+     "params": [
+      523,
+      1.0,
+      10,
+      1.2,
+      3.5,
+      2.0,
+      400,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.8
+     ],
+     "width": 0.7
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 4.0,
+    "mix": 0.3,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 splash chop",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Choked cymbal cut short as from a sample",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 260,
+     "attack_ms": 0.0,
+     "params": [
+      2800,
+      3.0,
+      0.8,
+      0.5,
+      0.3,
+      0.5,
+      0.5,
+      1.5,
+      0.2,
+      3,
+      2.2,
+      0.0
+     ],
+     "shape": {
+      "kind": "crush",
+      "amount": 0.2
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.5,
+    "mix": 0.06,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 door knock",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Hollow wooden knock",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 240,
+     "attack_ms": 0.0,
+     "params": [
+      128,
+      0.0,
+      40.0,
+      0.35,
+      4.47213595499958,
+      1.7,
+      2.6,
+      3.4,
+      4.3,
+      4.9,
+      0.1,
+      0.07,
+      0.05,
+      0.04,
+      0.03,
+      0.03,
+      1.0,
+      0.8,
+      0.55,
+      0.4,
+      0.25,
+      0.15
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.14,
+    "damp": 0.5
+   },
+   "beater": {
+    "kind": "wood stick",
+    "hardness": 0.3,
+    "layer": 0.45,
+    "tone": 0.8
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 tape thud",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Saturated, dull thud like overloaded tape",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 3.0,
+     "params": [
+      58,
+      1.9,
+      24,
+      0.32,
+      0.12,
+      1100,
+      14,
+      4.5
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.5
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Mangrove \u00b7 midnight kick",
+   "group": "Inspired \u00b7 Mangrove breaks",
+   "inspiration": "Heavy, warm break kick with a long low tail",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 800,
+     "attack_ms": 0.0,
+     "params": [
+      43,
+      3.4,
+      18,
+      0.7,
+      0.2,
+      1800,
+      5,
+      2.6
+     ],
+     "shape": {
+      "kind": "asym",
+      "amount": 0.3
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.05,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 motor kick",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Clean, even electronic kick for a steady machine pulse",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 360,
+     "attack_ms": 0.0,
+     "params": [
+      52,
+      2.8,
+      12,
+      0.3,
+      0.12,
+      3000,
+      2,
+      0.9
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 pocket kick",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Small toy drum machine kick",
+   "master": 0.7,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      78,
+      2.2,
+      8,
+      0.13,
+      0.25,
+      4500,
+      1.5,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 autobuild kick",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Rounder kick with a short electronic knock",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "duffing",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 400,
+     "attack_ms": 0.0,
+     "params": [
+      56,
+      0.05,
+      22,
+      0.2,
+      2000,
+      2,
+      1.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 foil snare",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Thin electronic noise snare",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 240,
+     "attack_ms": 0.0,
+     "params": [
+      2400,
+      2.4,
+      1.0,
+      0.15,
+      0.4,
+      0.3,
+      0.0,
+      1.0,
+      0.1,
+      3,
+      1.2,
+      0.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 120,
+     "attack_ms": 0.0,
+     "params": [
+      240,
+      1.3,
+      8,
+      0.08,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 0.8,
+    "mix": 0.1,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 zap snare",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Snare made of a fast falling zap and hiss",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 180,
+     "attack_ms": 0.0,
+     "params": [
+      170,
+      8.0,
+      12,
+      0.12,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 0.55,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      3600,
+      1.8,
+      1.0,
+      0.12,
+      0.3,
+      0.2,
+      0.0,
+      0.5,
+      0.0,
+      5.477225575051661,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 0.9,
+    "mix": 0.12,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 tick hat",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Tiny precise closed hat",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 90,
+     "attack_ms": 0.0,
+     "params": [
+      7000,
+      1.4,
+      1.0,
+      0.045,
+      0.2,
+      0.3,
+      0.0,
+      1.0,
+      0.0,
+      5.477225575051661,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 hiss hat",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Open electronic hat of filtered noise",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      6200,
+      1.6,
+      1.0,
+      0.42,
+      0.2,
+      0.2,
+      0.1,
+      0.3,
+      0.0,
+      5.477225575051661,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 steam piston",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Pumping burst of air with a soft attack",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "hat",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 360,
+     "attack_ms": 45.0,
+     "params": [
+      2000,
+      3.0,
+      1.0,
+      0.2,
+      0.5,
+      0.1,
+      0.2,
+      0.0,
+      0.0,
+      5.477225575051661,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 0.7,
+    "mix": 0.07,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 rail joint",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Two knocks of wheels over a rail gap",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      160,
+      0.0,
+      40.0,
+      0.4,
+      4.47213595499958,
+      1.6,
+      2.4,
+      3.3,
+      4.1,
+      4.8,
+      0.08,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.03,
+      1.0,
+      0.7,
+      0.5,
+      0.4,
+      0.2,
+      0.1
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "modal",
+     "gain": 0.8,
+     "delay_ms": 95,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      142,
+      0.0,
+      40.0,
+      0.4,
+      4.47213595499958,
+      1.6,
+      2.4,
+      3.3,
+      4.1,
+      4.8,
+      0.08,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.03,
+      1.0,
+      0.7,
+      0.5,
+      0.4,
+      0.2,
+      0.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.6,
+    "mix": 0.09,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 express clank",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Metal coupling clank from a passing train",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 420,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      1.0,
+      4,
+      0.28,
+      0.55,
+      700,
+      7000,
+      0.2,
+      2,
+      1.4
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.1,
+    "mix": 0.14,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 signal bell",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Clear level crossing bell",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 0.0,
+     "params": [
+      880,
+      1.0,
+      10,
+      0.9,
+      2.76,
+      2.0,
+      400,
+      0.0,
+      0.05,
+      1,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.4,
+    "mix": 0.14,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 pure ping",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Single clean sine ping",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      420,
+      1.0,
+      5,
+      0.35,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.2,
+    "mix": 0.12,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 blip low",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Short low computer blip",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 130,
+     "attack_ms": 0.0,
+     "params": [
+      220,
+      1.0,
+      4,
+      0.09,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      2.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 blip high",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Short high computer blip",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 110,
+     "attack_ms": 0.0,
+     "params": [
+      1100,
+      1.0,
+      3,
+      0.08,
+      2.0,
+      0.6,
+      40,
+      0.0,
+      0.0,
+      4.47213595499958,
+      0.7
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 calculator beep",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Square edged beep like a pocket calculator",
+   "master": 0.35,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 160,
+     "attack_ms": 1.0,
+     "params": [
+      660,
+      1.0,
+      3,
+      1.0,
+      2.0,
+      1.4,
+      400,
+      0.0,
+      0.0,
+      4.47213595499958,
+      3.5
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 laser tom",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Sweeping electronic tom",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      130,
+      4.0,
+      40,
+      0.35,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      0.8
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.0,
+    "mix": 0.12,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 laser tom low",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Lower sweeping electronic tom",
+   "master": 0.65,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 600,
+     "attack_ms": 0.0,
+     "params": [
+      82,
+      4.0,
+      48,
+      0.42,
+      0.05,
+      2828.42712474619,
+      4.47213595499958,
+      0.9
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.0,
+    "mix": 0.12,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 photon zap",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Very fast downward zap",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 160,
+     "attack_ms": 0.0,
+     "params": [
+      90,
+      8.0,
+      18,
+      0.14,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 geiger tick",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Sparse clicks of a radiation counter",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 2000,
+     "attack_ms": 0.0,
+     "params": [
+      14,
+      1.04,
+      0.9,
+      3200,
+      0.1,
+      0.004,
+      0.1,
+      4.0,
+      1.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 relay chatter",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Fast relay switching",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 260,
+     "attack_ms": 0.0,
+     "params": [
+      65,
+      1.0,
+      0.15,
+      1800,
+      0.6,
+      0.006,
+      0.2,
+      0.3,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.3,
+    "mix": 0.05,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 turbine spin",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Ticking that speeds up into a whir",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      8,
+      1.08,
+      0.0,
+      1200,
+      0.05,
+      0.02,
+      0.0,
+      3.0,
+      1.2
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 0.8,
+    "mix": 0.08,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 radio burst",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Burst of shortwave interference",
+   "master": 0.35,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 380,
+     "attack_ms": 0.0,
+     "params": [
+      730,
+      1.0,
+      10,
+      0.6,
+      7.3,
+      9.0,
+      400,
+      0.9,
+      0.0,
+      4.47213595499958,
+      1.4
+     ],
+     "shape": {
+      "kind": "decimate",
+      "amount": 0.5
+     }
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 robot voice",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Buzzing vocoder like tone",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 520,
+     "attack_ms": 8.0,
+     "params": [
+      110,
+      1.0,
+      10,
+      0.8,
+      1.0,
+      3.0,
+      400,
+      0.6,
+      0.0,
+      4.47213595499958,
+      1.8
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 0.35,
+     "delay_ms": 0.0,
+     "dur_ms": 520,
+     "attack_ms": 0.0,
+     "params": [
+      550,
+      2.0,
+      4.5,
+      6.2,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.4,
+      0.3,
+      0.2,
+      0.15,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.8,
+      0.6,
+      0.4,
+      0.2,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 synth bass pulse",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Tight sequenced bass note",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 280,
+     "attack_ms": 0.0,
+     "params": [
+      55,
+      1.0,
+      5,
+      0.22,
+      2.0,
+      2.2,
+      70,
+      0.1,
+      0.05,
+      1.5,
+      1.6
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 neon chime",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Bright two note chime",
+   "master": 0.5,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      392,
+      1.0,
+      5,
+      0.6,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.6
+     ],
+     "pan": -0.3
+    },
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 0.8,
+     "delay_ms": 130,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      311,
+      1.0,
+      5,
+      0.6,
+      0.0,
+      2828.42712474619,
+      4.47213595499958,
+      0.6
+     ],
+     "pan": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "plate",
+    "time": 1.8,
+    "mix": 0.16,
+    "damp": 0.35
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 factory stamp",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Regular press stamp on a production line",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "osc",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      66,
+      2.0,
+      8,
+      0.18,
+      0.3,
+      1500,
+      4,
+      2.0
+     ]
+    },
+    {
+     "enabled": true,
+     "method": "metal",
+     "gain": 0.3,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      260,
+      1.0,
+      4,
+      0.16,
+      0.7,
+      800,
+      6000,
+      0.2,
+      2,
+      1.4
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.7,
+    "mix": 0.1,
+    "damp": 0.5
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 pylon hum",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Steady mains hum note",
+   "master": 0.45,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "fm",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1200,
+     "attack_ms": 25.0,
+     "params": [
+      50,
+      1.0,
+      10,
+      1.6,
+      2.0,
+      1.6,
+      400,
+      0.25,
+      0.0,
+      4.47213595499958,
+      2.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 clockwork",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Dry mechanical tick tock",
+   "master": 0.6,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "reson",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      2100,
+      1.3,
+      1.9,
+      2.6,
+      3.1,
+      1.0,
+      1.0,
+      1.0,
+      0.03,
+      0.025,
+      0.02,
+      0.02,
+      0.02,
+      0.02,
+      0.02,
+      0.02,
+      1.0,
+      0.7,
+      0.5,
+      0.3,
+      0.2,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   },
+   "beater": {
+    "kind": "plastic",
+    "hardness": 0.7,
+    "layer": 0.3,
+    "tone": 1.0
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 satellite",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Gliding tone that drifts away",
+   "master": 0.4,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "cycle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1400,
+     "attack_ms": 0.0,
+     "params": [
+      900,
+      300,
+      20,
+      1.1,
+      0.0,
+      2,
+      0.0,
+      4.47213595499958,
+      0.6,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "hall",
+    "time": 3.0,
+    "mix": 0.2,
+    "damp": 0.45
+   }
+  },
+  {
+   "name": "Dynamo \u00b7 pedal cyclist",
+   "group": "Inspired \u00b7 Dynamo machines",
+   "inspiration": "Freewheel ticking that slows to a stop",
+   "master": 0.55,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "rattle",
+     "gain": 1.0,
+     "delay_ms": 0.0,
+     "dur_ms": 1800,
+     "attack_ms": 0.0,
+     "params": [
+      24,
+      0.94,
+      0.05,
+      4000,
+      0.1,
+      0.008,
+      0.1,
+      2.5,
+      1.1
+     ]
+    }
+   ],
+   "reverb": {
+    "kind": "room",
+    "time": 0.5,
+    "mix": 0.06,
+    "damp": 0.5
    }
   }
  ]
