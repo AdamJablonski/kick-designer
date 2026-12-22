@@ -177,6 +177,10 @@ fn table_cells_and_lanes_edit_their_own_row() {
     });
     set(&mut k, Key::Element, 3.0);
     assert_eq!(get(&k, Key::Gain), 1.5);
+    set(&mut k, Key::El(4, ElField::Pan), 0.5);
+    assert_eq!(get(&k, Key::Element), 5.0);
+    set(&mut k, Key::StepCell(2, StepField::Ratchet), 3.0);
+    assert_eq!(get(&k, Key::LaneSel), 4.0);
 
     // the Q-Links turn the selected lane
     set(&mut k, Key::LaneSel, 1.0); // note

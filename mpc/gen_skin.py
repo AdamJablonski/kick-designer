@@ -265,41 +265,57 @@ class Page:
         p = self.skin.by_id[pid]
         if p["kind"] in ("choice", "bool"):
             self.skin.used_choices.add(pid)
-        data = {
-            "version": 1,
-            "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": float(size)},
-                          "colour": argb(colour), "justification": "horizontallyCentred verticallyCentred", "case": "Original"},
-            "type": "Value",
-            "handleName": "Data",
-        }
+        data = {"version": 1, "textStyle": self.style(size, colour), "type": "Value", "handleName": "Data"}
         self.children.append(entry("value", "Label", data, box, self.skin.handle(pid), when=when))
 
-    def touch(self, pid, box, qlink=None, when=None):
-        """An invisible area over a cell: a tap picks the Q-Link column of `qlink`; a bool flips,
-        anything else opens its list or bar on a double tap."""
-        p = self.skin.by_id[pid]
-        actions = []
-        if qlink:
-            actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
-        if p["kind"] == "bool":
-            actions.append(action("Mouse Down", "Toggle Switch", "Data"))
-            actions.append(action("Enter Pressed", "Toggle Switch", "Data"))
-        else:
-            over = "menu" if p["kind"] == "choice" else "bar"
-            if p["kind"] == "choice":
-                self.skin.used_choices.add(pid)
-            actions.append(action("Double Click", "Show Overlay", "Data", over))
-            actions.append(action("Enter Pressed", "Show Overlay", "Data", over))
-        x, y, w, h = box
+    def style(self, size, colour):
+        return {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": float(size)},
+                "colour": argb(colour), "justification": "horizontallyCentred verticallyCentred", "case": "Original"}
+
+    def cell(self, pid, box, widget, qlink=None, menu=False, when=None):
+        """A control filling `box`, with `widget` (kind, data) under the finger or mouse. Touching it also
+        picks the Q-Link column of `qlink`; `menu` opens the list of choices on one tap."""
+        _, _, w, h = box
         ring = entry("focus", "Focus", {"version": 1, "backgroundColour": "19ffffff", "outlineColour": "ffffffff",
                                         "backgroundInset": 2.0, "outlineThickness": 2.0}, (0, 0, w, h))
         ring["bounds"]["whenVisible"] = "WhenFocussed"
-        name = self.skin.define(component(actions, [ring]))
+        children = [ring]  # first, so that it never takes the taps
+        if widget:
+            children.append(entry("control", widget[0], widget[1], (0, 0, w, h)))
+        actions = []
+        if qlink:
+            actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
+        if menu:
+            actions.append(action("Mouse Down", "Show Overlay", "Data", "menu"))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", "menu"))
+        elif widget and widget[0] == "Knob":
+            actions.append(action("Double Click", "Show Overlay", "Data", "bar"))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", "bar"))
+        name = self.skin.define(component(actions, children))
         self.children.append(entry("cell", name, {"version": 1, "handleName": "Data"}, box, self.skin.handle(pid), "Yes", when))
 
-    def value(self, pid, box, size=24, qlink=None, colour=TXT):
-        self.label(pid, box, size, colour)
-        self.touch(pid, box, qlink)
+    def tap(self, pid, box, qlink=None):
+        """An invisible button: a tap or click flips a switch (and runs a momentary action)."""
+        data = {"version": 2, "onImage": "hit_area.png", "offImage": "hit_area.png", "buttonId": 1,
+                "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}
+        self.skin.used_choices.add(pid)
+        self.cell(pid, box, ("Button", data), qlink)
+
+    def value(self, pid, box, size=24, qlink=None, colour=TXT, when=None):
+        """A value that is changed in place: numbers by dragging up and down, lists by a tap,
+        switches by a tap."""
+        kind = self.skin.by_id[pid]["kind"]
+        if kind in ("float", "int"):
+            data = {"version": 4, "knobType": "ValueSlider", "textStyle": self.style(size, colour),
+                    "dragOrientation": "Vertical", "handleName": "Data"}
+            self.cell(pid, box, ("Knob", data), qlink, when=when)
+        else:
+            self.label(pid, box, size, colour, when)
+            if kind == "bool":
+                self.tap(pid, box, qlink)
+            else:
+                self.skin.used_choices.add(pid)
+                self.cell(pid, box, None, qlink, menu=True, when=when)
 
     def radio(self, pid, box, step, steps, lit=None, when=None):
         """A tap sets `pid` to `step` of `steps`; `lit` is the picture drawn while it is there."""
@@ -332,7 +348,7 @@ class Page:
                 centred(d, (0, 0, w, h), text, size, (10, 10, 12))
 
             self.image_at(self.picture((w, h), paint), box, self.skin.when(pid, 1, 2), under=False)
-        self.touch(pid, box)
+        self.tap(pid, box)
 
     def field(self, pid, box, caption, size=28):
         """A title-bar cell: caption on the left, value on the right."""
@@ -441,15 +457,11 @@ def elements_page(s):
         for x0, wide, name in lit:
             p.image_at(name, (x0, y, wide, row_h), s.when("el", r, 10))
         centred(p.d, (left, y, num, row_h), str(r + 1), 22)
-        for pid, _, width, _, _ in ELEMENT_COLUMNS:
-            p.label("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), 31)
-        # a tap anywhere on another row selects it; the cells of the selected row take their own taps
-        p.radio("el", (left, y, right - left, row_h), r, 10)
-        selected = s.when("el", r, 10)
+        # the row number points the knobs at a row; editing any of its cells does too
+        p.radio("el", (left, y, num, row_h), r, 10)
         for pid, _, width, col, _ in ELEMENT_COLUMNS:
             first = {0: "gain", 1: "shape", 2: "el_on"}[col]
-            p.touch("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), qlink=first, when=selected)
-        p.touch("el", (left, y, num, row_h), qlink="el", when=selected)
+            p.value("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), 31, qlink=first)
     for col in range(3):
         ids = [None] * 4
         for pid, _, _, c, knob in ELEMENT_COLUMNS:
@@ -625,9 +637,8 @@ def steps_page(s):
             if field in ("note", "vel"):
                 # dim while the step is off
                 on = "s%d" % (i + 1)
-                p.label(pid, box, 30, FAINT, when=s.when(on, 0, 2))
-                p.label(pid, box, 30, TXT, when=s.when(on, 1, 2))
-                p.touch(pid, box, qlink="lane%d" % (i + 1))
+                p.value(pid, box, 30, qlink="lane%d" % (i + 1), colour=FAINT, when=s.when(on, 0, 2))
+                p.value(pid, box, 30, qlink="lane%d" % (i + 1), when=s.when(on, 1, 2))
             else:
                 p.value(pid, box, 28, qlink="lane%d" % (i + 1))
     y = top + len(LANE_ROWS) * rh

@@ -19,7 +19,11 @@ Third-party plugins can crash an MPC: save your project often.
 The screens are tables: values are read and edited in cells, and nothing is a drawn knob. The MPC
 Live III has four Q-Link knobs that switch between four columns, A to D. Each screen colours its four
 columns, numbers the cells 1 to 4, and the MPC frames the active column. Tapping a value switches the
-knobs to its column; a double tap opens a list or a bar.
+knobs to its column.
+
+Every value can also be changed on screen (or with the mouse in MPC desktop): drag a number up or
+down, tap a list value to choose from it, tap a switch to flip it. Editing a cell of a table points
+the Q-Links at its row.
 
 | Tab | Table | Columns A / B / C / D |
 |---|---|---|

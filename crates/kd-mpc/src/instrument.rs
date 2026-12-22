@@ -644,8 +644,17 @@ impl Instrument {
             Key::ShapeAmt => self.set_el(self.state.view.el, ElField::ShapeAmt, v),
             Key::Pan => self.set_el(self.state.view.el, ElField::Pan, v),
             Key::Width => self.set_el(self.state.view.el, ElField::Width, v),
-            Key::El(e, f) => self.set_el(e as usize, f, v),
-            Key::StepCell(i, f) => self.set_step(i as usize, f, v),
+            // editing a cell of a table points the Q-Links at its row
+            Key::El(e, f) => {
+                self.state.view.el = e as usize;
+                self.set_el(e as usize, f, v);
+            }
+            Key::StepCell(i, f) => {
+                if let Some(lane) = LANES.iter().position(|l| l.1 == Some(f)) {
+                    self.state.view.lane = lane;
+                }
+                self.set_step(i as usize, f, v);
+            }
             Key::ModCell(r, f) => self.set_mod(r as usize, f, v),
             Key::LaneSel => self.state.view.lane = n,
             Key::Lane(i) => match self.lane() {
@@ -718,6 +727,7 @@ impl Instrument {
             Key::Swing => self.state.seq.swing = v,
             Key::Chain(k) => self.state.seq.chain[k as usize] = n as u8,
             Key::StepOn(k) => {
+                self.state.view.lane = 0;
                 let p = self.state.seq.edit;
                 self.state.seq.patterns[p][k as usize].on = on;
             }
