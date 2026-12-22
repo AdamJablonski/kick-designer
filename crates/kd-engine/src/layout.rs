@@ -192,7 +192,7 @@ pub fn unpack_racks(packed: &[f64]) -> [FxSettings; FX_RACKS] {
     if g.len() < GLOBALS {
         return out;
     }
-    let racks = g[GLOBALS_RACK + MAX_ELEMENTS..].chunks_exact(RACK_LEN);
+    let (racks, _) = g[GLOBALS_RACK + MAX_ELEMENTS..].as_chunks::<RACK_LEN>();
     for (o, r) in out.iter_mut().zip(racks) {
         *o = FxSettings {
             reverb: reverb_from(r),
