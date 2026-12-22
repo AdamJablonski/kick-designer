@@ -590,7 +590,8 @@ def perform_page(s):
     width = 418
     for c, (title, rows, buttons) in enumerate(columns):
         x = 10 + c * (width + 3)
-        p.box((x, 68, width, 34), "%s  %s" % (LETTERS[c], title), tint(COL[c], 0.6), size=21)
+        hint = "   \u00b7   double tap: chaos" if title == "VARIATION" else ""  # says where the hidden one is
+        p.box((x, 68, width, 34), "%s  %s%s" % (LETTERS[c], title, hint), tint(COL[c], 0.6), size=21)
         if title == "VARIATION":
             p.tap("chaos", (x, 68, width, 34))  # hidden: a double tap rolls chaos
         for r, (pid, name) in enumerate(rows):
@@ -770,13 +771,14 @@ def sound_page(s):
 
 
 def fx_page(s):
-    """The effects on the whole sound: grains with freeze, and the tuned comb."""
+    """The effects on the whole sound: grains with freeze, the tuned comb and the reverb."""
     p = s.page("SOUND", 4, 1)
     p.title("FX")
     p.cards([
         ("GRAINS", [("gramt", "amount"), ("grsize", "size ms"), ("grdens", "grains per s"), ("grspray", "spray ms")]),
         ("GRAIN PITCH", [("grjit", "jitter cents"), ("grrev", "reverse"), ("groct", "octave up"), ("grfreeze", "freeze")]),
         ("TUNE", [("tnamt", "amount"), ("tnnote", "note"), ("tnring", "ring")]),
+        ("REVERB", [("reverb", "type"), ("rvtime", "time s"), ("rvmix", "mix"), ("rvdamp", "damp")]),
     ])
 
 
@@ -824,6 +826,8 @@ def math_page(s):
     def paint(d):
         d.rectangle([0, 0, W, H], fill=BG + (255,))
         d.text((10, 10), "FX", font=font(26), fill=TXT)
+        d.rectangle([2, 2, 90, 44], outline=COL[0], width=2)
+        d.text((10, 56), "double tap FX to open the function builder", font=font(22), fill=COL[0])
 
     p.image_at(p.picture((W, 628), paint), (0, 0, W, 628), s.when("mathopen", 0, 2), under=False)
     p.tap("mathtap", (0, 0, 92, 46))

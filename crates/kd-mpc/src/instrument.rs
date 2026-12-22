@@ -7,7 +7,7 @@ use crate::presets::Presets;
 use crate::scope::Scope;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
-use crate::state::{State, KEY_HI, KEY_LO};
+use crate::state::{State, DEFAULT_REVERB, KEY_HI, KEY_LO};
 use kd_dsp::samplefx::{OPS, QUIRKS, STAGES};
 use kd_dsp::shaper::SHAPE_KINDS;
 use kd_dsp::Method;
@@ -235,7 +235,7 @@ impl Instrument {
 
     pub fn sync_mirror(&self) -> bool {
         let math = &self.state.math;
-        let mut hash = u64::from(math.quirk);
+        let mut hash = u64::from(math.quirk) * 8 + self.state.reverb.kind as u64;
         for s in &math.stages {
             for v in [
                 u64::from(s.op),
@@ -484,9 +484,8 @@ impl Instrument {
         self.state.view.preset = i;
         self.state.base = p.sound;
         self.state.master = p.master;
-        if let Some(r) = p.reverb {
-            self.state.reverb = r;
-        }
+        // as in the lab: a preset without a reverb gets the default, not the last preset's
+        self.state.reverb = p.reverb.unwrap_or(DEFAULT_REVERB);
         self.state.view.target_key = false;
         self.before_chaos.clear();
         self.fresh_mods();
@@ -1149,7 +1148,13 @@ impl Instrument {
             Key::Choke => self.edit_field(CHOKE_KEY, v),
             Key::ReverbKind => self.state.reverb.kind = ReverbKind::from_index(n),
             Key::ReverbTime => self.state.reverb.time = v,
-            Key::ReverbMix => self.state.reverb.mix = v,
+            Key::ReverbMix => {
+                self.state.reverb.mix = v;
+                // many presets have the reverb off: turning its mix up must still be heard
+                if v > 0.0 && self.state.reverb.kind == ReverbKind::Off {
+                    self.state.reverb.kind = ReverbKind::Hall;
+                }
+            }
             Key::ReverbDamp => self.state.reverb.damp = v,
             Key::Steal => self.state.quietest = on,
             Key::Duck => self.state.duck = v,

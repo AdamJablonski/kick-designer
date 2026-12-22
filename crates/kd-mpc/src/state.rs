@@ -12,6 +12,14 @@ pub const KEY_LO: i32 = -24;
 pub const KEY_HI: i32 = 36;
 pub const KEYS: usize = (KEY_HI - KEY_LO + 1) as usize;
 
+/// The lab's reverb for a sound that does not name one.
+pub const DEFAULT_REVERB: ReverbSettings = ReverbSettings {
+    kind: ReverbKind::Hall,
+    time: 4.0,
+    mix: 0.04,
+    damp: 0.4,
+};
+
 /// What the pages are looking at (saved too, so a project reopens as it was left).
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(default)]
@@ -93,12 +101,7 @@ impl State {
         State {
             view: View::default(),
             base: Sound::empty(spec),
-            reverb: ReverbSettings {
-                kind: ReverbKind::Hall,
-                time: 4.0,
-                mix: 0.04,
-                damp: 0.4,
-            },
+            reverb: DEFAULT_REVERB,
             grain: GrainSettings::OFF,
             tune: TuneSettings::OFF,
             math: MathSettings::OFF,

@@ -155,6 +155,14 @@ pub unsafe extern "C" fn kd_format(
             .lock()
             .ok()
             .map(|m| fx::formula(&m.math, col as usize)),
+        params::Key::ReverbMix
+            if shared
+                .mirror
+                .lock()
+                .is_ok_and(|m| m.reverb.kind == kd_dsp::ReverbKind::Off) =>
+        {
+            Some("off".to_string())
+        }
         _ => params::format(key, plain as f64, lane.max(0) as usize),
     }) else {
         return 0;
