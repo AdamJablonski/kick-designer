@@ -59,6 +59,11 @@ public:
                 }
                 default: p.kind = mpc::Param::Kind::Float; break;
             }
+            // the pictures of the last hit and the formula: screen only, drawn from these
+            const bool picture = p.id.rfind("wv", 0) == 0 || p.id.rfind("dw", 0) == 0
+                                 || p.id.rfind("cv", 0) == 0 || p.id.rfind("fm", 0) == 0;
+            if (picture) p.automatable = false;
+            picture_.push_back(picture);
             addParam(p);
             if (p.id == "method") method_ = i;
             if (p.id == "p1") firstSlot_ = i;
@@ -70,6 +75,7 @@ public:
             if (p.id == "mathopen") die_[4] = i;
         }
         seen_.resize((size_t)n);
+        drawn_.resize((size_t)n, 0.0f);
         for (int i = 0; i < n; ++i) seen_[(size_t)i] = get(i);
     }
 
@@ -168,6 +174,13 @@ private:
             if (all && (i == die_[0] || i == die_[1] || i == die_[2] || i == die_[3] || i == die_[4])) continue;  // screen only, not project state
             const float w = kd_get(kd_, i);
             const mpc::Param& p = param(i);
+            if (picture_[(size_t)i])
+            {
+                if (all) drawn_[(size_t)i] = w;
+                // a loaded project may hold an old picture: leave it until the next hit draws over it
+                if (w == drawn_[(size_t)i]) continue;
+                drawn_[(size_t)i] = w;
+            }
             if (std::fabs(w - get(i)) <= 1e-5f * (p.max - p.min))
             {
                 seen_[(size_t)i] = get(i);  // loaded from the project: not a control the user moved
@@ -196,6 +209,8 @@ private:
     uint64_t rowMethods_ = 0;
     std::atomic<bool> loaded_{false};
     std::vector<float> seen_;
+    std::vector<bool> picture_;
+    std::vector<float> drawn_;  // a picture's last value: written only when the drawing changes
 };
 
 MPC_PLUGIN_ENTRY(KickLab)

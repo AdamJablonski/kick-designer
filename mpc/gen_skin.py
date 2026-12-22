@@ -525,6 +525,48 @@ class Page:
 # ---- pages ---------------------------------------------------------------------------------
 
 
+BARS, DOTS, LEVELS = 64, 32, 32  # crates/kd-mpc/src/scope.rs
+DRY_COL = (93, 100, 110)
+
+
+def strip(p, pids, boxes, frames, paint):
+    """A row of film strips, one per parameter: the picture follows the parameter's value."""
+    w, h = boxes[0][2], boxes[0][3]
+
+    def draw(d):
+        for level in range(frames):
+            paint(d, level, level * h, w, h)
+
+    name = p.picture((w, h * frames), draw)
+    data = {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": name, "numFrames": frames,
+            "handleName": "Data"}
+    for pid, box in zip(pids, boxes):
+        p.children.append(entry("strip", "Image", data, box, p.skin.handle(pid)))
+
+
+def waveform(p, prefix, x, y, step, width, height, colour):
+    """The last hit's waveform: `BARS` bars mirrored about the middle."""
+    def bar(d, level, top, w, h):
+        half = max(1, round(level / (LEVELS - 1) * (h / 2 - 1)))
+        d.rectangle([0, top + h // 2 - half, w - 1, top + h // 2 + half - 1], fill=colour + (255,))
+
+    strip(p, ["%s%d" % (prefix, i + 1) for i in range(BARS)],
+          [(x + i * step, y, width, height) for i in range(BARS)], LEVELS, bar)
+
+
+def curve_dots(p, x, y, size):
+    """In (left to right) against out (bottom to top); a parameter of 0 has no dot."""
+    cell = size // DOTS
+
+    def dot(d, level, top, w, h):
+        if level:
+            at = top + round((1 - (level - 1) / (LEVELS - 1)) * (h - 5))
+            d.rectangle([0, at, w - 1, at + 4], fill=COL[0] + (255,))
+
+    strip(p, ["cv%d" % (i + 1) for i in range(DOTS)],
+          [(x + i * cell, y, cell, size) for i in range(DOTS)], LEVELS + 1, dot)
+
+
 def perform_page(s):
     """The first screen: Aphex, beater and variation, one Q-Link column each; presets along the top."""
     p = s.page("PERFORM", 0)
@@ -533,8 +575,10 @@ def perform_page(s):
     p.value("preset", (82, 6, 420, 56), 34, qlink="preset")
     p.button("next", (504, 6, 70, 56), ">", 30)
     p.button("rndpreset", (580, 6, 150, 56), "RANDOM", 22)
-    p.field("master", (740, 6, 260, 56), "master", 34)
-    p.field("rvmix", (1010, 6, 260, 56), "reverb", 34)
+    p.field("master", (738, 6, 188, 56), "master", 32)
+    p.field("rvmix", (932, 6, 188, 56), "reverb", 32)
+    p.box((1126, 6, 146, 56))
+    waveform(p, "wv", 1135, 9, 2, 2, 50, COL[0])
     columns = [
         ("APHEX", [("aphex", "aphex"), ("apdepth", "depth"), ("apseed", "seed"), ("apbeat", "beaters")],
          [("reroll", "REROLL"), ("rerollback", "BACK"), ("adopt", "ADOPT")]),
@@ -570,7 +614,7 @@ def perform_page(s):
         bw = width // len(buttons)
         for k, (pid, text) in enumerate(buttons):
             p.button(pid, (x + k * bw, 450, bw, 66), text, 24)
-    p.frame((10, 6, 1260, 56), ["preset", "master", "rvmix"])
+    p.frame((10, 6, 1110, 56), ["preset", "master", "rvmix"])
     p.d.text((12, 524), "ELEMENTS  tap to switch on or off", font=font(17), fill=DIM)
     for e in range(10):
         x = 10 + e * 126
@@ -746,22 +790,35 @@ def math_page(s):
     top += [("mst%d" % (i + 1), text) for i, text in enumerate(starts)]
     for i, (pid, text) in enumerate(top):
         p.button(pid, (100 + i * 117, 4, 113, 40), text, 17)
+    # the pictures: in to out, and the last hit before (grey) and after (orange) the effects
+    p.box((10, 50, 138, 132))
+    p.d.line([15, 116, 142, 116], fill=(70, 70, 82))
+    p.d.line([79, 52, 79, 179], fill=(70, 70, 82))
+    p.d.line([15, 179, 142, 53], fill=(70, 70, 82))
+    curve_dots(p, 15, 52, 128)
+    p.box((152, 50, 1118, 132))
+    waveform(p, "dw", 167, 54, 17, 15, 124, DRY_COL)
+    waveform(p, "wv", 171, 54, 17, 7, 124, COL[0])
+    for c in range(5):
+        x = 10 + c * 253
+        p.box((x, 186, 248, 32))
+        p.label("fm%d" % (c + 1), (x, 186, 248, 32), 26)
     columns = [("A", ["x1op", "x1src", "x1k", "x1amt"]), ("B", ["x2op", "x2src", "x2k", "x2amt"]),
                ("C", ["x3op", "x3src", "x3k", "x3amt"]), ("D", ["x4op", "x4src", "x4k", "x4amt"]),
                ("QUIRK", ["quirk", "qamt", "qspeed", "qmix"])]
     for c, (title, ids) in enumerate(columns):
         x = 10 + c * 253
         colour = COL[c] if c < 4 else TXT
-        p.box((x, 48, 248, 46), title, tint(colour, 0.55 if c < 4 else 0.2), size=23)
+        p.box((x, 222, 248, 30), title, tint(colour, 0.55 if c < 4 else 0.2), size=19)
         names = ["quirk", "amount", "speed", "mix"] if c == 4 else ["what", "from", "back", "amount"]
         for r, (pid, name) in enumerate(zip(ids, names)):
-            y = 98 + r * 130
-            p.box((x, y, 248, 124), None, tint(colour, 0.14 if c < 4 else 0.08))
-            p.d.rectangle([x, y, x + 5, y + 122], fill=colour)
-            p.d.text((x + 16, y + 8), name, font=font(20, False), fill=(200, 200, 208))
-            p.value(pid, (x + 6, y + 34, 240, 70), 40, qlink=pid if c < 4 else None)
+            y = 256 + r * 93
+            p.box((x, y, 248, 91), None, tint(colour, 0.14 if c < 4 else 0.08))
+            p.d.rectangle([x, y, x + 5, y + 89], fill=colour)
+            p.d.text((x + 16, y + 4), name, font=font(17, False), fill=(200, 200, 208))
+            p.value(pid, (x + 6, y + 24, 240, 62), 34, qlink=pid if c < 4 else None)
         if c < 4:
-            p.frame((x, 98, 248, 516), ids)
+            p.frame((x, 256, 248, 370), ids)
 
     # closed: a cover over everything but the title, which opens it with a double tap
     def paint(d):

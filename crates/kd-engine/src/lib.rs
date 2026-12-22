@@ -249,7 +249,27 @@ const COMP_RATIO: f64 = 8.0;
 const COMP_ATTACK_MS: f64 = 0.5;
 const COMP_RELEASE_MS: f64 = 150.0;
 
+/// Points of the in-to-out curve in a [`Probe`].
+pub const CURVE: usize = 32;
+
+/// The loudest dry sample since it was last taken, and what came out of the effects for each input
+/// level (NaN where there was none).
+#[derive(Clone, Copy)]
+pub struct Probe {
+    pub dry_peak: f32,
+    pub curve: [f32; CURVE],
+}
+
+impl Probe {
+    pub const EMPTY: Probe = Probe {
+        dry_peak: 0.0,
+        curve: [f32::NAN; CURVE],
+    };
+}
+
 pub struct Engine {
+    /// What a display may read about the last block; writing it changes no sound.
+    pub probe: Probe,
     sr: f64,
     pub master: f64,
     pub patch: [Element; MAX_ELEMENTS],
@@ -325,6 +345,7 @@ impl Engine {
             steal: Steal::Oldest,
             duck: 0.0,
             duck_env: 0.0,
+            probe: Probe::EMPTY,
             time: 0,
             rotary: Rotary::new_const(),
             org_route: 0,
@@ -646,10 +667,15 @@ impl Engine {
         for (sl, sr_) in l.iter_mut().zip(r.iter_mut()) {
             // ducking follows the dry hit, not the grains
             let dry = 0.5 * (*sl as f64 + *sr_ as f64);
+            self.probe.dry_peak = self.probe.dry_peak.max(dry.abs() as f32);
             let (dl, dr) = self
                 .chain
                 .insert(&self.grain, &self.math, &self.tune, (*sl, *sr_), sr);
             let mid = 0.5 * (dl + dr);
+            let bin = ((dry.clamp(-1.0, 1.0) * 0.5 + 0.5) * (CURVE - 1) as f64 + 0.5) as usize;
+            if dry != 0.0 {
+                self.probe.curve[bin.min(CURVE - 1)] = mid as f32;
+            }
             let duck = if self.duck > 0.0 {
                 let a = dry.abs();
                 let c = if a > self.duck_env { datk } else { drel };

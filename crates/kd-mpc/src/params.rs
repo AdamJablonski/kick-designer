@@ -1,10 +1,11 @@
 //! The plugin's parameter table. Every control of the lab is one of these; the C++ shim declares
 //! them to the MPC and mirrors their values. Ids are saved in projects: never rename one.
 use crate::fx::{unit_to_k, GRAIN, STARTS};
+use crate::scope::{BARS, DOTS, LEVELS};
 use crate::seq::{CHAIN, STEPS};
 use crate::sound::{CURVES, MODS};
 use crate::state::{KEY_HI, KEY_LO};
-use kd_dsp::samplefx::{OPS, QUIRKS, SOURCES};
+use kd_dsp::samplefx::{OPS, QUIRKS, SOURCES, STAGES};
 use kd_host::{BEATERS, REVERBS};
 
 /// Pictures in a dice roll, and how long each stays.
@@ -131,6 +132,10 @@ pub enum Key {
     Popup,
     /// The method of the element the open mod row points at (read only, for the target names).
     RowMethod,
+    /// A read-only picture of the last hit: 0 a result bar, 1 a dry bar, 2 a curve dot.
+    Scope(u8, u8),
+    /// A column of the sample math written out (read only).
+    Formula(u8),
     /// A granular knob, in the order of `fx::GRAIN`.
     Grain(u8),
     Freeze,
@@ -498,6 +503,25 @@ fn strings(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
+/// The read-only parameters behind the pictures on screen (see `scope.rs`).
+fn pictures(t: &mut Table) {
+    let top = i32::from(LEVELS) - 1;
+    for (kind, id, name, count, max) in [
+        (0, "wv", "Wave", BARS, top),
+        (1, "dw", "Dry Wave", BARS, top),
+        (2, "cv", "Curve", DOTS, top + 1),
+    ] {
+        for i in 0..count {
+            let (id, name) = (format!("{id}{}", i + 1), format!("{name} {}", i + 1));
+            t.int(Key::Scope(kind, i as u8), &id, &name, 0, max);
+        }
+    }
+    for i in 0..=STAGES {
+        let (id, name) = (format!("fm{}", i + 1), format!("Formula {}", i + 1));
+        t.int(Key::Formula(i as u8), &id, &name, 0, 1);
+    }
+}
+
 /// The master-bus effects (granular smear, tuned comb, sample math).
 fn effects(t: &mut Table) {
     use Key as K;
@@ -713,5 +737,6 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.int(K::Popup, "popup", "Open List", 0, LIST_KINDS);
     t.choice(K::RowMethod, "rowmethod", "Row Method", row_methods);
     effects(&mut t);
+    pictures(&mut t);
     t.0
 }
