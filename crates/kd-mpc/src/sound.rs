@@ -2,7 +2,7 @@
 //! pitch, Aphex variation, ghost notes, parameter locks, morph, the mod table and the beater wheel.
 //! Everything is fixed-size, so it can run on the audio thread.
 use kd_dsp::{BeaterKind, Method, Shape, ShapeKind, MAX_PARAMS};
-use kd_engine::layout::{self, PATCH_LEN, STRIDE};
+use kd_engine::layout::{self, GLOBALS_V1, PATCH_LEN, STRIDE};
 use kd_engine::{Beater, Element, MAX_ELEMENTS};
 use kd_host::ParamSpec;
 
@@ -84,7 +84,8 @@ impl Sound {
     }
 
     pub fn unpack(spec: &Spec, a: &[f64]) -> Option<Sound> {
-        if a.len() < PATCH_LEN || a.iter().any(|v| !v.is_finite()) {
+        // projects saved before the effects globals were appended are shorter
+        if a.len() < MAX_ELEMENTS * STRIDE + GLOBALS_V1 || a.iter().any(|v| !v.is_finite()) {
             return None;
         }
         let mut s = Sound::empty(spec);

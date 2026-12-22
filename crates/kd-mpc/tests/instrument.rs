@@ -474,3 +474,13 @@ fn a_mod_target_is_named_by_the_method_of_its_element() {
     assert_eq!(get(&k, Key::RowMethod), 1.0);
     assert_eq!(k.shared.target_name(0, 2), k.shared.spec.params(1)[0].name);
 }
+
+#[test]
+fn a_sound_saved_before_the_effects_globals_still_opens() {
+    use kd_engine::layout::{GLOBALS_V1, STRIDE};
+    let k = Instrument::new(SR);
+    let packed = k.state.base.pack();
+    let old = &packed[..kd_engine::MAX_ELEMENTS * STRIDE + GLOBALS_V1];
+    let sound = kd_mpc::sound::Sound::unpack(&k.shared.spec, old).expect("old sound");
+    assert_eq!(sound.pack(), packed);
+}

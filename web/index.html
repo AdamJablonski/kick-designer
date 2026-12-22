@@ -20,6 +20,18 @@ body.dragging,body.dragging *{user-select:none!important;cursor:ns-resize!import
 td input,td select{width:100%;border:0;background:transparent;text-align:right;padding:2px 6px}
 td.name{text-align:left;padding:2px 6px;color:var(--dim)}tr.sel td{background:var(--sel)}
 td.bar{width:90px;position:relative}td.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);opacity:.35}
+#fxtitle{user-select:none;touch-action:manipulation}
+#mathpanel{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}#mathpanel[hidden]{display:none}
+.mbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:0 0 6px}.mbar span{color:var(--dim);min-width:64px}
+.mscreen{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px;margin-bottom:6px}#mcurve{height:110px}
+#mformula{margin:0;background:var(--cell);border:1px solid var(--line);padding:6px 8px;white-space:pre-wrap;font:inherit}
+#mtape{height:52px;touch-action:none;cursor:ew-resize;margin-bottom:6px}
+.mcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.mcol{border:1px solid var(--line);border-radius:5px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.mcol.quirk{border-style:dashed}.mcol.sel{border-color:var(--acc)}.mcol h2{margin:0}.mcol.sel h2{color:var(--acc)}
+.mknob{touch-action:none;user-select:none;cursor:ns-resize;display:flex;flex-direction:column;align-items:center;width:100%}
+.mknob svg{width:44px;height:44px}.mknob b{font-weight:normal;white-space:nowrap}.mknob span{font-size:10px;color:var(--dim)}.mknob.na{opacity:.3}
+.mknob .kv{fill:none;stroke:var(--acc);stroke-width:6}.mknob .kb{fill:none;stroke:var(--line);stroke-width:6}.mknob .kp{stroke:var(--fg);stroke-width:3}
 #modpanel,.modpanel{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.mbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:420px}
 #knob,#bknob{touch-action:none;cursor:ns-resize;outline:none}.kb{fill:var(--cell);stroke:var(--line);stroke-width:2}#knob:focus .kb,#bknob:focus .kb{stroke:var(--acc)}.kn{stroke:var(--acc);stroke-width:4;stroke-linecap:round}.kt{fill:var(--dim);font-size:11px}
 #meter{display:inline-flex;align-items:center;gap:5px;color:var(--dim)}
@@ -27,7 +39,7 @@ td.bar{width:90px;position:relative}td.bar i{position:absolute;left:0;top:0;bott
 .led.ok{background:#3fb950}.led.hot{background:#e6a100}.led.clip{background:#e5484d;box-shadow:0 0 6px #e5484d}
 #peaktxt{min-width:70px;display:inline-block}#peaktxt.clip{color:#e5484d;font-weight:bold}
 canvas{width:100%;height:150px;background:var(--cell);border:1px solid var(--line);display:block}
-#reverbrow,#beaterrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#grainrow,#tunerow,#reverbrow,#beaterrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #lastnote{color:var(--acc);margin:0 2px 0 8px}
 #status{color:var(--dim);margin-left:auto}
 #ccpanel{position:absolute;z-index:5;right:12px;top:48px;background:var(--sel);border:1px solid var(--acc);border-radius:6px;padding:8px 12px}#ccpanel[hidden]{display:none}#cctable th{text-align:left;font-weight:normal;padding-right:12px}
@@ -81,13 +93,27 @@ section.wide{grid-column:1/-1}.seqbar{display:flex;gap:10px;align-items:center;f
 <div class="seqwrap"><table id="seqgrid"></table></div>
 <p class="hint">Click a step to toggle it; Shift-click = set it to the last played note. <b>P</b> = edit that step's parameter locks (every edit in the panels below is then recorded for that step only); Shift-click <b>P</b> clears them.</p></section>
 <section class="wide" id="editbar" hidden><span id="edittxt"></span> <button id="editdone" class="go">Done</button></section>
-<section><h2>Reverb</h2>
-<div id="reverbrow"><select id="rvkind" title="Reverb type"></select>
+<section><h2 id="fxtitle">FX</h2>
+<div id="grainrow" title="Granular smear: short slices of the engine's own output, replayed. No samples.">
+<label title="Level of the grains added to the dry sound (0 = off)">grains <input id="gramt" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
+<label title="Grain length, ms. Short is grainy, long is smooth">size <input id="grsize" type="number" min="20" max="500" step="5" value="90" style="width:52px"></label>
+<label title="Grains started per second">density <input id="grdens" type="number" min="5" max="100" step="1" value="45" style="width:48px"></label>
+<label title="Smear: how far back a grain may reach, ms">spray <input id="grspray" type="number" min="0" max="1500" step="10" value="120" style="width:58px"></label>
+<label title="Random detune between grains, cents">jitter <input id="grjit" type="number" min="0" max="100" step="1" value="8" style="width:48px"></label>
+<label title="Share of grains played backwards">reverse <input id="grrev" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
+<label title="Share of grains an octave higher">oct up <input id="groct" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
+<button id="grfreeze" aria-pressed="false" title="Hold the last sound: grains keep playing it until you press again (needs grains above 0)">freeze</button></div>
+<div id="tunerow" style="margin-top:6px" title="Tuned comb: a subtle pitch for noisy or broken sounds">
+<label title="How much of the comb is blended in (0 = off)">tune <input id="tnamt" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
+<label title="Pitch, MIDI note number (45 = A2)">note <input id="tnnote" type="number" min="24" max="84" step="1" value="45" style="width:48px"></label> <span id="tnname" style="color:var(--dim)"></span>
+<label title="How long the pitch rings">ring <input id="tnring" type="number" min="0" max="1" step="0.05" value="0.5" style="width:52px"></label></div>
+<div id="reverbrow" style="margin-top:6px">reverb <select id="rvkind" title="Reverb type"></select>
 <label title="Decay time, seconds (hall default 4 s)">time <input id="rvtime" type="number" min="0.1" max="12" step="0.1" value="4" style="width:60px"> s</label>
 <label title="Wet level. Dragging is logarithmic (about 6 dB per 60 px); 0.04 is a slight tail">mix <input id="rvmix" type="number" min="0" max="1" step="0.01" value="0.04" style="width:60px"> <span id="rvdb" style="color:var(--dim)"></span></label>
 <label title="0 = bright tail, 1 = dark tail">damp <input id="rvdamp" type="number" min="0" max="0.98" step="0.05" value="0.4" style="width:60px"></label>
 <label title="Pull the reverb down while the dry hit is loud (0 = off)">duck <input id="duck" type="number" min="0" max="1" step="0.05" value="0" style="width:52px"></label>
 <label title="Which voice to cut when all 16 are busy">steal <select id="steal"><option value="oldest">oldest</option><option value="quietest">quietest</option></select></label></div>
+<div id="mathpanel" hidden></div>
 <h2 style="margin-top:10px">Beater (applies to every element)</h2>
 <div id="beaterrow"><select id="beater" title="What strikes the instrument"></select>
 <label title="0 = softer, longer contact · 1 = harder, shorter">hardness <input id="bhard" type="number" min="0" max="1" step="0.05" value="0.5" style="width:56px"></label>

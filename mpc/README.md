@@ -66,7 +66,7 @@ CC 1 = mod knob, CC 2 = beater wheel, CC 7 = master.
 
 ## Not carried over from the web lab
 
-WAV / AIFF export and drag to DAW (use MPC resampling), loading and saving patch / kit / table files
+The granular smear, tuned comb and sample math effects (no screens yet, so they are off), WAV / AIFF export and drag to DAW (use MPC resampling), loading and saving patch / kit / table files
 (everything is saved inside the MPC project instead), MIDI learn inside the plugin (use the MPC's),
 the waveform, spectrogram and metric panels, and editing the mod wheel's beater list by hand.
 

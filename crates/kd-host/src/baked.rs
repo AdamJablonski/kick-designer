@@ -15,7 +15,8 @@
 //! from the globals of `sounds[0]`.
 use crate::{BusSettings, Prepared};
 use kd_dsp::Hit;
-use kd_engine::layout::{self, PATCH_LEN};
+use kd_engine::layout::{self, GLOBALS, GLOBALS_V1, PATCH_LEN};
+
 use kd_engine::MAX_ELEMENTS;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -114,7 +115,8 @@ pub struct Baked {
 /// One packed sound (`kd_engine::layout`) as a ready-to-play `Prepared`; missing normalisation gains are
 /// computed here, so call it off the audio thread.
 pub fn prepared_from_packed(s: &[f64], sr: f64) -> Result<Prepared, String> {
-    if s.len() != PATCH_LEN {
+    // bundles saved before the granular settings are shorter: they load with the effect off
+    if s.len() > PATCH_LEN || s.len() < PATCH_LEN - GLOBALS + GLOBALS_V1 {
         return Err(format!("{} numbers, expected {PATCH_LEN}", s.len()));
     }
     let mut elements = layout::unpack_elements(s);
@@ -146,11 +148,15 @@ impl Baked {
             sounds.push(prepared_from_packed(s, sr).map_err(|e| format!("sound {i}: {e}"))?);
         }
         let (reverb, steal, duck) = layout::unpack_bus_globals(&j.sounds[0]);
+        let (tune, math) = layout::unpack_fx(&j.sounds[0]);
         let bus = BusSettings {
             master: j.master.clamp(0.0, 2.0),
             reverb,
             steal,
             duck,
+            grain: layout::unpack_grain(&j.sounds[0]),
+            tune,
+            math,
         };
         let mut steps = [[Step {
             on: false,
@@ -333,6 +339,14 @@ mod tests {
             "notes":{{"0":0,"3":1}},"ghost":{{"0":1}},"sounds":{sounds}}}"#
         )
     }
+    #[test]
+    fn a_sound_saved_before_the_granular_settings_still_loads() {
+        let mut old = sound(1.0);
+        old.truncate(PATCH_LEN - GLOBALS + GLOBALS_V1);
+        assert!(prepared_from_packed(&old, 48000.0).is_ok());
+        assert_eq!(layout::unpack_grain(&old).amount, 0.0);
+    }
+
     #[test]
     fn notes_outside_the_baked_range_fold_by_octaves() {
         let b = Baked::parse(&bundle("", ""), 48000.0).unwrap();

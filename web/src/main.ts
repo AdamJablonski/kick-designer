@@ -2,10 +2,11 @@
 // side (Player, Transport, Offline). State lives in state.ts; panels in panels/*; pure models in
 // engine/notes/seq/kit/mods. This file only wires: it owns no data model of its own.
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
-import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped } from './engine';
+import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped, grainFrom, mathOn } from './engine';
 import { ClockTempo, connectMidi } from './midi';
 import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
+import { bindMath } from './panels/math';
 import { bindBrowser } from './panels/browser';
 import { bindKit, presetSound, renderKit } from './panels/kit';
 import { bindMods, refreshModState, renderMods, renderWheel, setModKnob, showKnobs } from './panels/mods';
@@ -133,6 +134,7 @@ function loadPreset(p: Preset) {
   const s = presetSound(p);
   lab.base = { ...s, patch: emptyPatch(lab.spec).map((blank, i) => s.patch[i] ?? { ...blank, enabled: false }) };
   lab.bus.reverb = { ...defaultReverb(), ...(p.reverb ?? {}) };
+  if (p.granular) lab.bus.granular = grainFrom(p.granular); // otherwise the FX stay as set
   lab.master = p.master; $<HTMLInputElement>('master').value = String(p.master);
   lab.name = p.name; lab.sel = 0;
   $('preset').title = p.inspiration; showBus();
@@ -284,7 +286,9 @@ $('seqplay').onclick = async () => {
 
 // ---- exports -------------------------------------------------------------------------------------
 /** Long enough for the reverb tail to die away (trailing silence is trimmed afterwards). */
-const tail = () => (lab.bus.reverb.kind !== 'off' && lab.bus.reverb.mix > 0 ? Math.min(14, lab.bus.reverb.time * 1.5) : 0);
+const tail = () => (lab.bus.reverb.kind !== 'off' && lab.bus.reverb.mix > 0 ? Math.min(14, lab.bus.reverb.time * 1.5) : 0)
+  + (lab.bus.granular.amount > 0 ? (lab.bus.granular.spray_ms + lab.bus.granular.size_ms * 1.3) / 1000 : 0)
+  + (lab.bus.tune.amount > 0 ? 1.2 : 0) + (mathOn(lab.bus.math) ? 1.5 : 0);
 function finish(chs: Float32Array[]) { return $<HTMLInputElement>('norm').checked ? normalise(chs) : chs; }
 
 async function exportNote(kind: 'wav' | 'aiff') {
@@ -373,7 +377,7 @@ attachDrag(master, linDrag(0.05, 2));
 attachDrag(vel, linDrag(0.05, 1));
 
 // ---- build ------------------------------------------------------------------------------------------
-bindBeater(); bindBus(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
+bindBeater(); bindBus(); bindMath(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
 bindBrowser(loadPreset, hit);
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();

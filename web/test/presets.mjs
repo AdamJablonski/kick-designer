@@ -10,7 +10,7 @@ let bad = 0;
 const bright = {};
 for (const p of presets) {
   const a = new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()); a.fill(0);
-  // layout (crates/kd-wasm): [enabled, method, gain, delay, dur, params[32], norm, attack, shape kind, shape amount, pan, width] x 10, then 11 globals
+  // layout (crates/kd-wasm): [enabled, method, gain, delay, dur, params[32], norm, attack, shape kind, shape amount, pan, width] x 10, then 42 globals (effects left at zero = off)
   const S = 43, SHAPES = ['off', 'fold', 'crush', 'decimate', 'asym'];
   p.patch.forEach((e, i) => {
     a.set([e.enabled ? 1 : 0, names.indexOf(e.method), e.gain, e.delay_ms, e.dur_ms, ...e.params], i * S);
