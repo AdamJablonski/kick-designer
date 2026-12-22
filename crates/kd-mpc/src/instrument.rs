@@ -1,14 +1,16 @@
 //! The instrument: state, parameter access, note logic, sequencer and engine. It is owned by the
 //! audio thread; `process` and `set` do not allocate.
+use crate::fx;
 use crate::norms::Norms;
 use crate::params::{self, Def, ElField, Key, Kind, ModField, StepField, LANES};
 use crate::presets::Presets;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
 use crate::state::{State, KEY_HI, KEY_LO};
+use kd_dsp::samplefx::{OPS, QUIRKS, STAGES};
 use kd_dsp::shaper::SHAPE_KINDS;
 use kd_dsp::Method;
-use kd_dsp::{BeaterKind, ReverbKind};
+use kd_dsp::{BeaterKind, MathSettings, ReverbKind, Stage};
 use kd_engine::{Engine, Steal, NO_NOTE as NO_KEY};
 use kd_host::{new_engine, BEATERS};
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
@@ -109,6 +111,13 @@ pub struct Instrument {
     rolls: [usize; 2],
     /// The choice list open on screen (0 = none).
     popup: usize,
+    /// The hidden sample math is showing, the frames left for its second tap, and the stage whose
+    /// list is open.
+    math_open: bool,
+    math_armed: usize,
+    math_stage: usize,
+    /// The sample math from before the last dice roll.
+    math_before: Option<MathSettings>,
     /// Frames left in which a second tap on the hidden chaos spot rolls.
     armed: usize,
     /// The sounds (and mod tables) from before each chaos roll, for "back".
@@ -160,6 +169,10 @@ impl Instrument {
             rolls: [0; 2],
             armed: 0,
             popup: 0,
+            math_open: false,
+            math_armed: 0,
+            math_stage: 0,
+            math_before: None,
             before_chaos: Vec::with_capacity(HISTORY),
             sustained: Vec::with_capacity(PENDING),
             last_note: 0,
@@ -190,6 +203,7 @@ impl Instrument {
         self.sustain = false;
         self.sustained.clear();
         self.popup = 0;
+        self.math_open = false;
         self.engine.set_rotary_fast(None);
         self.engine.reset();
     }
@@ -658,12 +672,54 @@ impl Instrument {
         self.state.mod_knob = 0.0;
     }
 
+    /// The lab's dice for the sample math: one to three stages and a quirk.
+    fn math_dice(&mut self) {
+        self.math_before = Some(self.state.math);
+        let used = 1 + self.rng.below(3);
+        for (i, s) in self.state.math.stages.iter_mut().enumerate() {
+            *s = Stage::OFF;
+            if i < used {
+                *s = Stage {
+                    op: 1 + self.rng.below(OPS.len() - 1) as u8,
+                    src: self.rng.below(3) as u8,
+                    k: (self.rng.uniform() * 1500f64.ln()).exp().round() as u32,
+                    amount: 0.2 + 0.7 * self.rng.uniform(),
+                };
+            }
+        }
+        self.state.math.quirk = self.rng.below(QUIRKS.len()) as u8;
+        self.state.math.amount = 0.2 + 0.7 * self.rng.uniform();
+        self.state.math.speed = self.rng.uniform();
+        self.state.math.mix = 0.5 + 0.5 * self.rng.uniform();
+    }
+
+    fn get_math(&self, stage: usize, field: u8) -> f64 {
+        let s = &self.state.math.stages[stage];
+        match field {
+            0 => s.op as f64,
+            1 => s.src as f64,
+            2 => fx::k_to_unit(s.k),
+            _ => s.amount,
+        }
+    }
+
+    fn set_math(&mut self, stage: usize, field: u8, v: f64) {
+        let s = &mut self.state.math.stages[stage];
+        match field {
+            0 => s.op = v as u8,
+            1 => s.src = v as u8,
+            2 => s.k = fx::unit_to_k(v),
+            _ => s.amount = v,
+        }
+    }
+
     /// Open a list for the cell that was tapped: `at` is the element (method, shaper) or mod row it
     /// belongs to; 15 leaves the selected element as it is.
     fn open_list(&mut self, list: usize, at: usize) {
         match list {
             1 | 2 if at < kd_engine::MAX_ELEMENTS => self.state.view.el = at,
             7 | 8 => self.state.view.mod_row = at.min(MODS - 1),
+            19 | 20 => self.math_stage = at.min(STAGES - 1),
             _ => {}
         }
         self.popup = list;
@@ -683,6 +739,9 @@ impl Instrument {
             Key::KitGroup => 9,
             Key::Pattern => 10,
             Key::Chain(i) => 11 + i as usize,
+            Key::MathOpSel => 19,
+            Key::MathSrcSel => 20,
+            Key::Quirk => 21,
             _ => return,
         };
         if self.popup == list {
@@ -729,6 +788,22 @@ impl Instrument {
                     self.armed = (self.sr * DOUBLE_TAP_S) as usize;
                 }
             }
+            Key::MathTap => {
+                if self.math_armed > 0 {
+                    self.math_armed = 0;
+                    self.math_open = !self.math_open;
+                } else {
+                    self.math_armed = (self.sr * DOUBLE_TAP_S) as usize;
+                }
+            }
+            Key::MathDice => self.math_dice(),
+            Key::MathUndo => {
+                if let Some(m) = self.math_before.take() {
+                    self.state.math = m;
+                }
+            }
+            Key::MathOff => self.state.math = MathSettings::OFF,
+            Key::MathStart(i) => self.state.math.stages = fx::start_stages(i as usize),
             Key::ModsBack => {
                 if let Some((sound, mods)) = self.before_chaos.pop() {
                     *self.edit_sound() = sound;
@@ -834,6 +909,19 @@ impl Instrument {
             Key::Popup => self.popup as f64,
             Key::RowMethod => self.row_method(self.state.view.mod_row) as f64,
             Key::ModDie => self.die(0),
+            Key::Grain(i) => fx::grain_get(&st.grain, i as usize),
+            Key::Freeze => b(st.grain.freeze),
+            Key::TuneAmount => st.tune.amount,
+            Key::TuneNote => st.tune.note,
+            Key::TuneRing => st.tune.ring,
+            Key::Quirk => st.math.quirk as f64,
+            Key::QuirkAmount => st.math.amount,
+            Key::QuirkSpeed => st.math.speed,
+            Key::QuirkMix => st.math.mix,
+            Key::Math(i, field) => self.get_math(i as usize, field),
+            Key::MathOpSel => self.get_math(self.math_stage, 0),
+            Key::MathSrcSel => self.get_math(self.math_stage, 1),
+            Key::MathOpen => b(self.math_open),
             Key::WheelDie => self.die(1),
             Key::Target => b(self.state.view.target_key),
             Key::Element => self.state.view.el as f64 + 1.0,
@@ -943,6 +1031,24 @@ impl Instrument {
             Key::Master => self.state.master = v,
             Key::Preset => self.load_preset(n),
             Key::Popup => self.popup = n,
+            Key::MathOpen => self.math_open = on,
+            Key::Grain(i) => fx::grain_set(&mut self.state.grain, i as usize, v),
+            Key::Freeze => self.state.grain.freeze = on,
+            Key::TuneAmount => self.state.tune.amount = v,
+            Key::TuneNote => self.state.tune.note = v,
+            Key::TuneRing => self.state.tune.ring = v,
+            Key::Quirk => {
+                self.state.math.quirk = n as u8;
+                if self.state.math.mix <= 0.0 {
+                    self.state.math.mix = 1.0;
+                }
+            }
+            Key::QuirkAmount => self.state.math.amount = v,
+            Key::QuirkSpeed => self.state.math.speed = v,
+            Key::QuirkMix => self.state.math.mix = v,
+            Key::Math(i, field) => self.set_math(i as usize, field, v),
+            Key::MathOpSel => self.set_math(self.math_stage, 0, v),
+            Key::MathSrcSel => self.set_math(self.math_stage, 1, v),
             Key::Pick if n >= 16 => self.open_list(n / 16, n % 16),
             // a project saved mid roll finishes the roll when it is opened
             Key::ModDie => self.show_die(0, n),
@@ -1270,6 +1376,7 @@ impl Instrument {
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
         let n = l.len().min(r.len());
         self.armed = self.armed.saturating_sub(n);
+        self.math_armed = self.math_armed.saturating_sub(n);
         for die in 0..self.rolls.len() {
             if self.rolls[die] > 0 {
                 let shown = self.die(die);
@@ -1282,6 +1389,9 @@ impl Instrument {
         self.engine.master = st.master;
         self.engine.reverb = st.reverb;
         self.engine.duck = st.duck;
+        self.engine.grain = st.grain;
+        self.engine.tune = st.tune;
+        self.engine.math = st.math;
         self.engine.steal = if st.quietest {
             Steal::Quietest
         } else {

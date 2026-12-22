@@ -62,7 +62,8 @@ PIPS = {1: [(2, 2)], 2: [(1, 1), (3, 3)], 3: [(1, 1), (2, 2), (3, 3)],
 # the lists the plugin draws itself; the plugin numbers them from 1 in this order (params.rs LIST_KINDS)
 LISTS = [("method", "METHOD"), ("shape", "SHAPER"), ("beater", "BEATER"), ("reverb", "REVERB"),
          ("target", "EDITING"), ("steal", "VOICE STEAL"), ("modtarget", "MOD TARGET"), ("modcurve", "MOD CURVE"),
-         ("kitgroup", "PRESET GROUP"), ("pattern", "PATTERN")] + [("chain%d" % i, "CHAIN %d" % i) for i in range(1, 9)]
+         ("kitgroup", "PRESET GROUP"), ("pattern", "PATTERN")] + [("chain%d" % i, "CHAIN %d" % i) for i in range(1, 9)] + [
+         ("mop", "SAMPLE MATH: WHAT"), ("msrc", "SAMPLE MATH: FROM"), ("quirk", "QUIRK")]
 
 
 def list_of(pid):
@@ -73,6 +74,9 @@ def list_of(pid):
         kind = per_row.group(2)
         kind = {"target": "modtarget", "curve": "modcurve"}.get(kind, kind)
         return ids.index(kind) + 1, int(per_row.group(1)) - 1
+    stage = re.fullmatch(r"x(\d+)(op|src)", pid)
+    if stage:
+        return ids.index("m" + stage.group(2)) + 1, int(stage.group(1)) - 1
     return (ids.index(pid) + 1, 15) if pid in ids else None
 
 
@@ -721,6 +725,53 @@ def sound_page(s):
     ])
 
 
+def fx_page(s):
+    """The effects on the whole sound: grains with freeze, and the tuned comb."""
+    p = s.page("SOUND", 4, 1)
+    p.title("FX")
+    p.cards([
+        ("GRAINS", [("gramt", "amount"), ("grsize", "size ms"), ("grdens", "grains per s"), ("grspray", "spray ms")]),
+        ("GRAIN PITCH", [("grjit", "jitter cents"), ("grrev", "reverse"), ("groct", "octave up"), ("grfreeze", "freeze")]),
+        ("TUNE", [("tnamt", "amount"), ("tnnote", "note"), ("tnring", "ring")]),
+    ])
+
+
+def math_page(s):
+    """The hidden sample math: blank until a double tap on its FX title. Columns A to D are four chained
+    steps (one Q-Link column each), the fifth is the quirk."""
+    p = s.page("SOUND", 4, 2)
+    p.title("FX")
+    top = [("mdice", "DICE"), ("mundo", "UNDO"), ("moff", "ALL OFF")]
+    starts = ["DIFFERENCE", "FUZZ", "TAIL CUTTER", "FOLD", "EDGE", "TUNED COMB", "DUST"]  # fx.rs STARTS
+    top += [("mst%d" % (i + 1), text) for i, text in enumerate(starts)]
+    for i, (pid, text) in enumerate(top):
+        p.button(pid, (100 + i * 117, 4, 113, 40), text, 17)
+    columns = [("A", ["x1op", "x1src", "x1k", "x1amt"]), ("B", ["x2op", "x2src", "x2k", "x2amt"]),
+               ("C", ["x3op", "x3src", "x3k", "x3amt"]), ("D", ["x4op", "x4src", "x4k", "x4amt"]),
+               ("QUIRK", ["quirk", "qamt", "qspeed", "qmix"])]
+    for c, (title, ids) in enumerate(columns):
+        x = 10 + c * 253
+        colour = COL[c] if c < 4 else TXT
+        p.box((x, 48, 248, 46), title, tint(colour, 0.55 if c < 4 else 0.2), size=23)
+        names = ["quirk", "amount", "speed", "mix"] if c == 4 else ["what", "from", "back", "amount"]
+        for r, (pid, name) in enumerate(zip(ids, names)):
+            y = 98 + r * 130
+            p.box((x, y, 248, 124), None, tint(colour, 0.14 if c < 4 else 0.08))
+            p.d.rectangle([x, y, x + 5, y + 122], fill=colour)
+            p.d.text((x + 16, y + 8), name, font=font(20, False), fill=(200, 200, 208))
+            p.value(pid, (x + 6, y + 34, 240, 70), 40, qlink=pid if c < 4 else None)
+        if c < 4:
+            p.frame((x, 98, 248, 516), ids)
+
+    # closed: a cover over everything but the title, which opens it with a double tap
+    def paint(d):
+        d.rectangle([0, 0, W, H], fill=BG + (255,))
+        d.text((10, 10), "FX", font=font(26), fill=TXT)
+
+    p.image_at(p.picture((W, 628), paint), (0, 0, W, 628), s.when("mathopen", 0, 2), under=False)
+    p.tap("mathtap", (0, 0, 92, 46))
+
+
 def mod_page(s):
     p = s.page("MOD", 5)
     for x, pid, caption in [(10, "knob", "knob"), (204, "modcount", "count"), (354, "modmax", "range")]:
@@ -896,6 +947,8 @@ def main():
     params_page(skin, 0)
     params_page(skin, 1)
     sound_page(skin)
+    fx_page(skin)
+    math_page(skin)
     mod_page(skin)
     kit_page(skin)
     steps_page(skin)

@@ -2,6 +2,7 @@
 //! `Instrument`; the UI thread only uses the `Shared` handle (saving and loading project state).
 // Every `extern "C"` function shares the contract documented on `kd_free`.
 #![allow(clippy::missing_safety_doc)]
+pub mod fx;
 pub mod instrument;
 mod norms;
 pub mod params;
@@ -52,7 +53,7 @@ pub extern "C" fn kd_new(sample_rate: f64) -> *mut KdMpc {
     };
     // the engine is large, so it is built on a thread with a roomy stack (hosts may have a small one)
     let built = std::thread::Builder::new()
-        .stack_size(16 << 20)
+        .stack_size(64 << 20)
         .spawn(move || Instrument::new(sr))
         .ok()
         .and_then(|h| h.join().ok());
