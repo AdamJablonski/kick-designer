@@ -9,7 +9,9 @@ export interface AudioOut {
   ready: boolean;
   start(): Promise<void>;
   now(): number;
-  play(sound: Sound, bus: Bus, velocity: number, t?: number): void;
+  play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number): void;
+  /** The key of `note` came up: damps sounds that have a damper (see `damped`). */
+  release(note: number): void;
   setMaster(v: number): void;
   clear(): void;
 }
@@ -60,11 +62,12 @@ export class Player implements AudioOut {
     const data = pack(this.spec, sound, bus, this.normer.norms(this.spec, sound.patch));
     this.node.port.postMessage({ type: 'patch', data, at: t === undefined ? undefined : this.frame(t) });
   }
-  trigger(velocity: number, t?: number) {
-    this.node?.port.postMessage({ type: 'trigger', velocity, at: t === undefined ? undefined : this.frame(t) });
+  trigger(velocity: number, t?: number, note?: number) {
+    this.node?.port.postMessage({ type: 'trigger', velocity, note, at: t === undefined ? undefined : this.frame(t) });
   }
   /** Commit + trigger in one go. */
-  play(sound: Sound, bus: Bus, velocity: number, t?: number) { this.send(sound, bus, t); this.trigger(velocity, t); }
+  play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number) { this.send(sound, bus, t); this.trigger(velocity, t, note); }
+  release(note: number) { this.node?.port.postMessage({ type: 'release', note }); }
   setMaster(v: number) { this.node?.port.postMessage({ type: 'master', value: v }); }
   /** Drop every queued (future) message. */
   clear() { this.node?.port.postMessage({ type: 'clear' }); }

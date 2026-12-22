@@ -5,6 +5,7 @@
 //! either through the editor (the lab UI in a web view, see docs/plan.md §F) or from a file.
 use kd_host::baked::{prepared_from_packed, Baked};
 use kd_host::Prepared;
+use kd_engine::NO_NOTE;
 use kd_host::player::{Player, Transport};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
@@ -61,6 +62,12 @@ fn bundle_file() -> Option<std::path::PathBuf> {
         })
 }
 
+/// A key from the editor, for the audio thread.
+enum Audition {
+    Play(Prepared, f64, i32),
+    Release(i32),
+}
+
 /// State shared between the audio thread, the editor (GUI thread) and the host callbacks.
 /// A new player. The engine is large (voices, reverb and Haas buffers): building it on the calling thread
 /// overflowed the 512 KB stack of Live's audio IO thread (the host may call `initialize` / `reset` from
@@ -86,7 +93,7 @@ pub struct Shared {
     beat: AtomicU64,
     playing: AtomicBool,
     /// Auditions from the editor (prepared off the audio thread).
-    play_tx: SyncSender<(Prepared, f64)>,
+    play_tx: SyncSender<Audition>,
     /// Controller moves (CC number, value 0..1) from the host's MIDI, for the editor's CC map (the audio
     /// thread only ever `try_send`s: a full queue drops a move instead of blocking).
     cc_tx: SyncSender<(u8, f32)>,
@@ -112,21 +119,27 @@ impl Shared {
         Ok(n)
     }
 
-    /// An audition: a packed sound played now.
-    pub fn audition(&self, packed: &[f64], vel: f64) -> Result<(), String> {
+    /// An audition: a packed sound played now (`note` = the held key, if any).
+    pub fn audition(&self, packed: &[f64], vel: f64, note: Option<i32>) -> Result<(), String> {
         let p = prepared_from_packed(packed, self.sample_rate())?;
-        let _ = self.play_tx.try_send((p, vel.clamp(0.0, 1.0)));
+        let _ = self
+            .play_tx
+            .try_send(Audition::Play(p, vel.clamp(0.0, 1.0), note.unwrap_or(NO_NOTE)));
         Ok(())
+    }
+
+    /// The editor's key for `note` came up.
+    pub fn release(&self, note: i32) {
+        let _ = self.play_tx.try_send(Audition::Release(note));
     }
 }
 
 pub struct KickLab {
     params: Arc<KickParams>,
     shared: Arc<Shared>,
-    play_rx: Receiver<(Prepared, f64)>,
+    play_rx: Receiver<Audition>,
     player: Option<Player>,
     sr: f64,
-    sustain: bool,
 }
 
 impl Default for KickLab {
@@ -148,7 +161,6 @@ impl Default for KickLab {
             play_rx,
             player: None,
             sr: 48000.0,
-            sustain: false,
         }
     }
 }
@@ -219,7 +231,6 @@ impl Plugin for KickLab {
         if let Some(p) = self.player.as_mut() {
             p.reset();
         }
-        self.sustain = false;
     }
 
     fn process(
@@ -241,8 +252,11 @@ impl Plugin for KickLab {
                 }
             }
         }
-        while let Ok((sound, vel)) = self.play_rx.try_recv() {
-            player.play(&sound, vel, 0);
+        while let Ok(a) = self.play_rx.try_recv() {
+            match a {
+                Audition::Play(sound, vel, note) => player.play(&sound, vel, note, 0),
+                Audition::Release(note) => player.note_off(note, 0),
+            }
         }
         player.set_trim(self.params.gain.value() as f64);
 
@@ -253,9 +267,17 @@ impl Plugin for KickLab {
                     note,
                     velocity,
                     ..
-                } => player.note(note as i32 - ROOT_KEY, velocity as f64, self.sustain, timing as usize),
-                // the sustain pedal is Shift: ghost notes while it is down
-                NoteEvent::MidiCC { cc: 64, value, .. } => self.sustain = value >= 0.5,
+                } => player.note(note as i32 - ROOT_KEY, velocity as f64, timing as usize),
+                NoteEvent::NoteOff { timing, note, .. } => {
+                    player.note_off(note as i32 - ROOT_KEY, timing as usize)
+                }
+                // the sustain pedal holds damped sounds; for one-shots it is Shift (ghost notes)
+                NoteEvent::MidiCC {
+                    timing,
+                    cc: 64,
+                    value,
+                    ..
+                } => player.set_pedal(value >= 0.5, timing as usize),
                 // every other controller goes to the editor's CC map (mod knob, beater wheel, ...)
                 NoteEvent::MidiCC { cc, value, .. } => {
                     let _ = self.shared.cc_tx.try_send((cc, value));

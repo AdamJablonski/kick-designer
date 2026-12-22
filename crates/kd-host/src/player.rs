@@ -3,7 +3,7 @@
 //! sequencer. `process` does no allocation and takes no locks; everything it needs is prepared before.
 use crate::baked::Baked;
 use crate::{new_engine, Prepared};
-use kd_engine::Engine;
+use kd_engine::{Engine, NO_NOTE};
 use std::sync::Arc;
 
 /// Triggers that can wait at once (a bar of 16 steps x 4 ratchets plus played notes, with headroom).
@@ -12,8 +12,10 @@ const PENDING: usize = 512;
 #[derive(Clone, Copy)]
 struct Pending {
     frame: u64,
-    sound: Prepared,
+    /// `None` = the key of `note` came up.
+    sound: Option<Prepared>,
     vel: f64,
+    note: i32,
 }
 
 /// Host transport at the start of a block.
@@ -30,6 +32,10 @@ pub struct Player {
     sr: f64,
     pos: u64,
     pending: Vec<Pending>,
+    /// Sustain pedal (CC 64) down.
+    pedal: bool,
+    /// Damped notes whose key came up while the pedal was down.
+    sustained: Vec<i32>,
     baked: Option<Arc<Baked>>,
     /// Beat <-> frame mapping of the running sequencer: `origin` = (beat, frame, tempo) set when playback
     /// starts, jumps or changes tempo. Windows are computed from it, so consecutive blocks join exactly
@@ -48,6 +54,8 @@ impl Player {
             sr,
             pos: 0,
             pending: Vec::with_capacity(PENDING),
+            pedal: false,
+            sustained: Vec::with_capacity(PENDING),
             baked: None,
             origin: None,
             base_master: 0.7,
@@ -62,6 +70,8 @@ impl Player {
     /// bundle and settings. Allocation-free and cheap, so a host may call it from its audio thread.
     pub fn reset(&mut self) {
         self.pending.clear();
+        self.pedal = false;
+        self.sustained.clear();
         self.origin = None;
         self.engine.reset();
     }
@@ -79,27 +89,68 @@ impl Player {
         self.engine.master = self.base_master * g;
     }
 
-    /// Play a note of the bundle `offset` frames into the next block (`ghost` = sustain pedal down).
-    pub fn note(&mut self, note: i32, vel: f64, ghost: bool, offset: usize) {
-        let Some(s) = self.baked.as_ref().and_then(|b| b.note(note, ghost)) else {
+    /// Play a note of the bundle `offset` frames into the next block. With the sustain pedal down a
+    /// one-shot sound plays as a ghost note; a damped one plays normally and is held by the pedal.
+    pub fn note(&mut self, note: i32, vel: f64, offset: usize) {
+        let Some(mut s) = self
+            .baked
+            .as_ref()
+            .and_then(|b| b.note(note, false))
+            .copied()
+        else {
             return;
         };
-        let s = *s;
-        self.push(self.pos + offset as u64, s, vel);
+        if self.pedal && !s.damped() {
+            if let Some(g) = self.baked.as_ref().and_then(|b| b.note(note, true)) {
+                s = *g;
+            }
+        }
+        self.sustained.retain(|&n| n != note);
+        self.push(self.pos + offset as u64, Some(s), vel, note);
     }
 
-    /// Play a prepared sound `offset` frames into the next block (an audition from the editor).
-    pub fn play(&mut self, sound: &Prepared, vel: f64, offset: usize) {
-        self.push(self.pos + offset as u64, *sound, vel);
+    /// The key of `note` came up: damp it (if it has a damper), unless the pedal holds it.
+    pub fn note_off(&mut self, note: i32, offset: usize) {
+        if !self.pedal {
+            self.push(self.pos + offset as u64, None, 0.0, note);
+        } else if self.sustained.len() < self.sustained.capacity()
+            && !self.sustained.contains(&note)
+        {
+            self.sustained.push(note);
+        }
     }
 
-    fn push(&mut self, frame: u64, sound: Prepared, vel: f64) {
+    /// The sustain pedal moved.
+    pub fn set_pedal(&mut self, down: bool, offset: usize) {
+        self.pedal = down;
+        if !down {
+            while let Some(n) = self.sustained.pop() {
+                self.push(self.pos + offset as u64, None, 0.0, n);
+            }
+        }
+    }
+
+    /// Play a prepared sound `offset` frames into the next block (an audition from the editor); `note`
+    /// is what a later `note_off` matches (`NO_NOTE` = none).
+    pub fn play(&mut self, sound: &Prepared, vel: f64, note: i32, offset: usize) {
+        self.push(self.pos + offset as u64, Some(*sound), vel, note);
+    }
+
+    fn push(&mut self, frame: u64, sound: Option<Prepared>, vel: f64, note: i32) {
         if self.pending.len() == self.pending.capacity() {
             return; // full: drop rather than allocate
         }
         // keep sorted (stable for equal frames); the list is short
         let at = self.pending.partition_point(|p| p.frame <= frame);
-        self.pending.insert(at, Pending { frame, sound, vel });
+        self.pending.insert(
+            at,
+            Pending {
+                frame,
+                sound,
+                vel,
+                note,
+            },
+        );
     }
 
     /// Forget scheduled triggers (e.g. the transport jumped); sounding voices ring out.
@@ -134,7 +185,7 @@ impl Player {
                 let (pos, seed) = (self.pos, self.seed);
                 b.hits_in(b0, b1, seed, |beat, s, vel| {
                     let frame = of + ((beat - ob) / per_frame).round().max(0.0) as u64;
-                    self.push(frame.clamp(pos, end - 1), *s, vel);
+                    self.push(frame.clamp(pos, end - 1), Some(*s), vel, NO_NOTE);
                 });
             }
             _ => self.origin = None,
@@ -143,8 +194,13 @@ impl Player {
         while done < n {
             while self.pending.first().is_some_and(|p| p.frame <= self.pos) {
                 let p = self.pending.remove(0);
-                p.sound.load(&mut self.engine);
-                self.engine.trigger(p.vel);
+                match p.sound {
+                    Some(sound) => {
+                        sound.load(&mut self.engine);
+                        self.engine.trigger_note(p.vel, p.note);
+                    }
+                    None => self.engine.release(p.note),
+                }
             }
             let mut m = n - done;
             if let Some(p) = self.pending.first() {
@@ -232,11 +288,11 @@ mod tests {
     fn played_notes_trigger_at_their_offset() {
         let mut p = Player::new(48000.0);
         p.set_baked(bundle());
-        p.note(0, 1.0, false, 100);
+        p.note(0, 1.0, 100);
         let (mut l, mut r) = (vec![0.0f32; 400], vec![0.0f32; 400]);
         p.process(&mut l, &mut r, None);
         assert!(l[..100].iter().all(|v| *v == 0.0) && l[100..].iter().any(|v| *v != 0.0));
-        p.note(5, 1.0, false, 0); // not in the bundle: ignored
+        p.note(5, 1.0, 0); // not in the bundle: ignored
         assert_eq!(p.frames(), 400);
     }
 
@@ -244,7 +300,7 @@ mod tests {
     fn reset_clears_hits_but_keeps_the_bundle() {
         let mut p = Player::new(48000.0);
         p.set_baked(bundle());
-        p.note(0, 1.0, false, 100);
+        p.note(0, 1.0, 100);
         p.reset();
         let (mut l, mut r) = (vec![0.0f32; 400], vec![0.0f32; 400]);
         p.process(&mut l, &mut r, None);
@@ -252,11 +308,39 @@ mod tests {
             l.iter().all(|v| *v == 0.0),
             "scheduled hit survived the reset"
         );
-        p.note(0, 1.0, false, 0);
+        p.note(0, 1.0, 0);
         p.process(&mut l, &mut r, None);
         assert!(
             l.iter().any(|v| *v != 0.0),
             "the bundle was lost by the reset"
         );
+    }
+
+    #[test]
+    fn key_release_and_pedal_on_a_tine() {
+        let mut s = vec![0.0f64; kd_engine::layout::PATCH_LEN];
+        s[..5].copy_from_slice(&[1.0, 11.0, 1.0, 0.0, 8000.0]);
+        s[5..24].copy_from_slice(&[
+            220.0, 1.0, 10.0, 8.0, 0.6, 0.3, 0.1, 6.0, 0.2, 0.0, 0.3, 0.0, 0.5, 0.0, 3.0, 1.0, 4.0,
+            0.0, 60.0,
+        ]);
+        let tine = crate::baked::prepared_from_packed(&s, 48000.0).unwrap();
+        assert!(tine.damped());
+        let level = |p: &mut Player| {
+            let (mut l, mut r) = (vec![0.0f32; 9600], vec![0.0f32; 9600]);
+            p.process(&mut l, &mut r, None);
+            l[4800..].iter().fold(0.0f32, |m, v| m.max(v.abs()))
+        };
+        let mut p = Player::new(48000.0);
+        p.play(&tine, 0.8, 4, 0);
+        assert!(level(&mut p) > 0.05, "held key rings");
+        p.note_off(4, 0);
+        assert!(level(&mut p) < 0.001, "released key is damped");
+        p.play(&tine, 0.8, 4, 0);
+        p.set_pedal(true, 0);
+        p.note_off(4, 0);
+        assert!(level(&mut p) > 0.05, "pedal holds it");
+        p.set_pedal(false, 0);
+        assert!(level(&mut p) < 0.001, "pedal up damps it");
     }
 }

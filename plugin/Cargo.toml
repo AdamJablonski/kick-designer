@@ -22,6 +22,7 @@ clap = []
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
+kd-engine = { path = "../crates/kd-engine" }
 kd-host = { path = "../crates/kd-host" }
 # unpinned on purpose: nih_plug_webview depends on the same git source, so both must resolve to one
 # nih_plug (Cargo.lock pins the commit)

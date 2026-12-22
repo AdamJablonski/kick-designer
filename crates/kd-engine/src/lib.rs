@@ -12,7 +12,7 @@ use kd_dsp::{
     BeaterKind, BodyRing, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
     ToneFilter, MAX_PARAMS,
 };
-use libm::{cos, exp, log10, pow, tanh};
+use libm::{cos, exp, log10, pow, sin, tanh};
 
 pub mod layout;
 
@@ -138,6 +138,15 @@ struct Voice {
     rel: f64,
     /// Peak level of the last rendered block (for `Steal::Quietest`).
     level: f64,
+    /// Note this voice plays (`NO_NOTE` = none), so its key release can damp it.
+    note: i32,
+    /// Per-sample fall on key release (1.0 = the sound rings on whatever the key does).
+    damp_mul: f64,
+    /// Per-sample fall while `releasing` (a choke or a released key).
+    rel_mul: f64,
+    /// Stereo tremolo per element: rate (Hz) and depth (0 = off).
+    trem_hz: [f64; MAX_ELEMENTS],
+    trem: [f64; MAX_ELEMENTS],
 }
 
 // A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
@@ -168,11 +177,22 @@ const IDLE: Voice = Voice {
     releasing: false,
     rel: 1.0,
     level: 0.0,
+    note: NO_NOTE,
+    damp_mul: 1.0,
+    rel_mul: 1.0,
+    trem_hz: [0.0; MAX_ELEMENTS],
+    trem: [0.0; MAX_ELEMENTS],
 };
 
 /// How loud the beater's own ring is relative to its tick at the same `layer`.
 /// A ringing beater never keeps a voice alive longer than this many samples (about 10 s at 48 kHz).
 const MAX_VOICE_AGE: usize = 480_000;
+/// The note of a voice started by [`Engine::trigger`]: no key release reaches it.
+pub const NO_NOTE: i32 = i32::MIN;
+/// Where a tine element keeps the parameters the engine (not the source) acts on.
+const TINE_TREM_HZ: usize = 16;
+const TINE_TREM: usize = 17;
+const TINE_RELEASE_MS: usize = 18;
 const RING_GAIN: f64 = 2.0;
 
 const COMP_THRESH_DB: f64 = -3.0;
@@ -204,6 +224,8 @@ pub struct Engine {
     /// Reverb ducking 0..1: the wet signal is pulled down while the dry signal is loud.
     pub duck: f64,
     duck_env: f64,
+    /// Samples rendered so far: the tremolo of every voice runs off this one clock.
+    time: u64,
 }
 
 impl Engine {
@@ -226,6 +248,7 @@ impl Engine {
             steal: Steal::Oldest,
             duck: 0.0,
             duck_env: 0.0,
+            time: 0,
         }
     }
 
@@ -266,6 +289,7 @@ impl Engine {
         self.peak = 0.0;
         self.clock = 0;
         self.seed = 1;
+        self.time = 0;
     }
 
     pub fn active_voices(&self) -> usize {
@@ -296,10 +320,28 @@ impl Engine {
 
     /// Start the patch on a free voice (or steal one, see [`Steal`]). `velocity` scales every element.
     pub fn trigger(&mut self, velocity: f64) {
+        self.trigger_note(velocity, NO_NOTE);
+    }
+
+    /// The key for `note` came up: damp its voices that have a damper (a tine with `release_ms` > 0).
+    /// Every other sound is a one-shot and rings on.
+    pub fn release(&mut self, note: i32) {
+        for v in self.voices.iter_mut() {
+            if v.active && !v.releasing && v.note == note && note != NO_NOTE && v.damp_mul < 1.0 {
+                v.releasing = true;
+                v.rel_mul = v.damp_mul;
+            }
+        }
+    }
+
+    /// [`Engine::trigger`] for a held key: `note` is what [`Engine::release`] matches.
+    pub fn trigger_note(&mut self, velocity: f64, note: i32) {
+        let choke_mul = exp(-6.907755 / (CHOKE_MS * 1e-3 * self.sr)); // -60 dB over CHOKE_MS
         if self.choke > 0 {
             for v in self.voices.iter_mut() {
                 if v.active && v.choke == self.choke {
                     v.releasing = true;
+                    v.rel_mul = choke_mul;
                 }
             }
         }
@@ -320,6 +362,9 @@ impl Engine {
         voice.releasing = false;
         voice.rel = 1.0;
         voice.level = 0.0;
+        voice.note = note;
+        voice.damp_mul = 1.0;
+        voice.rel_mul = 1.0;
         voice.layer = if b.kind == BeaterKind::None {
             0.0
         } else {
@@ -350,6 +395,22 @@ impl Engine {
                 ));
                 if let Some(h) = voice.hits[e].as_mut() {
                     h.scale_drive(drive_scale);
+                    h.set_velocity(velocity);
+                }
+                voice.trem[e] = 0.0;
+                if el.method == Method::Tine {
+                    voice.trem_hz[e] = el.params[TINE_TREM_HZ];
+                    voice.trem[e] = el.params[TINE_TREM].clamp(0.0, 1.0);
+                    let ms = el.params[TINE_RELEASE_MS];
+                    if ms > 0.0 {
+                        // the slowest damper of the voice wins
+                        let mul = exp(-6.907755 / (ms * 1e-3 * sr));
+                        voice.damp_mul = if voice.damp_mul < 1.0 {
+                            voice.damp_mul.max(mul)
+                        } else {
+                            mul
+                        };
+                    }
                 }
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
@@ -391,6 +452,7 @@ impl Engine {
 
     fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
         self.render_voices(l, r);
+        self.time += l.len() as u64;
         // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
         // after the voices have ended
         let sr = self.sr;
@@ -427,7 +489,6 @@ impl Engine {
 
     fn render_voices(&mut self, l: &mut [f32], r: &mut [f32]) {
         let fade = (FADE_MS * 1e-3 * self.sr) as usize;
-        let rel_mul = exp(-6.907755 / (CHOKE_MS * 1e-3 * self.sr)); // -60 dB over CHOKE_MS
         l.fill(0.0);
         r.fill(0.0);
         for v in self.voices.iter_mut().filter(|v| v.active) {
@@ -458,6 +519,14 @@ impl Engine {
                             // half-Hann fade-out over the last FADE_MS
                             y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
                         }
+                        // suitcase tremolo: the sound swings between the two sides
+                        let (mut pl, mut pr) = (v.pl[e], v.pr[e]);
+                        if v.trem[e] > 0.0 {
+                            let t = (self.time + i as u64) as f64 / self.sr;
+                            let s = v.trem[e] * sin(TAU * v.trem_hz[e] * t);
+                            pl *= 1.0 + s;
+                            pr *= 1.0 - s;
+                        }
                         if v.wd[e] > 0 {
                             // Haas widening above the crossover; the low part is shared by both sides
                             v.wlp[e] += v.wa[e] * (y - v.wlp[e]);
@@ -470,18 +539,18 @@ impl Engine {
                             } else {
                                 (low + late, low + high)
                             };
-                            al += yl * v.pl[e];
-                            ar += yr * v.pr[e];
+                            al += yl * pl;
+                            ar += yr * pr;
                         } else {
-                            al += y * v.pl[e];
-                            ar += y * v.pr[e];
+                            al += y * pl;
+                            ar += y * pr;
                         }
                     }
                 }
                 let lay = v.layer * (layer + v.ring.tick(force) * RING_GAIN);
                 let (mut yl, mut yr) = (v.tone.tick(al) + lay, v.tone_r.tick(ar) + lay);
                 if v.releasing {
-                    v.rel *= rel_mul;
+                    v.rel *= v.rel_mul;
                     yl *= v.rel;
                     yr *= v.rel;
                 }
@@ -581,6 +650,74 @@ mod tests {
             e.process(chunk);
         }
         out
+    }
+
+    fn keys() -> Engine {
+        let mut e = Engine::new_const();
+        let mut params = [0.0; MAX_PARAMS];
+        params[..19].copy_from_slice(&[
+            220.0, 1.0, 10.0, 6.0, 0.6, 0.3, 0.2, 6.0, 0.2, 0.5, 0.3, 0.2, 0.5, 0.0, 3.0, 1.0, 4.0,
+            0.0, 100.0,
+        ]);
+        e.patch[0] = Element {
+            enabled: true,
+            method: Method::Tine,
+            params,
+            dur_ms: 4000.0,
+            ..Element::OFF
+        };
+        e
+    }
+
+    #[test]
+    fn releasing_a_key_damps_only_that_tine() {
+        let mut e = keys();
+        e.trigger_note(0.8, 3);
+        e.trigger_note(0.8, 7);
+        let mut out = vec![0.0f32; 4800];
+        e.process(&mut out);
+        e.release(5);
+        e.process(&mut out);
+        assert_eq!(e.active_voices(), 2, "another key's release");
+        e.release(3);
+        let mut long = vec![0.0f32; 9600];
+        e.process(&mut long);
+        assert_eq!(e.active_voices(), 1, "the released tine stops");
+    }
+
+    #[test]
+    fn a_drum_ignores_the_key_release() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        let mut a = e.patch[0];
+        a.dur_ms = 500.0;
+        e.patch[0] = a;
+        e.trigger_note(0.8, 3);
+        e.release(3);
+        let mut out = vec![0.0f32; 9600];
+        e.process(&mut out);
+        assert_eq!(e.active_voices(), 1);
+    }
+
+    #[test]
+    fn a_harder_strike_changes_the_tine_tone() {
+        // share of the signal's energy in its sample-to-sample change: higher = brighter
+        let bright = |v: f64| {
+            let mut e = keys();
+            e.comp = false;
+            e.master = 0.05;
+            e.trigger(v);
+            let mut out = vec![0.0f32; 4800];
+            e.process(&mut out);
+            let d: f32 = out.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum();
+            d / out.iter().map(|x| x * x).sum::<f32>()
+        };
+        assert!(
+            bright(1.0) > 1.2 * bright(0.3),
+            "{} {}",
+            bright(1.0),
+            bright(0.3)
+        );
     }
 
     #[test]
@@ -696,6 +833,10 @@ mod tests {
                     ],
                     Method::Metal => &[200.0, 2.0, 10.0, 0.4, 0.2, 1500.0, 9000.0, 0.0, 5.0, 2.0],
                     Method::Rattle => &[30.0, 0.9, 0.3, 1500.0, 2.0, 0.05, 0.5, 0.8, 2.0],
+                    Method::Tine => &[
+                        220.0, 1.0, 10.0, 4.0, 0.6, 0.3, 0.2, 6.0, 0.2, 0.5, 0.3, 0.2, 0.5, 0.1,
+                        3.0, 1.0, 4.0, 0.3, 200.0,
+                    ],
                     Method::Hat => &[3000.0, 2.5, 0.5, 0.3, 0.5, 0.6, 0.3, 1.0, 0.0, 5.0, 2.0],
                 };
                 p[..set.len()].copy_from_slice(set);

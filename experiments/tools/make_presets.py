@@ -782,55 +782,85 @@ add("Dynamo · pedal cyclist", "Freewheel ticking that slows to a stop",
 C4 = 261.63
 
 group("Keys · Velour rhodes")
-def rhodes(name, why, t60=1.6, bark=1.6, bark_ms=220, tine=7.0, tine_index=1.6, tine_gain=0.3, tine_t60=0.5,
-           detune=0.0, width=0.0, click=0.18, drive=0.8, rv=("plate", 1.4, 0.10), f=C4, extra=()):
-    """FM tine piano: a 1:1 body whose index closes, plus a short high-ratio tine for the attack."""
-    body = dict(f_end=f, ratio=1.0, tau_ms=10, t60=t60, mod_ratio=1.0, index=bark, index_ms=bark_ms, fb=0.05, click=click, click_ms=1.5, drive=drive)
-    els = [el("fm", dur=2600, width=width, **body),
-           el("fm", gain=tine_gain, dur=900, f_end=f, ratio=1.0, tau_ms=4, t60=tine_t60, mod_ratio=tine, index=tine_index,
-              index_ms=120, fb=0.0, click=0.0, drive=0.7)]
-    if detune:  # a second, slightly sharp body, spread left and right, for shimmer
-        els[0]["pan"] = -0.35
-        els.append(el("fm", gain=0.6, dur=2600, pan=0.35, **(body | {"f_end": f * (1 + detune), "click": 0.0})))
-    reverb = {"kind": "off"} if rv is None else dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.35)
-    add(name, why, *els, *extra, master=0.5, reverb=reverb)
+TINE_BASE = dict(f0=C4, drop=1.0, drop_ms=10, t60=9.0, depth=0.6, offset=0.35, bell=0.08, bell_ratio=7.1, bell_t60=0.3,
+                 punch=0.6, punch_t60=0.6, beat=0.2, vel_sens=0.7, click=0.05, click_ms=4, drive=0.8, trem_hz=4.5,
+                 trem=0.0, release_ms=220)
+def tine(gain=1.0, dur=10000, width=None, pan=None, delay=0.0, **kw):
+    return el("tine", gain=gain, dur=dur, width=width, pan=pan, delay=delay, **(TINE_BASE | kw))
 
-rhodes("Velour · suitcase", "Warm tine piano with a clear bell on the attack")
-rhodes("Velour · glass tine", "Glassy, bright tine over a soft body", tine=11.0, tine_index=2.0, tine_gain=0.45, bark=1.1)
-rhodes("Velour · soft mallet", "Gentle and round, little bell", bark=0.9, tine_gain=0.15, click=0.08, tine=5.0)
-rhodes("Velour · hard bark", "Struck hard: growling midrange and a sharp front", bark=3.6, bark_ms=300, drive=1.6, click=0.3)
-rhodes("Velour · stage", "Dry, direct stage sound", rv=None, click=0.25, bark=2.0)
-rhodes("Velour · wide shimmer", "Two detuned bodies spread across the stereo field", detune=0.004, tine_gain=0.35)
-rhodes("Velour · chorus dream", "Slow chorused shimmer in a long plate", detune=0.007, rv=("plate", 2.6, 0.2), bark=1.0)
-rhodes("Velour · starlight", "Very sparkly: high tine and a bright tail", tine=12.0, tine_index=3.0, tine_gain=0.55, tine_t60=0.9, rv=("plate", 2.2, 0.18))
-rhodes("Velour · bell top", "Bell-like attack on an inharmonic tine", tine=3.5, tine_index=2.4, tine_gain=0.45, tine_t60=0.8)
-rhodes("Velour · crystal", "Thin, clean and crystalline", bark=0.5, tine=9.0, tine_gain=0.5, tine_index=1.4, t60=1.4)
-rhodes("Velour · amber night", "Mellow late night voicing", bark=1.0, bark_ms=380, tine_gain=0.18, rv=("hall", 2.8, 0.14))
-rhodes("Velour · rain window", "Soft keys in a wet room", bark=1.2, tine_gain=0.25, rv=("hall", 3.6, 0.24), click=0.1)
-rhodes("Velour · lounge", "Smooth, slightly driven lounge sound", drive=1.4, bark=1.4, rv=("room", 1.0, 0.1))
-rhodes("Velour · pocket comp", "Short chord stabs for comping", t60=0.55, bark=2.2, bark_ms=120, click=0.3, rv=("room", 0.6, 0.06))
-rhodes("Velour · muted stab", "Damped, percussive hit", t60=0.3, bark=2.6, bark_ms=60, tine_t60=0.15, click=0.35, rv=None)
-rhodes("Velour · long sustain", "Longest ringing body", t60=1.8, bark=1.3, bark_ms=400, tine_t60=1.0, detune=0.0025)
-rhodes("Velour · tape keys", "Slightly saturated, as if from tape", drive=2.2, detune=0.005, tine_gain=0.2, bark=1.2, rv=("room", 0.9, 0.08))
-rhodes("Velour · celeste touch", "An octave up, delicate and twinkling", f=C4 * 2, bark=0.7, tine=4.0, tine_gain=0.4, rv=("plate", 2.0, 0.16))
-rhodes("Velour · deep ep", "An octave down, full and warm", f=C4 / 2, bark=2.0, tine=7.0, tine_gain=0.35, rv=("room", 0.8, 0.07))
-rhodes("Velour · octave glow", "Body with an upper octave halo", extra=(
-    el("osc", gain=0.22, dur=1600, f_end=C4 * 2, ratio=1.0, tau_ms=5, t60=1.0, click=0.0, drive=0.5),))
-rhodes("Velour · fifth sparkle", "A quiet high fifth adds glitter", tine_gain=0.25, extra=(
-    el("osc", gain=0.14, dur=1200, f_end=420, ratio=1.0, tau_ms=5, t60=0.7, click=0.0, drive=0.5, width=0.8),
-    el("fm", gain=0.12, dur=700, f_end=C4 * 3, ratio=1.0, tau_ms=4, t60=0.5, mod_ratio=2.0, index=0.8, index_ms=80, fb=0.0, click=0.0, drive=0.6, width=0.8)))
-rhodes("Velour · stardust", "Delayed sparkle that follows each note", detune=0.003, extra=(
-    el("fm", gain=0.14, delay=110, dur=900, f_end=C4 * 4, ratio=1.0, tau_ms=4, t60=0.6, mod_ratio=1.0, index=0.6, index_ms=80, fb=0.0, click=0.0, drive=0.6, width=1.0),), rv=("plate", 2.4, 0.2))
-rhodes("Velour · tine ring", "Metal tine resonance rings under the note", tine_gain=0.2, extra=(
-    el("reson", gain=0.18, dur=1600, width=0.7, **reson(C4, [4.0, 6.3, 9.0, 10.9, 1.0, 1.0, 1.0], [0.5, 0.9, 0.6, 0.4, 0.3, 0.1, 0.1, 0.1], [0.0, 0.7, 0.5, 0.35, 0.25, 0.0, 0.0, 0.0])),))
-rhodes("Velour · key thock", "Audible key and hammer noise on the attack", click=0.45, extra=(
-    el("osc", gain=0.3, dur=60, f_end=180, ratio=1.5, tau_ms=4, t60=0.05, click=0.3, click_hp=2000, click_ms=3, drive=1.0),))
-rhodes("Velour · honey", "Sweet, dark and smooth", bark=0.8, bark_ms=300, tine=2.0, tine_index=1.0, tine_gain=0.3, click=0.08, rv=("plate", 1.8, 0.14))
-rhodes("Velour · neon city", "Bright eighties gloss", detune=0.008, tine=10.0, tine_index=2.6, tine_gain=0.5, drive=1.1, rv=("plate", 1.8, 0.16))
-rhodes("Velour · silver bell", "Cool, ringing upper partials", tine=5.0, tine_index=2.8, tine_gain=0.5, tine_t60=1.2, bark=0.7)
-rhodes("Velour · soft focus", "Quiet, hazy ballad tone", bark=0.6, tine_gain=0.15, click=0.06, detune=0.005, rv=("hall", 4.0, 0.22))
-rhodes("Velour · funk bite", "Nasal, biting tone for syncopation", bark=4.5, bark_ms=90, t60=0.8, drive=1.8, tine_gain=0.2, rv=None)
-rhodes("Velour · dawn", "Open, airy and slowly fading", bark=1.0, detune=0.003, tine=8.0, tine_gain=0.35, tine_t60=1.1, rv=("hall", 3.2, 0.2))
+def rhodes(name, why, rv=("plate", 1.6, 0.09), extra=(), width=None, **kw):
+    """Tine electric piano: one struck tine in front of its pickup (no FM). `depth` = bark, `offset` =
+    voicing (lower = more octave), `bell` = the short chime of the attack. Hold a key to let it ring."""
+    reverb = {"kind": "off"} if rv is None else dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.35)
+    add(name, why, tine(width=width, **kw), *extra, master=0.5, reverb=reverb)
+
+rhodes("Velour · suitcase", "Warm tine piano with the slow stereo tremolo of a suitcase model", trem=0.35, trem_hz=4.2)
+rhodes("Velour · glass tine", "Glassy, bright tine with a clear chime", offset=0.55, bell=0.18, bell_t60=0.5, depth=0.5)
+rhodes("Velour · soft mallet", "Gentle and round, little bell", depth=0.35, offset=0.25, bell=0.04, click=0.02, punch=0.3)
+rhodes("Velour · hard bark", "Close to the pickup: growling midrange when struck hard", depth=1.25, offset=0.45, vel_sens=1.0, punch=1.0, drive=1.4)
+rhodes("Velour · stage", "Dry, direct stage sound", rv=None, depth=0.75, offset=0.4)
+rhodes("Velour · wide shimmer", "Slow beating and a wide stereo image", width=0.6, beat=0.6, bell=0.1)
+rhodes("Velour · chorus dream", "Two tines a few cents apart, left and right", pan=-0.4, beat=0.4, rv=("plate", 2.6, 0.18),
+       extra=(tine(gain=0.7, pan=0.4, f0=C4 * 1.004, bell=0.03, click=0.0),))
+rhodes("Velour · starlight", "Very sparkly: long bell and a bright voicing", offset=0.7, bell=0.3, bell_t60=0.9, rv=("plate", 2.2, 0.16))
+rhodes("Velour · bell top", "Bell-like attack from a high tine overtone", bell=0.35, bell_ratio=9.4, bell_t60=0.45, offset=0.5)
+rhodes("Velour · crystal", "Thin, clean and crystalline", depth=0.3, offset=0.85, bell=0.16, punch=0.2)
+rhodes("Velour · amber night", "Mellow late night voicing with a soft tremolo", depth=0.45, offset=0.22, bell=0.05, trem=0.22, trem_hz=3.2, rv=("hall", 2.8, 0.13))
+rhodes("Velour · rain window", "Soft keys in a wet room", depth=0.5, offset=0.3, click=0.02, rv=("hall", 3.6, 0.24))
+rhodes("Velour · lounge", "Smooth, slightly driven lounge sound", depth=0.8, drive=1.7, trem=0.2, trem_hz=5.0, rv=("room", 1.0, 0.1))
+rhodes("Velour · pocket comp", "Short chords for comping", t60=2.5, release_ms=90, depth=0.85, punch=1.0, punch_t60=0.2, rv=("room", 0.6, 0.06))
+rhodes("Velour · muted stab", "Damped, percussive hit", t60=0.45, depth=1.0, punch=1.2, punch_t60=0.08, bell=0.05, release_ms=60, rv=None)
+rhodes("Velour · long sustain", "Longest ringing tine", t60=15.0, depth=0.55, punch=0.4, punch_t60=1.5, release_ms=450)
+rhodes("Velour · tape keys", "Saturated and wavering, as if from tape", drive=2.4, depth=0.7, beat=0.8, bell=0.05, rv=("room", 0.9, 0.08))
+rhodes("Velour · celeste touch", "An octave up, delicate and twinkling", f0=C4 * 2, depth=0.35, offset=0.6, bell=0.2, t60=6.0, rv=("plate", 2.0, 0.16))
+rhodes("Velour · deep ep", "An octave down, full and warm", f0=C4 / 2, t60=12.0, depth=0.85, offset=0.3, bell=0.1, rv=("room", 0.8, 0.07))
+rhodes("Velour · octave glow", "Voiced over the pickup: mostly the octave above", offset=0.06, depth=0.55, bell=0.06)
+rhodes("Velour · fifth sparkle", "A quiet high fifth tine adds glitter", offset=0.45, extra=(
+    tine(gain=0.14, width=0.8, f0=C4 * 3, t60=2.5, depth=0.25, offset=0.5, bell=0.1, punch=0.2, click=0.0),))
+rhodes("Velour · stardust", "A faint high tine answers each note", rv=("plate", 2.4, 0.2), extra=(
+    tine(gain=0.14, delay=130, width=1.0, f0=C4 * 4, t60=1.2, depth=0.3, offset=0.6, bell=0.0, click=0.0),))
+rhodes("Velour · tine ring", "The tine overtone keeps ringing under the note", bell=0.14, bell_ratio=6.27, bell_t60=2.2, offset=0.4)
+rhodes("Velour · key thock", "Audible key and hammer noise on the attack", click=0.35, click_ms=9, punch=1.0, punch_t60=0.12)
+rhodes("Velour · honey", "Sweet, dark and smooth", depth=0.3, offset=0.18, bell=0.02, click=0.02, drive=0.6, rv=("plate", 1.8, 0.14))
+rhodes("Velour · neon city", "Bright eighties gloss with fast tremolo", offset=0.75, bell=0.22, beat=0.6, trem=0.3, trem_hz=6.0, drive=1.2, rv=("plate", 1.8, 0.15))
+rhodes("Velour · silver bell", "Cool, ringing upper partials", bell=0.45, bell_ratio=3.5, bell_t60=1.6, depth=0.35, offset=0.5)
+rhodes("Velour · soft focus", "Quiet, hazy ballad tone", depth=0.3, offset=0.3, bell=0.03, beat=0.5, click=0.0, trem=0.15, trem_hz=2.4, rv=("hall", 4.0, 0.22))
+rhodes("Velour · funk bite", "Nasal, biting tone for syncopation", depth=1.6, offset=0.7, punch=0.8, punch_t60=0.15, t60=2.0, drive=1.8, release_ms=80, rv=None)
+rhodes("Velour · dawn", "Open, airy and slowly fading", depth=0.5, offset=0.5, bell=0.12, bell_t60=1.1, trem=0.25, trem_hz=2.0, rv=("hall", 3.2, 0.2))
+
+# ---- Tine percussion: the same tine-and-pickup model as drums and metal (no damper: they ring out) ----
+group("Tine percussion")
+def perc(name, why, *layers, rv=("room", 0.7, 0.08), master=0.55):
+    reverb = {"kind": "off"} if rv is None else dict(kind=rv[0], time=rv[1], mix=rv[2], damp=0.45)
+    add(name, why, *layers, master=master, reverb=reverb)
+def hit(gain=1.0, dur=1500, delay=0.0, pan=None, width=None, **kw):
+    return tine(gain=gain, dur=dur, delay=delay, pan=pan, width=width, **(dict(release_ms=0, beat=0.0, punch=0.0) | kw))
+
+perc("Tine · kick", "A tine dropped two octaves in pitch, driven into the pickup",
+     hit(f0=52, drop=4.0, drop_ms=16, t60=0.7, depth=0.7, offset=0.9, bell=0.0, click=0.2, drive=2.2), rv=None, master=0.65)
+perc("Tine · knock kick", "Short kick with a metallic knock from the tine overtone",
+     hit(f0=60, drop=3.0, drop_ms=10, t60=0.35, depth=1.3, offset=0.8, bell=0.35, bell_ratio=5.4, bell_t60=0.06, click=0.25, drive=1.8), rv=None, master=0.65)
+perc("Tine · barking tom", "Low tom whose swing barks then clears",
+     hit(f0=98, drop=1.7, drop_ms=40, t60=1.2, depth=1.7, offset=0.5, bell=0.1, punch=1.2, punch_t60=0.12, click=0.12, drive=1.2))
+perc("Tine · octave conga", "Voiced over the pickup, so it jumps an octave as it is hit",
+     hit(f0=147, drop=1.3, drop_ms=14, t60=0.45, depth=1.1, offset=0.04, bell=0.08, punch=0.8, punch_t60=0.05, click=0.18))
+perc("Tine · snare", "Tine body under a burst of noise",
+     hit(f0=186, drop=1.6, drop_ms=8, t60=0.22, depth=1.6, offset=0.7, bell=0.2, bell_ratio=2.3, bell_t60=0.1, click=0.2),
+     el("hat", gain=0.5, dur=260, f_lo=1800, span=2.8, chaos=1.0, t60=0.16, damp=0.5, edge=0.4, bloom=0.0, snap=1.0, click=0.3, click_ms=4, drive=1.6))
+perc("Tine · rim tick", "Dry high tick", hit(dur=200, f0=820, t60=0.07, depth=1.2, offset=0.8, bell=0.5, bell_ratio=2.7, bell_t60=0.03, click=0.3, click_ms=2), rv=("room", 0.4, 0.05))
+perc("Tine · hat", "Metallic tick from two high overtones",
+     hit(dur=300, f0=1600, t60=0.05, depth=1.8, offset=0.9, bell=1.0, bell_ratio=3.7, bell_t60=0.08, click=0.6, click_ms=12, drive=3.0),
+     hit(gain=0.5, dur=300, f0=1930, t60=0.04, depth=2.0, offset=0.9, bell=1.0, bell_ratio=2.9, bell_t60=0.06, click=0.0, drive=3.0), rv=None, master=0.4)
+perc("Tine · cowbell", "Two clanging tines", hit(f0=540, t60=0.35, depth=1.5, offset=0.1, bell=0.15, bell_ratio=2.76, bell_t60=0.2, click=0.15, drive=2.0),
+     hit(gain=0.7, f0=800, t60=0.28, depth=1.3, offset=0.1, bell=0.1, click=0.0, drive=2.0), master=0.45)
+perc("Tine · agogo", "Two pitched metal knocks", hit(f0=659, t60=0.5, depth=0.9, offset=0.2, bell=0.25, bell_ratio=2.8, bell_t60=0.15, click=0.12),
+     hit(gain=0.8, delay=140, f0=880, t60=0.4, depth=0.9, offset=0.2, bell=0.25, bell_ratio=2.8, bell_t60=0.12, click=0.12), master=0.45)
+perc("Tine · thumb piano", "Plucked metal tongue with a buzz", hit(dur=2500, f0=C4, t60=1.6, depth=0.9, offset=0.45, bell=0.3, bell_ratio=5.9, bell_t60=0.12, click=0.15, drive=1.6))
+perc("Tine · music box", "Tiny high chime", hit(dur=3000, f0=C4 * 4, t60=2.2, depth=0.3, offset=0.5, bell=0.25, bell_ratio=2.76, bell_t60=0.3, click=0.05), rv=("plate", 1.8, 0.16), master=0.4)
+perc("Tine · steel pan", "Bending pitched pan", hit(dur=2500, f0=C4, drop=1.04, drop_ms=40, t60=1.4, depth=0.9, offset=0.08, bell=0.2, bell_ratio=3.0, bell_t60=0.5, beat=0.5, click=0.06),
+     rv=("plate", 1.5, 0.12))
+perc("Tine · gong", "Large slow gong of beating tines", hit(dur=9000, f0=98, t60=8.0, depth=1.2, offset=0.15, bell=0.3, bell_ratio=2.41, bell_t60=2.5, beat=1.0, punch=0.8, punch_t60=1.0, click=0.1),
+     hit(gain=0.6, dur=9000, f0=139, t60=6.0, depth=1.0, offset=0.25, bell=0.2, bell_ratio=3.17, bell_t60=1.8, beat=0.7, click=0.0), rv=("hall", 3.5, 0.18), master=0.4)
 
 # Drawbar organ: additive four-operator voice (16', 8', 5 1/3', 4'), short percussion tone and key click,
 # two slightly detuned copies for a rotary speaker feel. Notes fade: the engine has no held sustain.

@@ -11,9 +11,10 @@ export class HostPlayer implements AudioOut {
   now() { return performance.now() / 1000; }
   /** Auditions only: the sequencer follows the DAW transport on the native side. Norms are left 0, the
    *  plugin computes them at its own sample rate. */
-  play(sound: Sound, bus: Bus, velocity: number) {
-    send({ type: 'play', velocity, data: Array.from(pack(this.spec, sound, bus)) });
+  play(sound: Sound, bus: Bus, velocity: number, _t?: number, note?: number) {
+    send({ type: 'play', velocity, note, data: Array.from(pack(this.spec, sound, bus)) });
   }
+  release(note: number) { send({ type: 'release', note }); }
   setMaster() {}
   clear() {}
 }
