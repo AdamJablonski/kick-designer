@@ -12,7 +12,7 @@ import { Morph, Seq, chainOf, newSeq, stepNote } from './seq';
 
 export interface Preset {
   name: string; group?: string; inspiration: string; master: number;
-  beater?: Partial<Sound['beater']>; reverb?: Partial<Bus['reverb']>; choke?: number; patch: Patch;
+  beater?: Partial<Sound['beater']>; reverb?: Partial<Bus['reverb']>; granular?: Partial<Bus['granular']>; choke?: number; patch: Patch;
 }
 
 export type Edit =
