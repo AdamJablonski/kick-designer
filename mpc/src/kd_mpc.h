@@ -21,6 +21,7 @@ KdDef kd_param_def(const KdMpc*, int32_t);
 float kd_get(const KdMpc*, int32_t);
 void kd_set(KdMpc*, int32_t, float);
 const char* kd_slot_name(const KdMpc*, int32_t method, int32_t slot);
+int32_t kd_format(const KdShared*, int32_t index, float plain, int32_t lane, char* out, size_t cap);
 float kd_slot_value(const KdShared*, int32_t method, int32_t slot, float unit);
 void kd_set_sample_rate(KdMpc*, double);
 void kd_reset(KdMpc*);

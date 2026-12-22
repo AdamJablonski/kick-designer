@@ -1,0 +1,682 @@
+#!/usr/bin/env python3
+"""Write the touch screens: mpc/skins/ (TUI.json, Q-Links.json and their pictures).
+
+The screens are tables. Values are read and edited in cells; the four Q-Link knobs turn one of four
+columns (A to D), which the MPC frames on screen. Nothing here is a drawn knob.
+
+    python3 mpc/gen_skin.py DATA.json       # DATA.json: cargo run -p kd-mpc --example skin_data
+
+mpc/build.py runs both, and the SDK build copies mpc/skins/ into the plugin. Needs Pillow.
+"""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+OUT = Path(__file__).resolve().parent / "skins"
+W, H = 1280, 628
+
+BG = (18, 18, 20)
+CARD = (34, 34, 38)
+ALT = (42, 42, 47)
+HEAD = (48, 48, 54)
+LINE = (70, 70, 78)
+TXT = (245, 245, 248)
+DIM = (140, 140, 150)
+FAINT = (92, 92, 100)
+COL = [(255, 162, 26), (70, 190, 235), (130, 205, 90), (190, 145, 245)]
+LETTERS = "ABCD"
+
+FONT_DIRS = [
+    "/usr/share/fonts/truetype/dejavu",
+    "/usr/share/fonts/dejavu",
+    "/System/Library/Fonts/Supplemental",
+    "/Library/Fonts",
+]
+
+
+def font(size, bold=True):
+    for name in ["DejaVuSans%s.ttf" % ("-Bold" if bold else ""), "Arial%s.ttf" % (" Bold" if bold else "")]:
+        for d in FONT_DIRS:
+            if (Path(d) / name).exists():
+                return ImageFont.truetype(str(Path(d) / name), size)
+    return ImageFont.load_default(size)
+
+
+def argb(c, a=255):
+    return "%02x%02x%02x%02x" % (a, *c)
+
+
+def tint(c, a):
+    return tuple(int(c[i] * a + CARD[i] * (1 - a)) for i in range(3))
+
+
+def centred(d, box, text, size=22, fill=TXT, bold=True):
+    x, y, w, h = box
+    f = font(size, bold)
+    while size > 11 and d.textlength(text, font=f) > w - 6:
+        size -= 1
+        f = font(size, bold)
+    left, top, right, bottom = d.textbbox((0, 0), text, font=f)
+    d.text((x + (w - (right - left)) / 2 - left, y + (h - (bottom - top)) / 2 - top), text, font=f, fill=fill)
+
+
+def rect(box):
+    return "%d %d %d %d" % box
+
+
+# ---- widgets -------------------------------------------------------------------------------
+
+
+def bounds(box, focus="No", when=None):
+    b = {
+        "version": 2 if when else 1,
+        "acceptsHWFocus": focus,
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": rect(box),
+    }
+    if when:
+        b["additionalInvalidatingHandles"] = when
+    return b
+
+
+def entry(name, kind, data, box, handle=None, focus="No", when=None):
+    return {
+        "version": 2,
+        "componentData": {"version": 1, "name": name, "type": kind, "data": data},
+        "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}] if handle else []},
+        "bounds": bounds(box, focus, when),
+    }
+
+
+def background(image="", colour="0"):
+    one = {"version": 1, "colour": colour, "image": image}
+    return {"version": 1, "focussed": one, "unfocussed": one}
+
+
+def component(actions, children, ignore=False, image="", colour="0"):
+    return {
+        "version": 2,
+        "actions": actions,
+        "backgroundData": background(image, colour),
+        "ignoreMousePresses": ignore,
+        "disableCoarseDataWheel": False,
+        "componentsData": children,
+    }
+
+
+def action(on, handler, handle, extra=""):
+    return {"version": 1, "onAction": on, "handler": handler, "handleName": handle, "additionalData": extra}
+
+
+FOCUS_LOST = [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", "handleName": "Focus Lost", "additionalData": ""}]
+
+
+def overlay(kind, data):
+    child = entry("overlay", kind, data, (0, 0, 1280, 800), focus="Yes")
+    child["handle remapping"]["map"] = []
+    child["bounds"]["showWhenDataModelInvalid"] = "Show"
+    return component([], [child], ignore=True)
+
+
+# ---- the skin ------------------------------------------------------------------------------
+
+
+class Skin:
+    def __init__(self, data):
+        self.params = data["params"]
+        self.methods = data["methods"]
+        self.by_id = {p["id"]: p for p in self.params}
+        self.parts = {}  # component definitions, by name
+        self.seen = {}  # definition JSON -> name
+        self.used_choices = set()
+        self.pages = []
+        self.parts["menu"] = overlay(
+            "MenuOverlay",
+            {"version": 1, "version ": 1, "actions": FOCUS_LOST, "withNumbers": False, "handleName": "Data"},
+        )
+        self.parts["bar"] = overlay(
+            "KnobOverlay",
+            {"version": 2, "version ": 1, "actions": FOCUS_LOST, "overlayType": "HorizontalBarSlider",
+             "scaleType": "Linear", "polarityType": "Unipolar", "showMinusSign": True, "handleName": "Data"},
+        )
+
+    def index(self, pid):
+        return self.by_id[pid]["index"]
+
+    def handle(self, pid):
+        return "Parameter %d" % self.index(pid)
+
+    def when(self, pid, step, steps=None):
+        """Visible only while parameter `pid` is at `step`."""
+        p = self.by_id[pid]
+        if steps is None:
+            steps = len(p["choices"]) if p["kind"] == "choice" else int(p["max"] - p["min"]) + 1
+        if p["kind"] in ("choice", "bool"):
+            self.used_choices.add(pid)
+        return ["IndexedEnabling/%d/%d/%s" % (step, steps, self.handle(pid))]
+
+    def define(self, definition):
+        key = json.dumps(definition, sort_keys=True)
+        if key not in self.seen:
+            self.seen[key] = "c%d" % len(self.seen)
+            self.parts[self.seen[key]] = definition
+        return self.seen[key]
+
+    def page(self, name, key, sub=0):
+        page = Page(self, name, key, sub)
+        self.pages.append(page)
+        return page
+
+    def write(self):
+        replacements = []
+        for p in self.params:
+            if p["id"] not in self.used_choices:
+                continue
+            if p["kind"] == "choice":
+                names = p["choices"]
+            elif p["kind"] == "bool":
+                names = ["·", "on"]
+            else:  # a whole number that radio buttons set
+                names = [str(v) for v in range(int(p["min"]), int(p["max"]) + 1)]
+            replacements.append({"key": "Parameter %d" % p["index"], "value": names})
+        tabs, maps = [], []
+        for page in self.pages:
+            tab_bg = "%s.png" % page.slug
+            page.image.save(OUT / tab_bg)
+            children = [entry("page", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": tab_bg}, (0, 0, W, H))]
+            tabs.append({
+                "version": 1, "tabName": page.name, "fnKeyIndex": page.key, "fnKeySubIndex": page.sub,
+                "componentDefinition": component([], children + page.under + page.children, colour=argb(BG)),
+                "qlinkBoundsData": [rect(r) for r in page.frames],
+            })
+            links = {}
+            for col in range(4):
+                for row, q in enumerate([13 - 0, 9, 5, 1]):
+                    pid = page.knobs[col][row] if col < len(page.knobs) and row < len(page.knobs[col]) else None
+                    links["Q-Link %d" % (q + col)] = self.index(pid) if pid else -1
+            maps.append({"Tab": page.key + 1, "SubTab": page.sub + 1, "Bank Direction": "Column", "Q-Links": links})
+
+        tui = {"pageData": {
+            "version": 1,
+            "componentDefinitions": {
+                "version": 2, "importFiles": [],
+                "localComponentDefinitions": [{"key": k, "value": v} for k, v in self.parts.items()],
+            },
+            "replacementStrings": replacements,
+            "info": {"version": 1, "type": "CompleteDescription"},
+            "tabs": tabs,
+        }}
+        # the overlay widgets carry two "version" keys, which a dict cannot hold
+        text = json.dumps(tui, ensure_ascii=False, indent=1).replace('"version ":', '"version":')
+        (OUT / "TUI.json").write_text(text, encoding="utf-8")
+
+        program = ["master", "knob", "wheel", "preset", "el", "gain", "dur", "pan",
+                   "hardness", "tone", "rvmix", "rvtime", "apdepth", "swing", "duck", "pscale"]
+        qlinks = {
+            "version": 4,
+            "info": {"version": 1, "type": "CompleteDescription"},
+            "Screen Mode Q-Links": {"version": 4, "map": maps},
+            "Program Mode Q-Links": {"Q-Link %d" % (i + 1): self.index(p) for i, p in enumerate(program)},
+        }
+        (OUT / "Q-Links.json").write_text(json.dumps(qlinks, indent=1), encoding="utf-8")
+
+
+class Page:
+    def __init__(self, skin, name, key, sub):
+        self.skin, self.name, self.key, self.sub = skin, name, key, sub
+        self.slug = "%s%d" % (name.lower().replace(" ", "_"), sub)
+        self.image = Image.new("RGB", (W, H), BG)
+        self.d = ImageDraw.Draw(self.image)
+        self.under = []  # highlights, below every value
+        self.children = []
+        self.frames = []  # the four Q-Link columns, A to D
+        self.knobs = []  # per column, up to four parameter ids
+        self.pictures = 0
+
+    # -- painted on the background
+    def title(self, text):
+        self.d.text((10, 10), text, font=font(26), fill=TXT)
+
+    def box(self, box, text=None, fill=CARD, colour=TXT, size=22, bold=True):
+        x, y, w, h = box
+        self.d.rectangle([x, y, x + w - 2, y + h - 2], fill=fill)
+        if text is not None:
+            centred(self.d, box, text, size, colour, bold)
+
+    def picture(self, size, paint):
+        self.pictures += 1
+        name = "%s_%d.png" % (self.slug, self.pictures)
+        img = Image.new("RGBA", size, (0, 0, 0, 0))
+        paint(ImageDraw.Draw(img))
+        img.save(OUT / name)
+        return name
+
+    def image_at(self, name, box, when=None, under=True):
+        e = entry("picture", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": name}, box, when=when)
+        (self.under if under else self.children).append(e)
+
+    # -- live
+    def label(self, pid, box, size=24, colour=TXT, when=None):
+        p = self.skin.by_id[pid]
+        if p["kind"] in ("choice", "bool"):
+            self.skin.used_choices.add(pid)
+        data = {
+            "version": 1,
+            "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": float(size)},
+                          "colour": argb(colour), "justification": "horizontallyCentred verticallyCentred", "case": "Original"},
+            "type": "Value",
+            "handleName": "Data",
+        }
+        self.children.append(entry("value", "Label", data, box, self.skin.handle(pid), when=when))
+
+    def touch(self, pid, box, qlink=None, when=None):
+        """An invisible area over a cell: a tap picks the Q-Link column of `qlink`; a bool flips,
+        anything else opens its list or bar on a double tap."""
+        p = self.skin.by_id[pid]
+        actions = []
+        if qlink:
+            actions.append(action("Mouse Down", "Q-Link", self.skin.handle(qlink)))
+        if p["kind"] == "bool":
+            actions.append(action("Mouse Down", "Toggle Switch", "Data"))
+            actions.append(action("Enter Pressed", "Toggle Switch", "Data"))
+        else:
+            over = "menu" if p["kind"] == "choice" else "bar"
+            if p["kind"] == "choice":
+                self.skin.used_choices.add(pid)
+            actions.append(action("Double Click", "Show Overlay", "Data", over))
+            actions.append(action("Enter Pressed", "Show Overlay", "Data", over))
+        x, y, w, h = box
+        ring = entry("focus", "Focus", {"version": 1, "backgroundColour": "19ffffff", "outlineColour": "ffffffff",
+                                        "backgroundInset": 2.0, "outlineThickness": 2.0}, (0, 0, w, h))
+        ring["bounds"]["whenVisible"] = "WhenFocussed"
+        name = self.skin.define(component(actions, [ring]))
+        self.children.append(entry("cell", name, {"version": 1, "handleName": "Data"}, box, self.skin.handle(pid), "Yes", when))
+
+    def value(self, pid, box, size=24, qlink=None, colour=TXT):
+        self.label(pid, box, size, colour)
+        self.touch(pid, box, qlink)
+
+    def radio(self, pid, box, step, steps, lit=None, when=None):
+        """A tap sets `pid` to `step` of `steps`; `lit` is the picture drawn while it is there."""
+        data = {"version": 2, "onImage": lit or "hit_area.png", "offImage": "hit_area.png", "buttonId": step,
+                "numButtonsInGroup": steps, "handleName": "Data", "gestureBehaviour": "Instant"}
+        self.skin.used_choices.add(pid)
+        self.children.append(entry("radio", "Button", data, box, self.skin.handle(pid), "Yes", when))
+
+    def selector(self, pid, box, step, steps, text, size=20):
+        x, y, w, h = box
+        self.box(box, text, HEAD, TXT, size)
+
+        def paint(d):
+            d.rectangle([0, 0, w - 2, h - 2], fill=TXT)
+            centred(d, (0, 0, w, h), text, size, (10, 10, 12))
+
+        self.radio(pid, box, step, steps, self.picture((w, h), paint))
+
+    def button(self, pid, box, text, size=19):
+        """A momentary action or an on/off switch with its caption."""
+        x, y, w, h = box
+        self.box(box, text, HEAD, TXT, size)
+        p = self.skin.by_id[pid]
+        momentary = pid in ("prev", "next", "rndpreset", "init", "reroll", "adopt", "rndmods", "clrmods", "rndwheel",
+                            "clrwheel", "kitstore", "kitpreset", "kitclear", "autokit", "clrkit", "clrlocks",
+                            "clrpat", "cpypat", "rndpat", "capture")
+        if not momentary and p["kind"] == "bool":
+            def paint(d):
+                d.rectangle([0, 0, w - 2, h - 2], fill=COL[0])
+                centred(d, (0, 0, w, h), text, size, (10, 10, 12))
+
+            self.image_at(self.picture((w, h), paint), box, self.skin.when(pid, 1, 2), under=False)
+        self.touch(pid, box)
+
+    def field(self, pid, box, caption, size=28):
+        """A title-bar cell: caption on the left, value on the right."""
+        x, y, w, h = box
+        half = w * 45 // 100
+        self.box(box, None, CARD)
+        centred(self.d, (x, y, half, h), caption, 17, DIM)
+        self.value(pid, (x + half, y, w - half, h), size)
+
+    def frame(self, box, ids):
+        self.frames.append(box)
+        self.knobs.append(ids)
+
+    def cards(self, cards, bars=True):
+        """Four cards of four values; each card is one Q-Link column."""
+        for c, (title, rows) in enumerate(cards):
+            x = 10 + c * 316
+            self.box((x, 48, 310, 46), "%s  %s" % (LETTERS[c], title), tint(COL[c], 0.55), size=23)
+            for r, row in enumerate(rows):
+                y = 98 + r * 130
+                if row is None:
+                    continue
+                pid, name = row
+                self.box((x, y, 310, 124), None, tint(COL[c], 0.14))
+                self.d.rectangle([x, y, x + 5, y + 122], fill=COL[c])
+                if name:
+                    self.d.text((x + 18, y + 8), name, font=font(20, False), fill=(200, 200, 208))
+                self.d.text((x + 284, y + 8), str(r + 1), font=font(18), fill=COL[c])
+                kind = self.skin.by_id[pid]["kind"]
+                self.value(pid, (x + 6, y + 34, 302, 62), 64 if kind != "choice" else 46, qlink=pid)
+                if bars and kind in ("float", "int"):
+                    self.bar(pid, (x + 20, y + 102, 270, 10), c)
+            self.frame((x, 98, 310, 516), [r[0] if r else None for r in rows])
+
+    def bar(self, pid, box, c, bipolar=False):
+        data = {"version": 2, "sliderType": "ColourBar", "direction": "Horizontal", "backgroundColour": argb(LINE),
+                "outlineColour": argb(LINE), "valueColour": argb(COL[c]), "isBipolar": bipolar, "handleName": "Data"}
+        self.children.append(entry("bar", "Slider", data, box, self.skin.handle(pid)))
+
+
+# ---- pages ---------------------------------------------------------------------------------
+
+
+def preset_page(s):
+    p = s.page("PRESET", 0)
+    p.title("PRESET")
+    p.cards([
+        ("sound", [("preset", "preset"), ("master", "master"), ("knob", "mod knob"), ("wheel", "beater wheel")]),
+        ("editing", [("el", "element"), ("kitkey", "kit key"), ("target", "editing"), ("kiton", "kit on")]),
+    ])
+    for r, (pid, text) in enumerate([("prev", "PREV"), ("next", "NEXT"), ("rndpreset", "RANDOM"), ("init", "INIT PATCH")]):
+        p.button(pid, (646, 98 + r * 130, 624, 124), text, 34)
+
+
+ELEMENT_COLUMNS = [  # id, heading, width, Q-Link column, knob
+    ("on", "on", 62, 2, 0), ("method", "method", 160, 2, 1), ("gain", "gain", 108, 0, 0), ("delay", "delay ms", 108, 0, 1),
+    ("dur", "length ms", 118, 0, 2), ("attack", "attack ms", 108, 0, 3), ("shape", "shaper", 138, 1, 0),
+    ("amt", "amt", 104, 1, 1), ("pan", "pan", 118, 1, 2), ("width", "width", 112, 1, 3),
+]
+SELECTED_PROXY = {"on": "el_on", "method": "method", "gain": "gain", "delay": "delay", "dur": "dur", "attack": "attack",
+                  "shape": "shape", "amt": "shape_amt", "pan": "pan", "width": "width"}
+
+
+def elements_page(s):
+    p = s.page("ELEMENTS", 1)
+    p.title("ELEMENTS")
+    p.field("target", (780, 4, 240, 40), "editing")
+    p.button("plock", (1030, 4, 240, 40), "P-LOCK")
+    top, row_h, left, num = 122, 50, 10, 66
+    p.box((left, 48, num, 72), "#", HEAD, DIM, 18)
+    xs, x = {}, left + num
+    for pid, heading, width, col, _ in ELEMENT_COLUMNS:
+        xs[pid] = (x, width)
+        p.box((x, 48, width, 40), heading, tint(COL[col], 0.45), size=19)
+        x += width
+    for col, ids, text in [(2, ("on", "method"), "C"), (0, ("gain", "attack"), "A"), (1, ("shape", "width"), "B")]:
+        x0 = xs[ids[0]][0]
+        x1 = sum(xs[ids[1]])
+        p.box((x0, 90, x1 - x0, 30), text, tint(COL[col], 0.55), size=17)
+    right = x
+
+    # the selected row's highlight, one picture per Q-Link column so each stays inside its frame
+    def number(d):
+        d.rectangle([0, 0, num - 2, row_h - 2], outline=COL[3], width=3)
+        d.rectangle([0, 0, 4, row_h - 2], fill=COL[3])
+        d.text((6, 3), "1", font=font(13), fill=COL[3])
+
+    lit = [(left, num, p.picture((num, row_h), number))]
+    for c in range(3):
+        cells = [(pid, width, knob) for pid, _, width, col, knob in ELEMENT_COLUMNS if col == c]
+        x0, wide = xs[cells[0][0]][0], sum(width for _, width, _ in cells)
+
+        def paint(d, c=c, cells=cells, x0=x0):
+            for pid, width, knob in cells:
+                cx = xs[pid][0] - x0
+                d.rectangle([cx, 0, cx + width - 2, row_h - 2], fill=tint(COL[c], 0.24))
+                d.rectangle([cx, 0, cx + 4, row_h - 2], fill=COL[c])
+                d.text((cx + 9, 3), str(knob + 1), font=font(13), fill=COL[c])
+
+        lit.append((x0, wide, p.picture((wide, row_h), paint)))
+    for r in range(10):
+        y = top + r * row_h
+        p.box((left, y, num, row_h), None, HEAD)
+        for pid, _, width, _, _ in ELEMENT_COLUMNS:
+            p.box((xs[pid][0], y, width, row_h), None, CARD)
+        for x0, wide, name in lit:
+            p.image_at(name, (x0, y, wide, row_h), s.when("el", r, 10))
+        centred(p.d, (left, y, num, row_h), str(r + 1), 22)
+        for pid, _, width, _, _ in ELEMENT_COLUMNS:
+            p.label("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), 31)
+        # a tap anywhere on another row selects it; the cells of the selected row take their own taps
+        p.radio("el", (left, y, right - left, row_h), r, 10)
+        selected = s.when("el", r, 10)
+        for pid, _, width, col, _ in ELEMENT_COLUMNS:
+            first = {0: "gain", 1: "shape", 2: "el_on"}[col]
+            p.touch("e%d_%s" % (r + 1, pid), (xs[pid][0], y, width, row_h), qlink=first, when=selected)
+        p.touch("el", (left, y, num, row_h), qlink="el", when=selected)
+    for col in range(3):
+        ids = [None] * 4
+        for pid, _, _, c, knob in ELEMENT_COLUMNS:
+            if c == col:
+                ids[knob] = SELECTED_PROXY[pid]
+        cs = [xs[pid] for pid, _, _, c, _ in ELEMENT_COLUMNS if c == col]
+        p.frame((cs[0][0], 48, sum(w for _, w in cs), 574), ids)
+    p.frame((left, 48, num, 574), ["el"])
+
+
+def params_page(s, sub):
+    p = s.page("PARAMS", 2, sub)
+    p.title("PARAMS %d/2" % (sub + 1))
+    for e in range(10):
+        p.selector("el", (240 + e * 62, 4, 60, 40), e, 10, str(e + 1))
+    p.field("method", (880, 4, 390, 40), "method")
+    first = sub * 16
+    columns = []
+    for c in range(4):
+        rows = []
+        for r in range(4):
+            slot = first + c * 4 + r
+            rows.append(("p%d" % (slot + 1), "") if slot < 25 else None)
+        if any(rows):
+            columns.append(("params %d-%d" % (first + c * 4 + 1, min(25, first + c * 4 + 4)), rows))
+    p.cards(columns)
+    # the parameter names follow the element's method: one transparent sheet of names per method
+    for m, names in enumerate(s.methods):
+        here = names[first:first + 16]
+        if not here:
+            continue
+
+        def paint(d, here=here):
+            for i, name in enumerate(here):
+                d.text((i // 4 * 316 + 18, (i % 4) * 130 + 8), name, font=font(21, False), fill=(215, 215, 222, 255))
+
+        p.image_at(p.picture((1260, 520), paint), (10, 98, 1260, 520), s.when("method", m), under=False)
+
+
+def sound_page(s):
+    p = s.page("SOUND", 3)
+    p.title("SOUND")
+    p.field("steal", (300, 4, 340, 40), "voice steal", 28)
+    p.button("reroll", (660, 4, 190, 40), "REROLL")
+    p.button("adopt", (860, 4, 190, 40), "ADOPT NOTE")
+    p.button("plock", (1060, 4, 210, 40), "P-LOCK")
+    p.cards([
+        ("BEATER", [("beater", "beater"), ("hardness", "hardness"), ("layer", "tick"), ("tone", "tone")]),
+        ("REVERB", [("reverb", "type"), ("rvtime", "time s"), ("rvmix", "mix"), ("rvdamp", "damp")]),
+        ("APHEX", [("aphex", "aphex"), ("apseed", "seed"), ("apdepth", "depth"), ("apbeat", "beaters")]),
+        ("OUTPUT", [("master", "master"), ("choke", "choke group"), ("duck", "duck"), ("pscale", "pitch scale")]),
+    ])
+
+
+def mod_page(s):
+    p = s.page("MOD", 4)
+    for i, (pid, caption) in enumerate([("knob", "knob"), ("modcount", "count"), ("modmax", "range")]):
+        p.field(pid, (10 + i * 150, 4, 146, 40), caption, 28)
+    p.button("rndmods", (460, 4, 100, 40), "RAND", 17)
+    p.button("clrmods", (564, 4, 100, 40), "CLEAR", 17)
+    p.field("wheel", (674, 4, 160, 40), "wheel", 28)
+    p.field("wheelkinds", (838, 4, 146, 40), "kinds", 28)
+    p.button("rndwheel", (988, 4, 138, 40), "RAND WHEEL", 16)
+    p.button("clrwheel", (1130, 4, 140, 40), "CLEAR WHEEL", 16)
+    columns = [("#", 50), ("used", 58), ("elem", 62), ("target", 138), ("depth", 228), ("curve", 92)]
+    for half in range(2):
+        x = 10 + half * 635
+        for name, width in columns:
+            p.box((x, 48, width, 38), name, HEAD, DIM, 17)
+            x += width
+    for r in range(16):
+        half, row = divmod(r, 8)
+        col = half * 2 + row // 4
+        knob = row % 4
+        x, y = 10 + half * 635, 88 + row * 66 + (8 if row >= 4 else 0)
+        n = r + 1
+        p.box((x, y, 50, 66), str(n), HEAD, TXT, 21)
+        x += 50
+        for pid, width in [("m%d_used" % n, 58), ("m%d_el" % n, 62), ("m%d_target" % n, 138)]:
+            p.box((x, y, width, 66))
+            p.value(pid, (x, y, width, 66), 31)
+            x += width
+        depth = "m%d_depth" % n
+        p.box((x, y, 228, 66), None, tint(COL[col], 0.24))
+        p.d.rectangle([x, y, x + 4, y + 64], fill=COL[col])
+        p.d.text((x + 9, y + 3), str(knob + 1), font=font(13), fill=COL[col])
+        if knob == 0:
+            p.d.text((x + 204, y + 4), LETTERS[col], font=font(19), fill=COL[col])
+        p.value(depth, (x + 10, y, 80, 66), 34, qlink=depth)
+        p.bar(depth, (x + 96, y + 28, 118, 10), col, bipolar=True)
+        x += 228
+        p.box((x, y, 92, 66))
+        p.value("m%d_curve" % n, (x, y, 92, 66), 29)
+    for col in range(4):
+        half, block = divmod(col, 2)
+        x = 10 + half * 635 + 50 + 58 + 62 + 138
+        ids = ["m%d_depth" % (half * 8 + block * 4 + k + 1) for k in range(4)]
+        p.frame((x, 88 + block * 272, 228, 264), ids)
+
+
+def kit_page(s):
+    p = s.page("KIT", 5)
+    p.title("KIT")
+    p.button("kiton", (130, 4, 140, 40), "KIT ON")
+    p.field("target", (280, 4, 240, 40), "editing", 28)
+    p.field("preset", (530, 4, 420, 40), "preset", 28)
+    p.field("kitgroup", (960, 4, 310, 40), "group", 28)
+    for i, (pid, text) in enumerate([("kitstore", "STORE NOTE"), ("kitpreset", "PRESET > KEY"), ("kitclear", "CLEAR KEY"),
+                                     ("autokit", "AUTO KIT"), ("clrkit", "CLEAR KIT")]):
+        p.button(pid, (10 + i * 253, 48, 249, 40), text)
+    key = s.by_id["kitkey"]
+    lo, count = int(key["min"]), int(key["max"] - key["min"]) + 1
+    cw, ch = 157, 65
+    for k in range(count):
+        row, col = divmod(k, 8)
+        x, y = 10 + col * cw, 96 + row * ch
+        p.box((x, y, cw, ch), None, CARD)
+        p.d.text((x + 10, y + 18), "%+d" % (lo + k) if lo + k else "0", font=font(22), fill=TXT)
+
+        def paint(d):
+            d.rectangle([0, 0, cw - 2, ch - 2], outline=COL[0], width=5)
+
+        lit = p.picture((cw, ch), paint) if k == 0 else lit
+        p.label("kit%d" % (k + 1), (x + 80, y, 70, ch), 34, COL[0])
+        p.radio("kitkey", (x, y, cw, ch), k, count, lit)
+    p.frame((10, 96, cw * 8, ch * 8), ["kitkey", "preset", "kitgroup", "kiton"])
+
+
+LANE_ROWS = [("on", None), ("note", "note"), ("velocity", "vel"), ("chance", "prob"), ("ratchet", "ratchet"),
+             ("nudge", "nudge"), ("morph", "morph"), ("ghost", "ghost"), ("chord 2", "chord2"),
+             ("chord 3", "chord3"), ("chord 4", "chord4")]
+
+
+def steps_page(s):
+    p = s.page("STEPS", 6)
+    p.title("STEPS")
+    for i, name in enumerate("ABCD"):
+        p.selector("pattern", (130 + i * 66, 4, 62, 40), i, 4, name)
+    p.button("seqon", (410, 4, 180, 40), "LAB SEQ")
+    p.button("plock", (600, 4, 180, 40), "P-LOCK")
+    p.field("step", (790, 4, 240, 40), "edit step", 28)
+    p.button("clrlocks", (1040, 4, 230, 40), "CLEAR LOCKS")
+    left, lw, cw, gap, top, rh = 10, 130, 70, 4, 96, 44
+
+    def cx(i):
+        return left + lw + (i // 4) * (4 * cw + gap) + (i % 4) * cw
+
+    for b in range(4):
+        p.box((cx(b * 4), 48, 4 * cw, 24), "%s  beat %d" % (LETTERS[b], b + 1), tint(COL[b], 0.55), size=16)
+    for i in range(16):
+        centred(p.d, (cx(i), 72, cw, 24), str(i + 1), 17, DIM)
+
+    lit = []
+    for b in range(4):
+        def paint(d, b=b):
+            for k in range(4):
+                x = k * cw
+                d.rectangle([x, 0, x + cw - 2, rh - 2], fill=tint(COL[b], 0.30))
+                d.rectangle([x, 0, x + 3, rh - 2], fill=COL[b])
+                d.text((x + 7, 2), str(k + 1), font=font(12), fill=COL[b])
+
+        lit.append(p.picture((4 * cw, rh), paint))
+    for r, (name, field) in enumerate(LANE_ROWS):
+        y = top + r * rh
+        p.selector("lane", (left, y, lw - 4, rh - 1), r, len(LANE_ROWS), name, 19)
+        for i in range(16):
+            p.box((cx(i), y, cw, rh), None, CARD if (i // 4) % 2 == 0 else ALT)
+        for b in range(4):
+            p.image_at(lit[b], (cx(b * 4), y, 4 * cw, rh), s.when("lane", r))
+        for i in range(16):
+            box = (cx(i), y, cw, rh)
+            pid = "s%d" % (i + 1) if field is None else "s%d_%s" % (i + 1, field)
+            if field in ("note", "vel"):
+                # dim while the step is off
+                on = "s%d" % (i + 1)
+                p.label(pid, box, 30, FAINT, when=s.when(on, 0, 2))
+                p.label(pid, box, 30, TXT, when=s.when(on, 1, 2))
+                p.touch(pid, box, qlink="lane%d" % (i + 1))
+            else:
+                p.value(pid, box, 28, qlink="lane%d" % (i + 1))
+    y = top + len(LANE_ROWS) * rh
+    p.box((left, y, lw - 4, rh - 1), "p-locks", HEAD, DIM, 19)
+
+    def picked(d):
+        d.rectangle([0, 0, cw - 2, rh - 2], outline=TXT, width=3)
+
+    ring = p.picture((cw, rh), picked)
+    for i in range(16):
+        p.box((cx(i), y, cw, rh), None, CARD if (i // 4) % 2 == 0 else ALT)
+        p.label("s%d_locks" % (i + 1), (cx(i), y, cw, rh), 28)
+        p.radio("step", (cx(i), y, cw, rh), i, 16, ring)
+    for b in range(4):
+        p.frame((cx(b * 4), 48, 4 * cw, y + rh - 48), ["lane%d" % (b * 4 + k + 1) for k in range(4)])
+
+
+def seq_page(s):
+    p = s.page("SEQ", 7)
+    p.title("SEQ")
+    p.button("capture", (300, 4, 230, 40), "CAPTURE")
+    p.button("rndpat", (540, 4, 230, 40), "RANDOM PAT")
+    p.button("cpypat", (780, 4, 230, 40), "COPY > NEXT")
+    p.button("clrpat", (1020, 4, 250, 40), "CLEAR PAT")
+    p.cards([
+        ("chain 1-4", [("chain%d" % i, "chain %d" % i) for i in range(1, 5)]),
+        ("chain 5-8", [("chain%d" % i, "chain %d" % i) for i in range(5, 9)]),
+        ("sequencer", [("pattern", "pattern"), ("swing", "swing"), ("seqon", "lab sequencer"), ("record", "record")]),
+    ], bars=False)
+
+
+def main():
+    data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir()
+    Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(OUT / "hit_area.png")
+    skin = Skin(data)
+    preset_page(skin)
+    elements_page(skin)
+    params_page(skin, 0)
+    params_page(skin, 1)
+    sound_page(skin)
+    mod_page(skin)
+    kit_page(skin)
+    steps_page(skin)
+    seq_page(skin)
+    skin.write()
+    print("gen_skin: %d pages, %d parameters" % (len(skin.pages), len(skin.params)))
+
+
+if __name__ == "__main__":
+    main()

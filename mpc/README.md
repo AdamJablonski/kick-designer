@@ -14,21 +14,35 @@ same Rust code as the web lab (`crates/kd-engine`); the lab's note logic is port
 
 Third-party plugins can crash an MPC: save your project often.
 
-## Pages and Q-Links
+## Screens and Q-Links
 
-Each page is a 4 x 4 grid that matches the 16 Q-Link knobs.
+The screens are tables: values are read and edited in cells, and nothing is a drawn knob. The MPC
+Live III has four Q-Link knobs that switch between four columns, A to D. Each screen colours its four
+columns, numbers the cells 1 to 4, and the MPC frames the active column. Tapping a value switches the
+knobs to its column; a double tap opens a list or a bar.
 
-| Page | Controls |
-|---|---|
-| PRESET | 174 lab presets, master, which element / kit key is edited, mod knob, beater wheel |
-| ELEMENT | the selected element's method, level, timing, pan, width, shaper |
-| PARAMS 1 / 2 | the method's own parameters (each value shows its name) |
-| BEATER, REVERB | beater, choke, voice stealing, ducking, pitch scale, reverb |
-| APHEX | per-note variation |
-| MOD | mod table (16 rows) and beater wheel |
-| KIT | one sound per key, preset to key, auto-kit |
-| STEPS, STEP | 16 steps of the selected pattern; note, velocity, chance, ratchet, nudge, morph, ghost, chord, p-locks |
-| SEQ | the lab's sequencer (off by default), chain, rhythm capture |
+| Tab | Table | Columns A / B / C / D |
+|---|---|---|
+| PRESET | preset, master, what is edited | sound / editing |
+| ELEMENTS | ten elements; tap a row to select it | gain to attack / shaper to width / on, method / row |
+| PARAMS (two pages) | the selected element's method parameters | four cards of four |
+| SOUND | beater, reverb, aphex, output | one card each |
+| MOD | all 16 modulation rows | depth of rows 1-4 / 5-8 / 9-12 / 13-16 |
+| KIT | one cell per key | key, preset, group, kit on |
+| STEPS | 16 steps by lane; tap a lane name to turn it | one beat each |
+| SEQ | chain and sequencer | chain 1-4 / 5-8 / sequencer |
+
+For a parameter lock, pick the step in the p-locks row of STEPS, switch P-LOCK on and change values
+on the other tabs.
+
+## Try it on a Mac first
+
+The MPC 3 desktop software (3.10.2 or later) can load the plugin. Take the `kick-lab-mac` artifact of
+the "MPC plugin" workflow (Apple silicon), unzip it into a folder `Kick Lab - VST - Kick Lab` inside
+`Documents/MPC 3/VST2 Plugins/`, run
+`xattr -dr com.apple.quarantine ~/Documents/"MPC 3/VST2 Plugins/Kick Lab - VST - Kick Lab"`, then in
+MPC choose Tools > Rescan 'External' Plugins. It shows the same screens, smaller and side by side, with
+no Q-Link columns.
 
 Buttons are switches that run once and turn themselves off. The lab's sequencer follows the MPC's
 transport and tempo. MIDI: note 60 plays the patch at its own pitch, sustain pedal plays ghost notes,

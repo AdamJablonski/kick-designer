@@ -62,6 +62,7 @@ public:
             addParam(p);
             if (p.id == "method") method_ = i;
             if (p.id == "p1") firstSlot_ = i;
+            if (p.id == "lane") lane_ = i;
         }
         seen_.resize((size_t)n);
         for (int i = 0; i < n; ++i) seen_[(size_t)i] = get(i);
@@ -115,17 +116,14 @@ public:
 
     bool formatValue(int index, float plain, std::string& out) override
     {
-        // the chord notes' lowest position means "no note"
-        if (param(index).id.compare(0, 5, "chord") == 0 && plain < -36.5f) { out = "off"; return true; }
+        char text[32];
+        if (kd_format(shared_, index, plain, lane_ >= 0 ? getInt(lane_) : 0, text, sizeof(text))) { out = text; return true; }
         if (firstSlot_ < 0 || index < firstSlot_ || index >= firstSlot_ + kSlots) return false;
         const int method = getInt(method_), slot = index - firstSlot_;
         const float v = kd_slot_value(shared_, method, slot, plain);
-        if (std::isnan(v)) { out = "-"; return true; }
-        // the value carries the parameter's name too, in case the screen keeps the built-in "P1" label
-        char text[32];
+        if (std::isnan(v)) { out = "·"; return true; }
         const float a = std::fabs(v);
-        std::snprintf(text, sizeof(text), a >= 1000 ? "%s %.0f" : a >= 100 ? "%s %.1f" : a >= 1 ? "%s %.2f" : "%s %.3f",
-                      kd_slot_name(kd_, method, slot), (double)v);
+        std::snprintf(text, sizeof(text), a >= 1000 ? "%.0f" : a >= 100 ? "%.1f" : a >= 1 ? "%.2f" : "%.3f", (double)v);
         out = text;
         return true;
     }
@@ -164,7 +162,11 @@ private:
             if (!all && get(i) != seen_[(size_t)i]) continue;  // the user is moving it: next block
             const float w = kd_get(kd_, i);
             const mpc::Param& p = param(i);
-            if (std::fabs(w - get(i)) <= 1e-5f * (p.max - p.min)) continue;
+            if (std::fabs(w - get(i)) <= 1e-5f * (p.max - p.min))
+            {
+                seen_[(size_t)i] = get(i);  // loaded from the project: not a control the user moved
+                continue;
+            }
             set(i, w);
             seen_[(size_t)i] = get(i);
             notifyHostParameterChanged(i);
@@ -176,6 +178,7 @@ private:
     const KdShared* shared_;
     int method_ = 0;
     int firstSlot_ = -1;
+    int lane_ = -1;
     int namedMethod_ = -1;
     std::atomic<bool> loaded_{false};
     std::vector<float> seen_;

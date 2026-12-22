@@ -122,6 +122,33 @@ pub unsafe extern "C" fn kd_slot_name(k: *const KdMpc, method: i32, slot: i32) -
         .as_ptr()
 }
 
+/// Writes the cell text of parameter `i` at `plain` into `out` (NUL terminated) and returns 1,
+/// or returns 0 to keep the default text. Safe from the UI thread: it only reads fixed data.
+#[no_mangle]
+pub unsafe extern "C" fn kd_format(
+    s: *const Shared,
+    i: i32,
+    plain: f32,
+    lane: i32,
+    out: *mut u8,
+    cap: usize,
+) -> i32 {
+    let shared: &Shared = &*s;
+    let Some(text) = shared
+        .keys
+        .get(i as usize)
+        .and_then(|&key| params::format(key, plain as f64, lane.max(0) as usize))
+    else {
+        return 0;
+    };
+    if text.len() >= cap {
+        return 0;
+    }
+    std::ptr::copy_nonoverlapping(text.as_ptr(), out, text.len());
+    *out.add(text.len()) = 0;
+    1
+}
+
 /// Real value of method parameter `slot` at normalised position `unit`; NaN if the method has none.
 /// Safe from the UI thread: it only reads the method specs.
 #[no_mangle]

@@ -99,6 +99,78 @@ pub enum Key {
     RandomPattern,
     Record,
     Capture,
+    /// Table cells: a fixed element, step, mod row or kit key, whatever is selected.
+    El(u8, ElField),
+    StepCell(u8, StepField),
+    Locks(u8),
+    ModCell(u8, ModField),
+    KitUsed(u8),
+    /// The step lane the Q-Links turn, and its sixteen steps.
+    LaneSel,
+    Lane(u8),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ElField {
+    On,
+    Method,
+    Gain,
+    Delay,
+    Dur,
+    Attack,
+    Shape,
+    ShapeAmt,
+    Pan,
+    Width,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StepField {
+    Note,
+    Vel,
+    Prob,
+    Ratchet,
+    Nudge,
+    Morph,
+    Ghost,
+    Chord(u8),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ModField {
+    Used,
+    Element,
+    Target,
+    Depth,
+    Curve,
+}
+
+/// The lanes of the STEPS table that the Q-Links can turn, in row order (`Key::LaneSel`).
+pub const LANES: [(&str, Option<StepField>); 11] = [
+    ("on", None),
+    ("note", Some(StepField::Note)),
+    ("velocity", Some(StepField::Vel)),
+    ("chance", Some(StepField::Prob)),
+    ("ratchet", Some(StepField::Ratchet)),
+    ("nudge", Some(StepField::Nudge)),
+    ("morph", Some(StepField::Morph)),
+    ("ghost", Some(StepField::Ghost)),
+    ("chord 2", Some(StepField::Chord(0))),
+    ("chord 3", Some(StepField::Chord(1))),
+    ("chord 4", Some(StepField::Chord(2))),
+];
+
+/// (kind, min, max) of a step value, the same for the cell and the selected-step control.
+pub fn step_range(f: StepField) -> (Kind, f64, f64) {
+    match f {
+        StepField::Note => (Kind::Int, -36.0, 36.0),
+        StepField::Vel | StepField::Prob => (Kind::Float, 0.0, 1.0),
+        StepField::Ratchet => (Kind::Int, 1.0, 4.0),
+        StepField::Nudge => (Kind::Float, -0.5, 0.5),
+        StepField::Morph | StepField::Ghost => (Kind::Bool, 0.0, 1.0),
+        // -37 = no note
+        StepField::Chord(_) => (Kind::Int, -37.0, 36.0),
+    }
 }
 
 pub struct Def {
@@ -148,6 +220,219 @@ impl Table {
         let max = c.len().saturating_sub(1) as f64;
         self.add(key, id, name, Kind::Choice, 0.0, max).choices = c;
     }
+}
+
+/// The table cells, after the older parameters so that their indices do not move.
+fn cells(t: &mut Table) {
+    use Key as K;
+    let choices_of = |t: &Table, key: Key| {
+        let d = t.0.iter().find(|d| d.key == key).expect("declared above");
+        (d.kind, d.min, d.max, d.choices.clone(), d.log)
+    };
+    let fields = [
+        (ElField::On, K::ElOn, "on"),
+        (ElField::Method, K::Method, "method"),
+        (ElField::Gain, K::Gain, "gain"),
+        (ElField::Delay, K::Delay, "delay"),
+        (ElField::Dur, K::Dur, "dur"),
+        (ElField::Attack, K::Attack, "attack"),
+        (ElField::Shape, K::ShapeKind, "shape"),
+        (ElField::ShapeAmt, K::ShapeAmt, "amt"),
+        (ElField::Pan, K::Pan, "pan"),
+        (ElField::Width, K::Width, "width"),
+    ];
+    for e in 0..10u8 {
+        for (f, like, id) in fields {
+            let (kind, min, max, choices, log) = choices_of(t, like);
+            let d = t.add(
+                K::El(e, f),
+                &format!("e{}_{id}", e + 1),
+                &format!("E{} {id}", e + 1),
+                kind,
+                min,
+                max,
+            );
+            d.choices = choices;
+            d.log = log;
+        }
+    }
+    let steps = [
+        (StepField::Note, "note"),
+        (StepField::Vel, "vel"),
+        (StepField::Prob, "prob"),
+        (StepField::Ratchet, "ratchet"),
+        (StepField::Nudge, "nudge"),
+        (StepField::Morph, "morph"),
+        (StepField::Ghost, "ghost"),
+        (StepField::Chord(0), "chord2"),
+        (StepField::Chord(1), "chord3"),
+        (StepField::Chord(2), "chord4"),
+    ];
+    for i in 0..STEPS as u8 {
+        for (f, id) in steps {
+            let (kind, min, max) = step_range(f);
+            t.add(
+                K::StepCell(i, f),
+                &format!("s{}_{id}", i + 1),
+                &format!("S{} {id}", i + 1),
+                kind,
+                min,
+                max,
+            );
+        }
+        t.int(
+            K::Locks(i),
+            &format!("s{}_locks", i + 1),
+            &format!("S{} locks", i + 1),
+            0,
+            crate::sound::MAX_LOCKS as i32,
+        );
+    }
+    t.choice(
+        K::LaneSel,
+        "lane",
+        "Lane",
+        LANES.iter().map(|l| l.0.to_string()).collect(),
+    );
+    for i in 0..STEPS as u8 {
+        t.float(
+            K::Lane(i),
+            &format!("lane{}", i + 1),
+            &format!("Step {}", i + 1),
+            0.0,
+            1.0,
+        );
+    }
+    for r in 0..MODS as u8 {
+        let n = r + 1;
+        t.bool(
+            K::ModCell(r, ModField::Used),
+            &format!("m{n}_used"),
+            &format!("M{n} on"),
+        );
+        t.int(
+            K::ModCell(r, ModField::Element),
+            &format!("m{n}_el"),
+            &format!("M{n} elem"),
+            1,
+            10,
+        );
+        for (f, like, id) in [
+            (ModField::Target, K::ModTarget, "target"),
+            (ModField::Depth, K::ModDepth, "depth"),
+            (ModField::Curve, K::ModCurve, "curve"),
+        ] {
+            let (kind, min, max, choices, _) = choices_of(t, like);
+            t.add(
+                K::ModCell(r, f),
+                &format!("m{n}_{id}"),
+                &format!("M{n} {id}"),
+                kind,
+                min,
+                max,
+            )
+            .choices = choices;
+        }
+    }
+    for k in 0..crate::state::KEYS as u8 {
+        let note = KEY_LO + k as i32;
+        t.bool(
+            K::KitUsed(k),
+            &format!("kit{}", k + 1),
+            &format!("Key {note}"),
+        );
+    }
+}
+
+/// Short text for a table cell; `None` leaves the value to the plugin's default display.
+/// A value that changes nothing reads "·", so that a table shows what is set.
+pub fn format(key: Key, v: f64, lane: usize) -> Option<String> {
+    use ElField as E;
+    use Key as K;
+    use StepField as S;
+    let none = || "·".to_string();
+    let signed = |n: f64| {
+        let n = n.round() as i64;
+        if n == 0 {
+            "0".to_string()
+        } else {
+            format!("{n:+}")
+        }
+    };
+    let pct = |v: f64| format!("{}", (v * 100.0).round() as i64);
+    let pct_or_none = |v: f64| if v < 0.005 { none() } else { pct(v) };
+    Some(match key {
+        K::El(_, E::Gain) => format!("{v:.2}"),
+        K::El(_, E::Delay | E::Dur) => format!("{v:.0}"),
+        K::El(_, E::Attack) => format!("{v:.1}"),
+        K::El(_, E::ShapeAmt | E::Width) => pct_or_none(v),
+        K::El(_, E::Pan) => match (v * 100.0).round() as i64 {
+            0 => "C".into(),
+            n if n < 0 => format!("L{}", -n),
+            n => format!("R{n}"),
+        },
+        K::StepCell(_, S::Note) => signed(v),
+        K::Chord(_) => {
+            if v < -36.5 {
+                "off".into()
+            } else {
+                signed(v)
+            }
+        }
+        K::StepCell(_, S::Chord(_)) => {
+            if v < -36.5 {
+                none()
+            } else {
+                signed(v)
+            }
+        }
+        K::StepCell(_, S::Vel) => pct(v),
+        K::StepCell(_, S::Prob) => {
+            if v > 0.995 {
+                none()
+            } else {
+                pct(v)
+            }
+        }
+        K::StepCell(_, S::Ratchet) => {
+            if v < 1.5 {
+                none()
+            } else {
+                format!("×{}", v.round())
+            }
+        }
+        K::StepCell(_, S::Nudge) => {
+            if v.abs() < 0.005 {
+                none()
+            } else {
+                signed(v * 100.0)
+            }
+        }
+        K::Locks(_) => {
+            if v < 0.5 {
+                none()
+            } else {
+                format!("{}", v.round())
+            }
+        }
+        K::ModCell(_, ModField::Depth) => signed(v * 100.0),
+        K::KitKey => signed(v),
+        // a Q-Link of the STEPS table: it reads like the cells of the lane it turns
+        K::Lane(i) => match LANES[lane.min(LANES.len() - 1)].1 {
+            None => if v >= 0.5 { "on" } else { "off" }.into(),
+            Some(f) => {
+                let (kind, lo, hi) = step_range(f);
+                let x = lo + v * (hi - lo);
+                let x = if kind == Kind::Float { x } else { x.round() };
+                if kind == Kind::Bool {
+                    if x >= 0.5 { "on" } else { "off" }.into()
+                } else {
+                    return format(K::StepCell(i, f), x, lane);
+                }
+            }
+        },
+        _ => return None,
+    })
 }
 
 fn strings(v: &[&str]) -> Vec<String> {
@@ -292,5 +577,6 @@ pub fn table(methods: Vec<String>, presets: Vec<String>, groups: Vec<String>) ->
     t.button(K::RandomPattern, "rndpat", "Random Pat");
     t.bool(K::Record, "record", "Record");
     t.button(K::Capture, "capture", "Capture");
+    cells(&mut t);
     t.0
 }

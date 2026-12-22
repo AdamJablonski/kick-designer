@@ -1,7 +1,7 @@
 //! The MPC instrument through the same calls the plugin makes.
 use kd_mpc::instrument::{Instrument, Transport, ROOT_KEY};
-use kd_mpc::params::{Key, Kind};
-use kd_mpc::state::State;
+use kd_mpc::params::{format, ElField, Key, Kind, ModField, StepField};
+use kd_mpc::state::{State, KEY_LO};
 
 const SR: f64 = 44100.0;
 
@@ -164,4 +164,34 @@ fn any_control_in_any_order_is_safe() {
     }
     let json = k.state.to_json();
     assert!(State::from_json(&k.shared.spec, &json).is_some());
+}
+
+#[test]
+fn table_cells_and_lanes_edit_their_own_row() {
+    let mut k = Instrument::new(SR);
+    // a cell edits its element whatever is selected, and the selected element's controls agree
+    set(&mut k, Key::El(2, ElField::Gain), 1.5);
+    assert_eq!(get(&k, Key::El(0, ElField::Gain)), {
+        set(&mut k, Key::Element, 1.0);
+        get(&k, Key::Gain)
+    });
+    set(&mut k, Key::Element, 3.0);
+    assert_eq!(get(&k, Key::Gain), 1.5);
+
+    // the Q-Links turn the selected lane
+    set(&mut k, Key::LaneSel, 1.0); // note
+    set(&mut k, Key::Lane(4), 1.0);
+    assert_eq!(get(&k, Key::StepCell(4, StepField::Note)), 36.0);
+    set(&mut k, Key::LaneSel, 0.0); // on
+    set(&mut k, Key::Lane(4), 1.0);
+    assert_eq!(get(&k, Key::StepOn(4)), 1.0);
+    assert_eq!(format(Key::Lane(4), 1.0, 0).as_deref(), Some("on"));
+    assert_eq!(format(Key::Lane(4), 0.5, 1).as_deref(), Some("0"));
+
+    set(&mut k, Key::ModCell(5, ModField::Depth), 0.4);
+    assert_eq!(get(&k, Key::ModCell(5, ModField::Used)), 1.0);
+
+    set(&mut k, Key::KitKey, 3.0);
+    set(&mut k, Key::KitStore, 1.0);
+    assert_eq!(get(&k, Key::KitUsed((3 - KEY_LO) as u8)), 1.0);
 }

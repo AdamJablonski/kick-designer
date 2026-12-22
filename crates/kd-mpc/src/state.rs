@@ -28,6 +28,8 @@ pub struct View {
     pub group: usize,
     pub preset: usize,
     pub record: bool,
+    /// The step lane the Q-Links turn.
+    pub lane: usize,
 }
 
 impl Default for View {
@@ -45,6 +47,7 @@ impl Default for View {
             group: 0,
             preset: 0,
             record: false,
+            lane: 2,
         }
     }
 }
@@ -57,6 +60,7 @@ impl View {
         self.mod_count = self.mod_count.clamp(1, MODS);
         self.wheel_kinds = self.wheel_kinds.clamp(1, 5);
         self.key = self.key.clamp(KEY_LO, KEY_HI);
+        self.lane = self.lane.min(crate::params::LANES.len() - 1);
         self
     }
 }

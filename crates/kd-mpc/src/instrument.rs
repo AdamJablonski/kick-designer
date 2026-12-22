@@ -1,7 +1,7 @@
 //! The instrument: state, parameter access, note logic, sequencer and engine. It is owned by the
 //! audio thread; `process` and `set` do not allocate.
 use crate::norms::Norms;
-use crate::params::{self, Def, Key, Kind};
+use crate::params::{self, Def, ElField, Key, Kind, ModField, StepField, LANES};
 use crate::presets::Presets;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
@@ -18,6 +18,8 @@ pub const ROOT_KEY: i32 = 60;
 /// What the UI thread may touch: saving reads the mirror, loading stages a state.
 pub struct Shared {
     pub spec: Spec,
+    /// The key of each parameter, for the value text.
+    pub keys: Vec<Key>,
     pub mirror: Mutex<State>,
     pub staged: Mutex<(bool, State)>,
 }
@@ -71,6 +73,7 @@ impl Instrument {
         let mut inst = Instrument {
             shared: Arc::new(Shared {
                 spec,
+                keys: defs.iter().map(|d| d.key).collect(),
                 mirror,
                 staged,
             }),
@@ -234,6 +237,113 @@ impl Instrument {
 
     fn el_field(&self, f: u16) -> u16 {
         self.state.view.el as u16 * 64 + f
+    }
+
+    // ---- one element, step or mod row --------------------------------------------------------
+
+    fn get_el(&self, s: &Sound, e: usize, f: ElField) -> f64 {
+        let el = &s.el[e];
+        match f {
+            ElField::On => el.enabled as u8 as f64,
+            ElField::Method => el.method as usize as f64,
+            ElField::Gain => el.gain,
+            ElField::Delay => el.delay_ms,
+            ElField::Dur => el.dur_ms,
+            ElField::Attack => el.attack_ms,
+            ElField::Shape => el.shape.kind as usize as f64,
+            ElField::ShapeAmt => el.shape.amount,
+            ElField::Pan => el.pan,
+            ElField::Width => el.width,
+        }
+    }
+
+    fn set_el(&mut self, e: usize, f: ElField, v: f64) {
+        let field = |f: u16| e as u16 * 64 + f;
+        match f {
+            // method and shaper are structural: not lockable
+            ElField::Method => {
+                if !self.state.view.plock {
+                    let spec_shared = Arc::clone(&self.shared);
+                    set_method(&spec_shared.spec, &mut self.edit_sound().el[e], v as usize);
+                }
+            }
+            ElField::Shape => {
+                if !self.state.view.plock {
+                    self.edit_sound().el[e].shape.kind = shape_kind(v as usize);
+                }
+            }
+            ElField::On => self.edit_field(field(F_ENABLED), v),
+            ElField::Gain => self.edit_field(field(F_GAIN), v),
+            ElField::Delay => self.edit_field(field(F_DELAY), v),
+            ElField::Dur => self.edit_field(field(F_DUR), v),
+            ElField::Attack => self.edit_field(field(F_ATTACK), v),
+            ElField::ShapeAmt => self.edit_field(field(F_SHAPE), v),
+            ElField::Pan => self.edit_field(field(F_PAN), v),
+            ElField::Width => self.edit_field(field(F_WIDTH), v),
+        }
+    }
+
+    fn get_step(&self, i: usize, f: StepField) -> f64 {
+        let st = &self.state.seq.patterns[self.state.seq.edit][i];
+        match f {
+            StepField::Note => st.note as f64,
+            StepField::Vel => st.vel,
+            StepField::Prob => st.prob,
+            StepField::Ratchet => st.ratchet as f64,
+            StepField::Nudge => st.nudge,
+            StepField::Morph => st.morph as u8 as f64,
+            StepField::Ghost => st.ghost as u8 as f64,
+            StepField::Chord(k) => match st.chord[k as usize] {
+                NO_NOTE => -37.0,
+                n => n as f64,
+            },
+        }
+    }
+
+    fn set_step(&mut self, i: usize, f: StepField, v: f64) {
+        let p = self.state.seq.edit;
+        let st = &mut self.state.seq.patterns[p][i];
+        match f {
+            StepField::Note => st.note = v as i8,
+            StepField::Vel => st.vel = v,
+            StepField::Prob => st.prob = v,
+            StepField::Ratchet => st.ratchet = v as u8,
+            StepField::Nudge => st.nudge = v,
+            StepField::Morph => st.morph = v >= 0.5,
+            StepField::Ghost => st.ghost = v >= 0.5,
+            StepField::Chord(k) => st.chord[k as usize] = if v < -36.5 { NO_NOTE } else { v as i8 },
+        }
+    }
+
+    /// The selected lane and its field (`None` is the on/off lane).
+    fn lane(&self) -> Option<StepField> {
+        LANES[self.state.view.lane.min(LANES.len() - 1)].1
+    }
+
+    fn get_mod(&self, r: usize, f: ModField) -> f64 {
+        let m = &self.state.mods[r];
+        match f {
+            ModField::Used => m.used as u8 as f64,
+            ModField::Element => m.el as f64 + 1.0,
+            ModField::Target => m.target as f64,
+            ModField::Depth => m.depth,
+            ModField::Curve => m.curve as f64,
+        }
+    }
+
+    fn set_mod(&mut self, r: usize, f: ModField, v: f64) {
+        let m = &mut self.state.mods[r];
+        match f {
+            ModField::Used => m.used = v >= 0.5,
+            ModField::Element => m.el = v as u8 - 1,
+            ModField::Target => m.target = v as u8,
+            // turning a depth up brings the row into play
+            ModField::Depth => {
+                m.depth = v;
+                m.used |= v != 0.0;
+            }
+            ModField::Curve => m.curve = v as u8,
+        }
     }
 
     // ---- presets and actions -----------------------------------------------------------------
@@ -418,16 +528,29 @@ impl Instrument {
             Key::Preset => self.state.view.preset as f64,
             Key::Target => b(self.state.view.target_key),
             Key::Element => self.state.view.el as f64 + 1.0,
-            Key::Method => self.view().el[self.state.view.el].method as usize as f64,
-            Key::ElOn => b(self.view().el[self.state.view.el].enabled),
-            Key::Gain => self.view().el[self.state.view.el].gain,
-            Key::Delay => self.view().el[self.state.view.el].delay_ms,
-            Key::Dur => self.view().el[self.state.view.el].dur_ms,
-            Key::Attack => self.view().el[self.state.view.el].attack_ms,
-            Key::ShapeKind => self.view().el[self.state.view.el].shape.kind as usize as f64,
-            Key::ShapeAmt => self.view().el[self.state.view.el].shape.amount,
-            Key::Pan => self.view().el[self.state.view.el].pan,
-            Key::Width => self.view().el[self.state.view.el].width,
+            Key::Method => self.get_el(&self.view(), st.view.el, ElField::Method),
+            Key::ElOn => self.get_el(&self.view(), st.view.el, ElField::On),
+            Key::Gain => self.get_el(&self.view(), st.view.el, ElField::Gain),
+            Key::Delay => self.get_el(&self.view(), st.view.el, ElField::Delay),
+            Key::Dur => self.get_el(&self.view(), st.view.el, ElField::Dur),
+            Key::Attack => self.get_el(&self.view(), st.view.el, ElField::Attack),
+            Key::ShapeKind => self.get_el(&self.view(), st.view.el, ElField::Shape),
+            Key::ShapeAmt => self.get_el(&self.view(), st.view.el, ElField::ShapeAmt),
+            Key::Pan => self.get_el(&self.view(), st.view.el, ElField::Pan),
+            Key::Width => self.get_el(&self.view(), st.view.el, ElField::Width),
+            Key::El(e, f) => self.get_el(&self.view(), e as usize, f),
+            Key::StepCell(i, f) => self.get_step(i as usize, f),
+            Key::Locks(i) => st.seq.patterns[st.seq.edit][i as usize].locks.n as f64,
+            Key::ModCell(r, f) => self.get_mod(r as usize, f),
+            Key::KitUsed(k) => b(st.kit[k as usize].is_some()),
+            Key::LaneSel => st.view.lane as f64,
+            Key::Lane(i) => match self.lane() {
+                None => b(st.seq.patterns[st.seq.edit][i as usize].on),
+                Some(f) => {
+                    let (_, lo, hi) = params::step_range(f);
+                    (self.get_step(i as usize, f) - lo) / (hi - lo)
+                }
+            },
             Key::Slot(k) => {
                 let e = self.view().el[self.state.view.el];
                 spec.params(e.method as usize)
@@ -511,28 +634,38 @@ impl Instrument {
             Key::Preset => self.load_preset(n),
             Key::Target => self.state.view.target_key = on,
             Key::Element => self.state.view.el = n - 1,
-            Key::Method => {
-                // structural: not lockable
-                if !self.state.view.plock {
-                    let el = self.state.view.el;
-                    let spec_shared = Arc::clone(&self.shared);
-                    set_method(&spec_shared.spec, &mut self.edit_sound().el[el], n);
+            Key::Method => self.set_el(self.state.view.el, ElField::Method, v),
+            Key::ElOn => self.set_el(self.state.view.el, ElField::On, v),
+            Key::Gain => self.set_el(self.state.view.el, ElField::Gain, v),
+            Key::Delay => self.set_el(self.state.view.el, ElField::Delay, v),
+            Key::Dur => self.set_el(self.state.view.el, ElField::Dur, v),
+            Key::Attack => self.set_el(self.state.view.el, ElField::Attack, v),
+            Key::ShapeKind => self.set_el(self.state.view.el, ElField::Shape, v),
+            Key::ShapeAmt => self.set_el(self.state.view.el, ElField::ShapeAmt, v),
+            Key::Pan => self.set_el(self.state.view.el, ElField::Pan, v),
+            Key::Width => self.set_el(self.state.view.el, ElField::Width, v),
+            Key::El(e, f) => self.set_el(e as usize, f, v),
+            Key::StepCell(i, f) => self.set_step(i as usize, f, v),
+            Key::ModCell(r, f) => self.set_mod(r as usize, f, v),
+            Key::LaneSel => self.state.view.lane = n,
+            Key::Lane(i) => match self.lane() {
+                None => {
+                    let p = self.state.seq.edit;
+                    self.state.seq.patterns[p][i as usize].on = v >= 0.5;
                 }
-            }
-            Key::ElOn => self.edit_field(self.el_field(F_ENABLED), v),
-            Key::Gain => self.edit_field(self.el_field(F_GAIN), v),
-            Key::Delay => self.edit_field(self.el_field(F_DELAY), v),
-            Key::Dur => self.edit_field(self.el_field(F_DUR), v),
-            Key::Attack => self.edit_field(self.el_field(F_ATTACK), v),
-            Key::ShapeKind => {
-                if !self.state.view.plock {
-                    let el = self.state.view.el;
-                    self.edit_sound().el[el].shape.kind = shape_kind(n);
+                Some(f) => {
+                    let (kind, lo, hi) = params::step_range(f);
+                    let value = lo + v * (hi - lo);
+                    let value = if kind == Kind::Float {
+                        value
+                    } else {
+                        value.round()
+                    };
+                    self.set_step(i as usize, f, value);
                 }
-            }
-            Key::ShapeAmt => self.edit_field(self.el_field(F_SHAPE), v),
-            Key::Pan => self.edit_field(self.el_field(F_PAN), v),
-            Key::Width => self.edit_field(self.el_field(F_WIDTH), v),
+            },
+            // shown only: how many locks a step has, and which keys hold a sound
+            Key::Locks(_) | Key::KitUsed(_) => {}
             Key::Slot(k) => {
                 let method = self.view().el[self.state.view.el].method as usize;
                 if let Some(value) = self

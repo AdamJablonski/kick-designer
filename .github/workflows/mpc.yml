@@ -24,3 +24,24 @@ jobs:
           name: kick-lab-mpc
           path: mpc/build/Kick Lab - VST - Kick Lab/
           if-no-files-found: error
+
+  # for trying the plugin in the MPC desktop software before putting it on hardware
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 mpc/build.py --desktop --desktop-platforms this
+      - name: Check that the Mac library was built and loads
+        run: |
+          cd "mpc/build/Kick Lab - VST - Kick Lab"
+          lib="VST/macOS-arm64/Kick Lab.vst/Contents/MacOS/kick-lab"
+          test -f "$lib"
+          python3 -c "import ctypes, sys; ctypes.CDLL(sys.argv[1]).VSTPluginMain" "$PWD/$lib"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kick-lab-mac
+          path: mpc/build/Kick Lab - VST - Kick Lab/
+          if-no-files-found: error

@@ -19,15 +19,15 @@ RUST = {"arm": "armv7-unknown-linux-gnueabihf", "aarch64": "aarch64-unknown-linu
 
 WRAPPER = """#!/bin/sh
 # zig, plus the Rust library for the target being linked
-link=0; lib="{native}"; prev=""
+link=0; lib="{native}"; prev=""; unwind="{unwind}"
 for a in "$@"; do
   [ "$a" = "-shared" ] || [ "$a" = "-dynamiclib" ] && link=1
   if [ "$prev" = "-target" ]; then
-    case "$a" in aarch64-linux*) lib="{aarch64}";; arm-linux*) lib="{arm}";; esac
+    case "$a" in aarch64-linux*) lib="{aarch64}"; unwind=-lunwind;; arm-linux*) lib="{arm}"; unwind=-lunwind;; esac
   fi
   prev="$a"
 done
-if [ $link = 1 ]; then exec {zig} "$@" "$lib" -lunwind; fi
+if [ $link = 1 ]; then exec {zig} "$@" "$lib" $unwind; fi
 exec {zig} "$@"
 """
 
@@ -50,6 +50,23 @@ def zig_command():
     return f"{py} -m ziglang"
 
 
+def skin():
+    """The screens (mpc/skins/), laid out from the plugin's own parameter table."""
+    out = HERE / "build"
+    out.mkdir(exist_ok=True)
+    data = out / "skin_data.json"
+    with data.open("w", encoding="utf-8") as f:
+        run("cargo", "run", "-q", "--release", "-p", "kd-mpc", "--example", "skin_data", cwd=ROOT, stdout=f)
+    python = sys.executable
+    if subprocess.run([python, "-c", "import PIL"], capture_output=True).returncode != 0:
+        env = HERE / ".venv"
+        python = env / "bin" / "python"
+        if not python.exists():
+            run(sys.executable, "-m", "venv", env)
+            run(python, "-m", "pip", "install", "-q", "pillow==11.3.0")
+    run(python, HERE / "gen_skin.py", data)
+
+
 def main():
     if not SDK.exists():
         run("git", "clone", "-q", SDK_URL, SDK)
@@ -67,8 +84,10 @@ def main():
     out = HERE / "build"
     out.mkdir(exist_ok=True)
     wrapper = out / "zig-with-rust"
-    wrapper.write_text(WRAPPER.format(zig=zig_command(), **libs))
+    unwind = "" if sys.platform == "darwin" else "-lunwind"
+    wrapper.write_text(WRAPPER.format(zig=zig_command(), unwind=unwind, **libs))
     wrapper.chmod(0o755)
+    skin()
     run(sys.executable, SDK / "tools" / "build.py", HERE, *sys.argv[1:], env={**os.environ, "ZIG": str(wrapper)})
 
 
