@@ -27,7 +27,7 @@ jobs:
 
   # for trying the plugin in the MPC desktop software before putting it on hardware
   mac:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
