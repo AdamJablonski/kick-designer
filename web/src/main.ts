@@ -253,7 +253,8 @@ $('midi').onclick = async () => {
   const sync = () => $<HTMLInputElement>('midisync').checked;
   const conn = await connectMidi({
     sustain: setSustain,
-    cc: (n, v) => { handleCC(n, v); },
+    // the mod wheel also switches the organ's rotary speaker (it moves nothing else there)
+    cc: (n, v) => { if (n === 1) player.rotary(v >= 64); handleCC(n, v); },
     // the pedal holds damped sounds; for one-shots it makes ghost notes, like Shift on the keyboard
     noteOn: (n, v) => { trackNote(n, `midi${n}`); down.set(`midi${n}`, n); playKey(n, Math.max(0.05, v), sustain && !damped(lab.spec, noteSound(n).patch)); },
     noteOff: n => { held.delete(`midi${n}`); keyUp(`midi${n}`); },

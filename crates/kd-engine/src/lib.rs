@@ -10,7 +10,7 @@ use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
     BeaterKind, BodyRing, Contact, GrainSettings, Hit, MathSettings, Method, ReverbKind,
-    ReverbSettings, Shape, Shaper, ToneFilter, TuneSettings, MAX_PARAMS,
+    ReverbSettings, Rotary, RotarySettings, Shape, Shaper, ToneFilter, TuneSettings, MAX_PARAMS,
 };
 use libm::{cos, exp, log10, pow, sin, tanh};
 
@@ -158,6 +158,9 @@ struct Voice {
     /// Stereo tremolo per element: rate (Hz) and depth (0 = off).
     trem_hz: [f64; MAX_ELEMENTS],
     trem: [f64; MAX_ELEMENTS],
+    /// Which elements go through the organ bus (rotary speaker), and whether any does.
+    organ: [bool; MAX_ELEMENTS],
+    has_organ: bool,
 }
 
 // A `const` is required to repeat a non-Copy value in `[IDLE; VOICES]` inside a `const fn`.
@@ -196,6 +199,8 @@ const IDLE: Voice = Voice {
     rel_mul: 1.0,
     trem_hz: [0.0; MAX_ELEMENTS],
     trem: [0.0; MAX_ELEMENTS],
+    organ: [false; MAX_ELEMENTS],
+    has_organ: false,
 };
 
 /// How loud the beater's own ring is relative to its tick at the same `layer`.
@@ -207,6 +212,14 @@ pub const NO_NOTE: i32 = i32::MIN;
 const TINE_TREM_HZ: usize = 16;
 const TINE_TREM: usize = 17;
 const TINE_RELEASE_MS: usize = 18;
+/// The same for an organ element. A hit with no held key (sequencer, export) sounds for `gate_ms`.
+const ORGAN_GATE_MS: usize = 16;
+const ORGAN_RELEASE_MS: usize = 17;
+const ORGAN_ROTARY: usize = 18;
+const ORGAN_FAST: usize = 19;
+const ORGAN_PREAMP: usize = 20;
+/// How long the organ bus keeps running after its last voice, to empty the rotary's delay lines.
+const ORGAN_TAIL_S: f64 = 0.05;
 const RING_GAIN: f64 = 2.0;
 
 const COMP_THRESH_DB: f64 = -3.0;
@@ -250,6 +263,17 @@ pub struct Engine {
     duck_env: f64,
     /// Samples rendered so far: the tremolo of every voice runs off this one clock.
     time: u64,
+    rotary: Rotary,
+    /// Rack (0 = none) of the organ element played last: the rotary speaker's output goes there.
+    org_route: u8,
+    /// Rotary and preamp settings of the organ sound played last.
+    rot: RotarySettings,
+    /// A live rotor speed switch (mod wheel); `None` follows the sound.
+    rot_fast: Option<bool>,
+    /// The organ bus of the chunk being rendered, and the samples it still has to run.
+    org_l: [f32; CHUNK],
+    org_r: [f32; CHUNK],
+    org_tail: usize,
 }
 
 impl Engine {
@@ -278,6 +302,17 @@ impl Engine {
             duck: 0.0,
             duck_env: 0.0,
             time: 0,
+            rotary: Rotary::new_const(),
+            org_route: 0,
+            rot: RotarySettings {
+                mix: 0.0,
+                fast: false,
+                preamp: 0.0,
+            },
+            rot_fast: None,
+            org_l: [0.0; CHUNK],
+            org_r: [0.0; CHUNK],
+            org_tail: 0,
         }
     }
 
@@ -322,6 +357,9 @@ impl Engine {
         self.clock = 0;
         self.seed = 1;
         self.time = 0;
+        self.rotary.reset();
+        self.org_route = 0;
+        self.org_tail = 0;
     }
 
     pub fn active_voices(&self) -> usize {
@@ -366,6 +404,11 @@ impl Engine {
         }
     }
 
+    /// Switch the rotary speaker's speed while playing (`None` = as the organ sound says).
+    pub fn set_rotary_fast(&mut self, fast: Option<bool>) {
+        self.rot_fast = fast;
+    }
+
     /// [`Engine::trigger`] for a held key: `note` is what [`Engine::release`] matches.
     pub fn trigger_note(&mut self, velocity: f64, note: i32) {
         let choke_mul = exp(-6.907755 / (CHOKE_MS * 1e-3 * self.sr)); // -60 dB over CHOKE_MS
@@ -374,6 +417,15 @@ impl Engine {
                 if v.active && v.choke == self.choke {
                     v.releasing = true;
                     v.rel_mul = choke_mul;
+                }
+            }
+        }
+        // one contact per organ key: striking it again lets go of the voice already holding it
+        if note != NO_NOTE {
+            for v in self.voices.iter_mut() {
+                if v.active && !v.releasing && v.has_organ && v.note == note {
+                    v.releasing = true;
+                    v.rel_mul = v.damp_mul;
                 }
             }
         }
@@ -401,6 +453,7 @@ impl Engine {
         voice.note = note;
         voice.damp_mul = 1.0;
         voice.rel_mul = 1.0;
+        voice.has_organ = false;
         voice.layer = if b.kind == BeaterKind::None {
             0.0
         } else {
@@ -434,6 +487,21 @@ impl Engine {
                     h.set_velocity(velocity);
                 }
                 voice.trem[e] = 0.0;
+                voice.organ[e] = el.method == Method::Organ;
+                if voice.organ[e] {
+                    voice.has_organ = true;
+                    let mul = exp(-6.907755 / (el.params[ORGAN_RELEASE_MS].max(5.0) * 1e-3 * sr));
+                    voice.damp_mul = if voice.damp_mul < 1.0 {
+                        voice.damp_mul.max(mul)
+                    } else {
+                        mul
+                    };
+                    self.rot = RotarySettings {
+                        mix: el.params[ORGAN_ROTARY],
+                        fast: el.params[ORGAN_FAST] >= 0.5,
+                        preamp: el.params[ORGAN_PREAMP],
+                    };
+                }
                 if el.method == Method::Tine {
                     voice.trem_hz[e] = el.params[TINE_TREM_HZ];
                     voice.trem[e] = el.params[TINE_TREM].clamp(0.0, 1.0);
@@ -450,9 +518,17 @@ impl Engine {
                 }
                 voice.delay[e] = (el.delay_ms * 1e-3 * sr) as usize;
                 voice.len[e] = (el.dur_ms * 1e-3 * sr) as usize;
+                // no key to let go of an organ (sequencer, export): it sounds for its gate time
+                if el.method == Method::Organ && note == NO_NOTE {
+                    let gate = (el.params[ORGAN_GATE_MS] * 1e-3 * sr) as usize;
+                    voice.len[e] = voice.len[e].min(gate);
+                }
                 voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
                 voice.gain[e] = el.gain * velocity;
                 voice.route[e] = if el.fx as usize <= FX_RACKS { el.fx } else { 0 };
+                if voice.organ[e] {
+                    self.org_route = voice.route[e];
+                }
                 if let Some(k) = (voice.route[e] as usize).checked_sub(1) {
                     voice.sends[k] = true;
                     self.rack_chains[k].fed = true;
@@ -492,7 +568,7 @@ impl Engine {
     }
 
     fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
-        // block by block, so the rack buses fit on the stack
+        // block by block, so the rack buses and the organ bus stay small
         for (l, r) in l.chunks_mut(CHUNK).zip(r.chunks_mut(CHUNK)) {
             self.render_chunk(l, r, stereo);
         }
@@ -502,6 +578,14 @@ impl Engine {
         let sr = self.sr;
         let mut buses = [[[0.0f32; CHUNK]; 2]; FX_RACKS];
         self.render_voices(l, r, &mut buses);
+        // the organ's one rotary speaker comes out on the whole sound or on its rack
+        match self.org_route.checked_sub(1) {
+            None => self.render_organ(l, r),
+            Some(k) => {
+                let [bl, br] = &mut buses[k as usize];
+                self.render_organ(&mut bl[..l.len()], &mut br[..r.len()]);
+            }
+        }
         self.time += l.len() as u64;
         // the element racks, each on its own elements, then back into the whole sound
         for ((set, chain), bus) in self
@@ -575,7 +659,13 @@ impl Engine {
         let fade = (FADE_MS * 1e-3 * self.sr) as usize;
         l.fill(0.0);
         r.fill(0.0);
+        let n = l.len();
+        self.org_l[..n].fill(0.0);
+        self.org_r[..n].fill(0.0);
         for v in self.voices.iter_mut().filter(|v| v.active) {
+            if v.has_organ {
+                self.org_tail = (ORGAN_TAIL_S * self.sr) as usize;
+            }
             let mut any = false;
             let mut level = 0.0f64;
             for (i, (ol, or)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
@@ -584,6 +674,7 @@ impl Engine {
                 let (mut al, mut ar) = (0.0, 0.0);
                 // what the elements send to the racks
                 let mut sent = [[0.0f64; 2]; FX_RACKS];
+                let (mut ol_, mut or_) = (0.0, 0.0);
                 for e in 0..MAX_ELEMENTS {
                     if let Some(h) = v.hits[e].as_mut() {
                         if age < v.delay[e] {
@@ -630,6 +721,10 @@ impl Engine {
                             (y * pl, y * pr)
                         };
                         match v.route[e] {
+                            _ if v.organ[e] => {
+                                ol_ += cl;
+                                or_ += cr;
+                            }
                             0 => {
                                 al += cl;
                                 ar += cr;
@@ -647,6 +742,13 @@ impl Engine {
                     v.rel *= v.rel_mul;
                     yl *= v.rel;
                     yr *= v.rel;
+                    ol_ *= v.rel;
+                    or_ *= v.rel;
+                }
+                if v.has_organ {
+                    self.org_l[i] += ol_ as f32;
+                    self.org_r[i] += or_ as f32;
+                    level = level.max(ol_.abs()).max(or_.abs());
                 }
                 level = level.max(yl.abs()).max(yr.abs());
                 for (k, bus) in buses.iter_mut().enumerate() {
@@ -679,6 +781,23 @@ impl Engine {
                 }
             }
         }
+    }
+
+    /// Add the organ bus to the chunk, through its preamp and rotary speaker.
+    fn render_organ(&mut self, l: &mut [f32], r: &mut [f32]) {
+        if self.org_tail == 0 {
+            return;
+        }
+        let mut s = self.rot;
+        s.fast = self.rot_fast.unwrap_or(s.fast);
+        for (i, (ol, or)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
+            let (yl, yr) = self
+                .rotary
+                .tick(self.org_l[i] as f64, self.org_r[i] as f64, self.sr, s);
+            *ol += yl as f32;
+            *or += yr as f32;
+        }
+        self.org_tail = self.org_tail.saturating_sub(l.len());
     }
 
     /// Master gain, the gentle limiting compressor (stereo-linked) and the tanh safety stage.
@@ -760,6 +879,90 @@ mod tests {
             e.process(chunk);
         }
         out
+    }
+
+    fn organ() -> Engine {
+        let mut e = Engine::new_const();
+        let mut params = [0.0; MAX_PARAMS];
+        params[..21].copy_from_slice(&[
+            220.0, 8.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.3, 0.0, 3.0, 1.0,
+            300.0, 20.0, 1.0, 0.0, 0.0,
+        ]);
+        e.patch[0] = Element {
+            enabled: true,
+            method: Method::Organ,
+            params,
+            dur_ms: 20000.0,
+            ..Element::OFF
+        };
+        e
+    }
+
+    /// Peak of the last tenth of `n` samples rendered from `e`.
+    fn tail_level(e: &mut Engine, n: usize) -> f32 {
+        let mut out = vec![0.0f32; n];
+        e.process(&mut out);
+        out[n - n / 10..].iter().fold(0.0, |m, v| m.max(v.abs()))
+    }
+
+    #[test]
+    fn a_held_organ_key_does_not_fade() {
+        let mut e = organ();
+        e.trigger_note(0.8, 2);
+        let early = tail_level(&mut e, 24000);
+        let late = tail_level(&mut e, 48000 * 5);
+        assert!(late > 0.8 * early, "{early} {late}");
+        e.release(2);
+        assert!(tail_level(&mut e, 9600) < 0.001, "released key is silent");
+        assert_eq!(e.active_voices(), 0);
+    }
+
+    #[test]
+    fn an_organ_hit_without_a_key_lasts_its_gate() {
+        let mut e = organ();
+        e.trigger(0.8);
+        assert!(tail_level(&mut e, 9600) > 0.05);
+        assert!(tail_level(&mut e, 24000) < 0.001);
+    }
+
+    #[test]
+    fn striking_an_organ_key_again_does_not_stack_voices() {
+        let mut e = organ();
+        for _ in 0..5 {
+            e.trigger_note(0.8, 2);
+            tail_level(&mut e, 4800);
+        }
+        assert_eq!(e.active_voices(), 1);
+    }
+
+    #[test]
+    fn a_rack_takes_the_organ_after_its_rotary_speaker() {
+        let play = |route: u8| {
+            let mut e = organ();
+            e.patch[0].fx = route;
+            e.trigger(0.8);
+            render(&mut e, 24000)
+        };
+        let dry = play(0);
+        for (a, b) in dry.iter().zip(play(1)) {
+            assert!((a - b).abs() < 1e-6, "an empty rack changes nothing");
+        }
+    }
+
+    #[test]
+    fn the_rotary_switch_changes_the_sound_and_the_block_size_does_not() {
+        let run = |fast: bool, block: usize| {
+            let mut e = organ();
+            e.set_rotary_fast(Some(fast));
+            e.trigger_note(0.8, 2);
+            let mut out = vec![0.0f32; 48000];
+            for c in out.chunks_mut(block) {
+                e.process(c);
+            }
+            out
+        };
+        assert_eq!(run(false, 64), run(false, 1000));
+        assert!(run(false, 512) != run(true, 512));
     }
 
     fn keys() -> Engine {
@@ -943,6 +1146,10 @@ mod tests {
                     ],
                     Method::Metal => &[200.0, 2.0, 10.0, 0.4, 0.2, 1500.0, 9000.0, 0.0, 5.0, 2.0],
                     Method::Rattle => &[30.0, 0.9, 0.3, 1500.0, 2.0, 0.05, 0.5, 0.8, 2.0],
+                    Method::Organ => &[
+                        220.0, 8.0, 0.0, 8.0, 4.0, 0.0, 2.0, 0.0, 0.0, 1.0, 0.5, 3.0, 0.3, 0.1,
+                        3.0, 1.0, 500.0, 30.0, 0.8, 0.0, 0.3,
+                    ],
                     Method::Tine => &[
                         220.0, 1.0, 10.0, 4.0, 0.6, 0.3, 0.2, 6.0, 0.2, 0.5, 0.3, 0.2, 0.5, 0.1,
                         3.0, 1.0, 4.0, 0.3, 200.0,
