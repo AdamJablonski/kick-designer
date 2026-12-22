@@ -110,6 +110,22 @@ await p.fill('#master', '2'); await p.keyboard.press('Enter'); await p.waitForTi
 const hot = await p.getAttribute('#led', 'class'); const hotTxt = await p.textContent('#peaktxt');
 if (!/ok/.test(quiet)) fail.push('quiet level should be green: ' + quiet);
 if (!/clip/.test(hot) || !/CLIP/.test(hotTxt)) fail.push(`clip indicator: ${hot} ${hotTxt}`);
+// FX panel: a rack nothing is sent to says so; turning a reverb up while its type is off picks a type;
+// the function builder is announced next to the FX title
+{
+  const set = async (id, v) => { await p.fill(id, v); await p.press(id, 'Enter'); };
+  if (!(await p.isVisible('#fxhead .fxnote'))) fail.push('no hint for the function builder');
+  await p.selectOption('#fxtarget', '1');
+  if (!(await p.textContent('#rackhint')).includes('No element uses rack A')) fail.push('no hint for an unused rack');
+  await set('#rvmix', '0.3');
+  if (await p.inputValue('#rvkind') !== 'room') fail.push('rack mix did not turn the reverb on');
+  await p.locator('#elements tr:nth-child(2) select').last().selectOption('a');
+  if (await p.textContent('#rackhint') !== '') fail.push('rack hint stays after routing an element');
+  await p.selectOption('#fxtarget', '0'); await p.selectOption('#rvkind', 'off'); await set('#rvtime', '3');
+  if (await p.inputValue('#rvkind') !== 'hall') fail.push('reverb time did not turn the reverb on');
+  await p.dblclick('#fxtitle');
+  if (!(await p.isVisible('#mathpanel'))) fail.push('double tap did not open the function builder');
+}
 await b.close(); srv.kill();
 console.log('errors:', errs.length ? errs : 'none', '\nfailures:', fail.length ? fail : 'none');
 process.exit(errs.length || fail.length ? 1 : 0);
