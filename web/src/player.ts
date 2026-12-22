@@ -10,6 +10,8 @@ export interface AudioOut {
   start(): Promise<void>;
   now(): number;
   play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number): void;
+  /** Settings changed: apply them to what is sounding now (effects, freeze), without a hit. */
+  update(sound: Sound, bus: Bus): void;
   /** The key of `note` came up: damps sounds that have a damper (see `damped`). */
   release(note: number): void;
   /** The mod wheel's rotor speed switch for organ sounds. */
@@ -67,6 +69,7 @@ export class Player implements AudioOut {
   trigger(velocity: number, t?: number, note?: number) {
     this.node?.port.postMessage({ type: 'trigger', velocity, note, at: t === undefined ? undefined : this.frame(t) });
   }
+  update(sound: Sound, bus: Bus) { this.send(sound, bus); }
   /** Commit + trigger in one go. */
   play(sound: Sound, bus: Bus, velocity: number, t?: number, note?: number) { this.send(sound, bus, t); this.trigger(velocity, t, note); }
   release(note: number) { this.node?.port.postMessage({ type: 'release', note }); }
