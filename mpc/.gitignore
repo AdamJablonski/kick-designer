@@ -1,0 +1,6 @@
+.sdk/
+.zig/
+build/
+Plugin Skins/
+skins/
+.venv/

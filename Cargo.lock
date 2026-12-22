@@ -421,6 +421,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kd-mpc"
+version = "0.1.0"
+dependencies = [
+ "kd-dsp",
+ "kd-engine",
+ "kd-host",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kd-wasm"
 version = "0.1.0"
 dependencies = [
