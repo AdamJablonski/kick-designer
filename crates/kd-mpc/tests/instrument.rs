@@ -305,3 +305,16 @@ fn a_tine_stops_on_key_up_unless_the_pedal_holds_it() {
     render(&mut k, 22050, None);
     assert!(peak(&render(&mut k, 4096, None)) < held / 10.0);
 }
+
+#[test]
+fn the_mod_knob_works_without_new_mods() {
+    let mut k = Instrument::new(SR);
+    let plain = hit(&mut k, 0);
+    set(&mut k, Key::ModKnob, 1.0);
+    let turned = hit(&mut k, 0);
+    assert!(plain != turned, "the knob did nothing");
+    // the table it made stays: turning back restores the sound, turning again repeats it
+    set(&mut k, Key::ModKnob, 0.0);
+    set(&mut k, Key::ModKnob, 1.0);
+    assert!(hit(&mut k, 0) == turned);
+}

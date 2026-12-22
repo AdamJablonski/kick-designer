@@ -471,6 +471,26 @@ impl Instrument {
         }
     }
 
+    /// Fill the mod table at random for the sound being played.
+    fn new_mods(&mut self) {
+        let seed = (self.rng.uniform() * 4e9) as u32;
+        self.state.mods = random_mods(
+            &self.shared.spec,
+            &self.state.base,
+            self.state.view.mod_count,
+            self.state.view.mod_max,
+            seed,
+        );
+    }
+
+    /// The knob only scales the mod table, so turning it with an empty table fills the table first.
+    fn turn_mod_knob(&mut self, v: f64) {
+        if v != 0.0 && self.state.mods.iter().all(|m| !m.used) {
+            self.new_mods();
+        }
+        self.state.mod_knob = v;
+    }
+
     fn remember_mods(&mut self) {
         remember(&mut self.mod_sets, self.state.mods);
     }
@@ -522,14 +542,7 @@ impl Instrument {
             }
             Key::RandMods => {
                 self.remember_mods();
-                let seed = (self.rng.uniform() * 4e9) as u32;
-                self.state.mods = random_mods(
-                    &self.shared.spec,
-                    &self.state.base,
-                    self.state.view.mod_count,
-                    self.state.view.mod_max,
-                    seed,
-                );
+                self.new_mods();
             }
             Key::ClearMods => {
                 self.remember_mods();
@@ -781,7 +794,7 @@ impl Instrument {
             Key::AphexSeed => self.state.aphex.seed = n as u32,
             Key::AphexDepth => self.state.aphex.depth = v,
             Key::AphexBeaters => self.state.aphex.beaters = on,
-            Key::ModKnob => self.state.mod_knob = v,
+            Key::ModKnob => self.turn_mod_knob(v),
             Key::ModCount => self.state.view.mod_count = n,
             Key::ModMax => self.state.view.mod_max = v,
             Key::ModRow => self.state.view.mod_row = n - 1,
@@ -918,7 +931,17 @@ impl Instrument {
                 }
                 let u = d2 as f64 / 127.0;
                 match d1 {
-                    1 => self.state.mod_knob = u * 2.0 - 1.0,
+                    // on an organ the wheel is first of all the rotary switch: no new table for it
+                    1 if self
+                        .state
+                        .base
+                        .el
+                        .iter()
+                        .any(|e| e.enabled && e.method == Method::Organ) =>
+                    {
+                        self.state.mod_knob = u * 2.0 - 1.0
+                    }
+                    1 => self.turn_mod_knob(u * 2.0 - 1.0),
                     2 => self.state.wheel_knob = u * 2.0 - 1.0,
                     7 => self.state.master = u,
                     _ => return,
