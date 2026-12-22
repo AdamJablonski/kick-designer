@@ -5,7 +5,14 @@ import { clamp } from './util';
 
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin'; pitch?: boolean }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 42;
+export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32;
+/** Element effect racks (A and B) besides the whole-sound effects. */
+export const RACKS = 2;
+/** Globals: whole-sound effects up to GLOBALS_FX, then the LFOs (speed per element, mod rows), then from
+ *  GLOBALS_RACK the element racks (routing, settings). */
+export const GLOBALS_FX = 42, GLOBALS_RACK = GLOBALS_FX + 10 + 32 * 8;
+const RACK_LEN = 4 + 8 + 3 + 20;
+export const GLOBALS = GLOBALS_RACK + ELEMENTS + RACKS * RACK_LEN;
 
 export const SHAPES = ['off', 'fold', 'crush', 'decimate', 'asym'] as const;
 export interface ShapeSetting { kind: string; amount: number }
@@ -17,8 +24,24 @@ export interface Element {
   pan?: number;
   /** Haas stereo width 0..1 (delay on the side away from the pan above 200 Hz; mono below). */
   width?: number;
+  /** Effect rack this element is sent to (absent = the whole sound only). */
+  fx?: 'a' | 'b';
+  /** An `osc` element can be an LFO: not heard, it runs at `f_end` x `lfo_mult` and drives mod table rows. */
+  lfo?: boolean;
+  lfo_mult?: number;
 }
 export type Patch = Element[];
+
+export const LFO_MULT = { lo: 0.001, hi: 16, def: 0.05 };
+export const isLfo = (e: Element | undefined) => !!e && !!e.lfo && e.method === 'osc';
+/** The LFO's speed in Hz (before its pitch drop). */
+export const lfoHz = (e: Element) => e.params[0] * clamp(e.lfo_mult ?? LFO_MULT.def, LFO_MULT.lo, LFO_MULT.hi);
+export const MAX_ROUTES = 32, ROUTE = 8;
+/** A mod table row driven by an LFO: element `src` moves `target` of element `el`. */
+export interface Route { src: number; el: number; target: string; depth: number; curve: 'lin' | 'sq' | 'sin' | 'step' }
+const ROUTE_CURVES = ['lin', 'sq', 'sin', 'step'];
+/** Where the LFO blocks start in the globals. */
+const LFO_AT = 42;
 
 /** Whether releasing the key stops the sound (an organ, or a tine with `release_ms` > 0); every other
  *  sound is a one-shot. The sustain pedal holds these and means ghost notes for the rest. */
@@ -38,7 +61,7 @@ export const DEFAULT_TIMES: Record<string, number> = { room: 0.8, hall: 4, plate
 export const defaultBeater = (): Beater => ({ kind: 'none', hardness: 0.5, layer: 0.25, tone: 1 });
 
 /** A playable sound: elements + beater + choke group. Kit slots, the edited patch and p-lock views are all Sounds. */
-export interface Sound { patch: Patch; beater: Beater; choke: number }
+export interface Sound { patch: Patch; beater: Beater; choke: number; routes?: Route[] }
 /** Master-bus granular smear, before the reverb. `amount` 0 = off. `freeze` is a live control: never saved. */
 export interface Grain { amount: number; size_ms: number; density: number; spray_ms: number; jitter_ct: number; reverse: number; octave: number; freeze: boolean }
 export const defaultGrain = (): Grain => ({ amount: 0, size_ms: 90, density: 45, spray_ms: 120, jitter_ct: 8, reverse: 0, octave: 0, freeze: false });
@@ -91,12 +114,33 @@ export function mathFrom(j?: any): SampleMath {
 }
 export const mathOn = (m: SampleMath) => m.stages.some(s => s.op !== 'off') || (m.quirk.kind !== 'off' && m.quirk.mix > 0);
 /** Engine-wide settings sent with every patch (they are globals in the WASM layout). */
-export interface Bus { reverb: Reverb; granular: Grain; tune: Tune; math: SampleMath; steal: 'oldest' | 'quietest'; duck: number }
-export const defaultBus = (): Bus => ({ reverb: defaultReverb(), granular: defaultGrain(), tune: defaultTune(), math: defaultMath(), steal: 'oldest', duck: 0 });
+export interface Fx { reverb: Reverb; granular: Grain; tune: Tune; math: SampleMath }
+/** `racks` are A and B, for single elements (see `Element.fx`); the rest is for the whole sound. */
+export interface Bus extends Fx { racks: Fx[]; steal: 'oldest' | 'quietest'; duck: number }
+/** An empty rack; its reverb is wetter and shorter than the whole sound's, for one drum or voice. */
+export const defaultRack = (): Fx => ({ reverb: { kind: 'off', time: 1.2, mix: 0.25, damp: 0.4 }, granular: defaultGrain(), tune: defaultTune(), math: defaultMath() });
+/** The racks from a saved file (missing ones are empty). */
+export const racksFrom = (j?: any): Fx[] => Array.from({ length: RACKS }, (_, i) => {
+  const r = j?.[i];
+  return { reverb: { ...defaultRack().reverb, ...(r?.reverb ?? {}) }, granular: grainFrom(r?.granular), tune: tuneFrom(r?.tune), math: mathFrom(r?.math) };
+});
+export const defaultBus = (): Bus => ({ reverb: defaultReverb(), granular: defaultGrain(), tune: defaultTune(), math: defaultMath(), racks: racksFrom(), steal: 'oldest', duck: 0 });
+
+/** One effects chain into the layout: the four blocks start at the given offsets. */
+function packFx(a: Float64Array, fx: Fx, reverb: number, grain: number, tune: number, math: number) {
+  const r = fx.reverb;
+  a.set([Math.max(0, REVERBS.indexOf(r.kind as (typeof REVERBS)[number])), r.time, r.mix, r.damp], reverb);
+  GRAIN_FIELDS.forEach(([k], i) => (a[grain + i] = fx.granular[k]));
+  a[grain + 7] = fx.granular.freeze ? 1 : 0;
+  a.set([fx.tune.amount, fx.tune.note, fx.tune.ring], tune);
+  const { stages, quirk } = fx.math;
+  a.set([Math.max(0, QUIRKS.indexOf(quirk.kind)), quirk.amount, quirk.speed, quirk.mix], math);
+  stages.forEach((s, i) => a.set([Math.max(0, OPS.indexOf(s.op)), Math.max(0, SOURCES.indexOf(s.src)), s.k, s.amount], math + 4 + 4 * i));
+}
 
 export const cloneSound = (s: Sound): Sound => ({
   patch: s.patch.map(e => ({ ...e, params: [...e.params], shape: e.shape ? { ...e.shape } : undefined })),
-  beater: { ...s.beater }, choke: s.choke,
+  beater: { ...s.beater }, choke: s.choke, routes: s.routes?.map(r => ({ ...r })),
 });
 
 export function defaults(spec: Spec, method: string): number[] {
@@ -123,20 +167,41 @@ export function pack(spec: Spec, sound: Sound, bus: Bus, norms: number[] = []): 
     a[o + 5 + MAX_PARAMS] = e.enabled ? norms[i] ?? 0 : 0;
     a[o + 7 + MAX_PARAMS] = Math.max(0, SHAPES.indexOf((e.shape?.kind ?? 'off') as (typeof SHAPES)[number]));
   });
-  const g = ELEMENTS * STRIDE, b = sound.beater, r = bus.reverb;
+  const g = ELEMENTS * STRIDE, b = sound.beater;
   a[g] = Math.max(0, BEATERS.indexOf(b.kind as (typeof BEATERS)[number]));
   a[g + 1] = b.hardness; a[g + 2] = b.layer; a[g + 3] = b.tone;
-  a[g + 4] = Math.max(0, REVERBS.indexOf(r.kind as (typeof REVERBS)[number]));
-  a[g + 5] = r.time; a[g + 6] = r.mix; a[g + 7] = r.damp;
   a[g + 8] = sound.choke ?? 0; a[g + 9] = bus.steal === 'quietest' ? 1 : 0; a[g + 10] = bus.duck;
-  GRAIN_FIELDS.forEach(([k], i) => (a[g + 11 + i] = bus.granular[k]));
-  a[g + 18] = bus.granular.freeze ? 1 : 0;
-  a[g + 19] = bus.tune.amount; a[g + 20] = bus.tune.note; a[g + 21] = bus.tune.ring;
-  const { stages, quirk } = bus.math;
-  a.set([Math.max(0, QUIRKS.indexOf(quirk.kind)), quirk.amount, quirk.speed, quirk.mix], g + 22);
-  stages.forEach((s, i) => a.set([Math.max(0, OPS.indexOf(s.op)), Math.max(0, SOURCES.indexOf(s.src)), s.k, s.amount], g + 26 + 4 * i));
+  packFx(a, bus, g + 4, g + 11, g + 19, g + 22);
+  sound.patch.slice(0, ELEMENTS).forEach((e, i) => (a[g + GLOBALS_RACK + i] = e.fx === 'a' ? 1 : e.fx === 'b' ? 2 : 0));
+  bus.racks.slice(0, RACKS).forEach((rack, k) => {
+    const at = g + GLOBALS_RACK + ELEMENTS + k * RACK_LEN;
+    packFx(a, rack, at, at + 4, at + 12, at + 15);
+  });
+  packLfo(spec, sound, a, g + LFO_AT);
   return a;
 }
+
+/** Speed multipliers per element, then the rows that have somewhere to go. */
+function packLfo(spec: Spec, sound: Sound, a: Float64Array, at: number) {
+  const patch = sound.patch.slice(0, ELEMENTS);
+  patch.forEach((e, i) => { if (e.enabled && isLfo(e)) a[at + i] = clamp(e.lfo_mult ?? LFO_MULT.def, LFO_MULT.lo, LFO_MULT.hi); });
+  let n = 0;
+  for (const r of sound.routes ?? []) {
+    const src = patch[r.src], e = patch[r.el];
+    if (n >= MAX_ROUTES || !src?.enabled || !isLfo(src) || !e?.enabled) continue;
+    const k = r.target === 'gain' ? -1 : spec.methods[e.method]?.findIndex(p => p.name === r.target) ?? -1;
+    if (r.target !== 'gain' && (k < 0 || r.target === 'release_ms')) continue; // the damper is fixed at the strike
+    const p = k < 0 ? undefined : spec.methods[e.method][k];
+    a.set([r.src + 1, r.el, k, clamp(r.depth, -1, 1), Math.max(0, ROUTE_CURVES.indexOf(r.curve)), p?.lo ?? 0, p?.hi ?? 1, p?.scale === 'log' ? 1 : 0],
+      at + ELEMENTS + ROUTE * n++);
+  }
+}
+
+/** Renders never start frozen: freeze is a live control. */
+const thawed = (bus: Bus): Bus => {
+  const off = <T extends Fx>(f: T): T => ({ ...f, granular: { ...f.granular, freeze: false } });
+  return { ...off(bus), racks: bus.racks.map(off) };
+};
 
 /** A trigger at time `t` (s) of a fully resolved sound (note, locks, variation already applied). */
 export interface SeqEvent { t: number; sound: Sound; velocity: number }
@@ -190,7 +255,7 @@ export class Offline {
     let i = 0, e = 0;
     while (i < n) {
       while (e < ev.length && Math.round(ev[e].t * sr) <= i) {
-        new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, ev[e].sound, { ...bus, granular: { ...bus.granular, freeze: false } }));
+        new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, ev[e].sound, thawed(bus)));
         x.kd_commit_patch();
         x.kd_trigger(ev[e].velocity); // each voice keeps the patch it was triggered with
         e++;

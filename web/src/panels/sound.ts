@@ -1,6 +1,6 @@
 // Sound panels: element table, parameter table, beater row and choke. They edit `editing()`, which is the
 // base patch, a kit slot or a step's lock view; in lock mode structural fields (method, shape kind) are locked.
-import { BEATERS, ELEMENTS, SHAPES, defaults } from '../engine';
+import { BEATERS, ELEMENTS, LFO_MULT, SHAPES, Element, defaults, isLfo, lfoHz } from '../engine';
 import { FIELDS } from '../fields';
 import { fromUnit, toUnit } from '../notes';
 import { changed, editing, lab, lockEditing } from '../state';
@@ -9,7 +9,7 @@ import { $, attachDrag, cell, clamp, linDrag, num } from '../ui';
 export function renderElements() {
   const s = editing(), methodNames = Object.keys(lab.spec.methods), locked = lockEditing();
   const t = $<HTMLTableElement>('elements');
-  const cols = ['#', ...FIELDS.flatMap(f => f.key === 'enabled' ? [f.label, 'method'] : f.key === 'shape.amount' ? ['shape', f.label] : [f.label])];
+  const cols = ['#', ...FIELDS.flatMap(f => f.key === 'enabled' ? [f.label, 'method'] : f.key === 'shape.amount' ? ['shape', f.label] : [f.label]), 'LFO', '× speed', 'fx'];
   t.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   s.patch.slice(0, ELEMENTS).forEach((e, i) => {
     const tr = t.insertRow(); tr.className = i === lab.sel ? 'sel' : '';
@@ -40,14 +40,45 @@ export function renderElements() {
         cell(tr.insertCell(), m);
       }
     }
+    lfoCells(tr, e, i, locked);
+    const rack = document.createElement('select'); rack.disabled = locked || isLfo(e); // an LFO is not heard rack.className = 'fxsel';
+    rack.title = 'Effect rack for this element (set it up under FX, "effects on")';
+    ([['', '–'], ['a', 'A'], ['b', 'B']] as const).forEach(([v, n]) => rack.add(new Option(n, v, false, v === (e.fx ?? ''))));
+    rack.onchange = () => { e.fx = (rack.value || undefined) as typeof e.fx; changed(); };
+    cell(tr.insertCell(), rack);
   });
+}
+
+/** Set when an element becomes an LFO (the mod panel adds a row for it). */
+let onLfo: (i: number) => void = () => {};
+export const bindLfo = (f: (i: number) => void) => { onLfo = f; };
+
+/** The LFO switch and speed multiplier: oscillator elements only, patch only (not lockable). */
+function lfoCells(tr: HTMLTableRowElement, e: Element, i: number, locked: boolean) {
+  const on = tr.insertCell(), speed = tr.insertCell();
+  if (e.method !== 'osc') return;
+  const box = document.createElement('input'); box.type = 'checkbox'; box.checked = !!e.lfo; box.disabled = locked;
+  box.title = 'Silent: drives mod table rows while the sound plays';
+  box.onchange = () => {
+    e.lfo = box.checked;
+    if (box.checked) { e.lfo_mult ??= LFO_MULT.def; onLfo(i); }
+    renderElements(); changed();
+  };
+  cell(on, box);
+  if (!isLfo(e)) return;
+  const inp = document.createElement('input'); inp.value = String(e.lfo_mult ?? LFO_MULT.def); inp.disabled = locked;
+  const show = () => (inp.title = `${+lfoHz(e).toPrecision(3)} Hz = f_end × ${e.lfo_mult}`);
+  show();
+  inp.onchange = () => { e.lfo_mult = clamp(num(inp.value, e.lfo_mult ?? LFO_MULT.def), LFO_MULT.lo, LFO_MULT.hi); inp.value = String(e.lfo_mult); show(); changed(); };
+  attachDrag(inp, (v0, dy, fine) => +clamp(v0 * Math.pow(2, (dy * (fine ? 0.2 : 1)) / 40), LFO_MULT.lo, LFO_MULT.hi).toPrecision(3));
+  cell(speed, inp);
 }
 
 export function renderParams() {
   const s = editing();
   lab.sel = Math.min(lab.sel, s.patch.length - 1);
   const e = s.patch[lab.sel], ps = lab.spec.methods[e.method];
-  $('ptitle').textContent = `Parameters · element ${lab.sel} · ${e.method}`;
+  $('ptitle').textContent = `Parameters · element ${lab.sel} · ${e.method}${isLfo(e) ? ` · LFO ${+lfoHz(e).toPrecision(3)} Hz` : ''}`;
   const t = $<HTMLTableElement>('params');
   t.innerHTML = '<tr><th>name</th><th>value</th><th>lo</th><th>hi</th><th>scale</th><th></th></tr>';
   ps.forEach((p, k) => {

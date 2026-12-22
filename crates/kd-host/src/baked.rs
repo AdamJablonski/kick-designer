@@ -126,6 +126,7 @@ pub fn prepared_from_packed(s: &[f64], sr: f64) -> Result<Prepared, String> {
     let (beater, choke) = layout::unpack_sound_globals(s);
     Ok(Prepared {
         elements,
+        lfo: layout::unpack_lfo(s),
         beater,
         choke,
     })
@@ -157,6 +158,7 @@ impl Baked {
             grain: layout::unpack_grain(&j.sounds[0]),
             tune,
             math,
+            racks: layout::unpack_racks(&j.sounds[0]),
         };
         let mut steps = [[Step {
             on: false,

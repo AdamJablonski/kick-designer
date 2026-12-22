@@ -9,13 +9,19 @@
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
-    BeaterKind, BodyRing, Contact, GrainSettings, Granular, Hit, MathSettings, Method, Reverb,
-    ReverbKind, ReverbSettings, Rotary, RotarySettings, SampleFx, Shape, Shaper, ToneFilter,
-    TuneSettings, Tuner, MAX_PARAMS,
+    BeaterKind, BodyRing, Contact, GrainSettings, Hit, MathSettings, Method, ReverbKind,
+    ReverbSettings, Rotary, RotarySettings, Shape, Shaper, ToneFilter, TuneSettings, MAX_PARAMS,
 };
 use libm::{cos, exp, log10, pow, sin, tanh};
 
+mod chain;
 pub mod layout;
+pub mod lfo;
+pub use lfo::{LfoSet, Route, MAX_ROUTES};
+use lfo::{LfoVoice, CTRL};
+
+use chain::Chain;
+pub use chain::{FxSettings, FX_RACKS};
 
 pub const MAX_ELEMENTS: usize = 10;
 pub const VOICES: usize = 16;
@@ -55,6 +61,8 @@ pub struct Element {
     /// Stereo width 0..1: Haas delay (up to `HAAS_MS`) on the side away from the pan, for content above
     /// `WIDTH_SPLIT_HZ` only; below it the element stays mono. 0 = off.
     pub width: f64,
+    /// Effect rack this element is sent to: 0 = none (it goes to the whole sound), 1 = A, 2 = B.
+    pub fx: u8,
 }
 
 impl Element {
@@ -70,6 +78,7 @@ impl Element {
         shape: Shape::OFF,
         pan: 0.0,
         width: 0.0,
+        fx: 0,
     };
 }
 
@@ -131,6 +140,10 @@ struct Voice {
     contact: Contact,
     tone: ToneFilter,
     tone_r: ToneFilter,
+    /// Rack (0 = none) of each element, which racks this voice feeds, and their tone filters.
+    route: [u8; MAX_ELEMENTS],
+    sends: [bool; FX_RACKS],
+    rack_tone: [[ToneFilter; 2]; FX_RACKS],
     ring: BodyRing,
     layer: f64,
     /// Choke group (0 = none); a new hit in the same group fades this voice out.
@@ -148,6 +161,8 @@ struct Voice {
     /// Stereo tremolo per element: rate (Hz) and depth (0 = off).
     trem_hz: [f64; MAX_ELEMENTS],
     trem: [f64; MAX_ELEMENTS],
+    /// Elements acting as LFOs, and what they move while this voice sounds.
+    lfo: LfoVoice,
     /// Which elements go through the organ bus (rotary speaker), and whether any does.
     organ: [bool; MAX_ELEMENTS],
     has_organ: bool,
@@ -175,6 +190,9 @@ const IDLE: Voice = Voice {
     contact: Contact::IDLE,
     tone: ToneFilter::OFF,
     tone_r: ToneFilter::OFF,
+    route: [0; MAX_ELEMENTS],
+    sends: [false; FX_RACKS],
+    rack_tone: [const { [ToneFilter::OFF, ToneFilter::OFF] }; FX_RACKS],
     ring: BodyRing::OFF,
     layer: 0.0,
     choke: 0,
@@ -186,9 +204,25 @@ const IDLE: Voice = Voice {
     rel_mul: 1.0,
     trem_hz: [0.0; MAX_ELEMENTS],
     trem: [0.0; MAX_ELEMENTS],
+    lfo: LfoVoice::IDLE,
     organ: [false; MAX_ELEMENTS],
     has_organ: false,
 };
+
+/// An element's level `a` samples after its start: raised-cosine fade-in over `attack` samples,
+/// half-Hann fade-out over the last `fade` samples.
+#[inline]
+fn envelope(a: usize, len: usize, attack: usize, fade: usize) -> f64 {
+    let mut y = 1.0;
+    if a < attack {
+        y *= 0.5 * (1.0 - cos(PI * a as f64 / attack as f64));
+    }
+    let left = len - a;
+    if left < fade {
+        y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
+    }
+    y
+}
 
 /// How loud the beater's own ring is relative to its tick at the same `layer`.
 /// A ringing beater never keeps a voice alive longer than this many samples (about 10 s at 48 kHz).
@@ -220,18 +254,21 @@ pub struct Engine {
     pub master: f64,
     pub patch: [Element; MAX_ELEMENTS],
     pub beater: Beater,
+    /// Elements used as LFOs instead of being heard, and the parameters they drive.
+    pub lfo: LfoSet,
     /// Master-bus reverb (off by default in the engine; the lab defaults to a 4 s hall).
     pub reverb: ReverbSettings,
-    rv: Reverb,
+    /// Running state of the whole-sound effects.
+    chain: Chain,
+    /// Settings of the element effect racks, see [`Element::fx`].
+    pub racks: [FxSettings; FX_RACKS],
+    rack_chains: [Chain; FX_RACKS],
     /// Master-bus granular smear (amount 0 = off), before the reverb.
     pub grain: GrainSettings,
-    gr: Granular,
     /// Sample math and quirk, after the grains and before the reverb (everything off = untouched).
     pub math: MathSettings,
-    mx: [SampleFx; 2],
     /// Subtle tuned comb after the sample math (amount 0 = off).
     pub tune: TuneSettings,
-    tn: [Tuner; 2],
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
@@ -250,6 +287,8 @@ pub struct Engine {
     /// Samples rendered so far: the tremolo of every voice runs off this one clock.
     time: u64,
     rotary: Rotary,
+    /// Rack (0 = none) of the organ element played last: the rotary speaker's output goes there.
+    org_route: u8,
     /// Rotary and preamp settings of the organ sound played last.
     rot: RotarySettings,
     /// A live rotor speed switch (mod wheel); `None` follows the sound.
@@ -268,14 +307,14 @@ impl Engine {
             master: 0.7,
             patch: [Element::OFF; MAX_ELEMENTS],
             beater: Beater::NONE,
+            lfo: LfoSet::OFF,
             reverb: ReverbSettings::OFF,
-            rv: Reverb::new_const(),
+            chain: Chain::new_const(),
+            racks: [FxSettings::OFF; FX_RACKS],
+            rack_chains: [Chain::new_const(), Chain::new_const()],
             grain: GrainSettings::OFF,
-            gr: Granular::new_const(),
             math: MathSettings::OFF,
-            mx: [SampleFx::new_const(), SampleFx::new_const()],
             tune: TuneSettings::OFF,
-            tn: [Tuner::new_const(), Tuner::new_const()],
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
@@ -288,6 +327,7 @@ impl Engine {
             duck_env: 0.0,
             time: 0,
             rotary: Rotary::new_const(),
+            org_route: 0,
             rot: RotarySettings {
                 mix: 0.0,
                 fast: false,
@@ -316,7 +356,7 @@ impl Engine {
 
     /// Silence the reverb tail (e.g. before an offline render).
     pub fn reset_reverb(&mut self) {
-        self.rv.reset();
+        self.chain.rv.reset();
     }
 
     /// Restart the noise / contact random stream, so an offline render is repeatable.
@@ -331,13 +371,9 @@ impl Engine {
         for v in self.voices.iter_mut() {
             v.active = false;
         }
-        self.rv.reset();
-        self.gr.reset();
-        for m in self.mx.iter_mut() {
-            m.reset();
-        }
-        for t in self.tn.iter_mut() {
-            t.reset();
+        self.chain.reset();
+        for c in self.rack_chains.iter_mut() {
+            c.reset();
         }
         self.cg = 1.0;
         self.duck_env = 0.0;
@@ -346,6 +382,7 @@ impl Engine {
         self.seed = 1;
         self.time = 0;
         self.rotary.reset();
+        self.org_route = 0;
         self.org_tail = 0;
     }
 
@@ -428,6 +465,10 @@ impl Engine {
         voice.contact = Contact::new(b.kind, b.hardness, velocity, sr, self.seed >> 11);
         voice.tone = ToneFilter::new(b.kind, b.hardness, velocity, b.tone, sr);
         voice.tone_r = voice.tone.clone();
+        for pair in voice.rack_tone.iter_mut() {
+            *pair = [voice.tone.clone(), voice.tone.clone()];
+        }
+        voice.sends = [false; FX_RACKS];
         voice.ring = BodyRing::new(b.kind, b.hardness, velocity, sr);
         voice.choke = self.choke;
         voice.releasing = false;
@@ -452,20 +493,23 @@ impl Engine {
             (b.layer * 2.0).clamp(0.0, 1.0)
         };
         let drive_scale = pow(2.0, couple * (1.5 * (b.hardness - 0.5) + (velocity - 0.8)));
+        voice.lfo.start(&self.lfo, patch, velocity, drive_scale);
         for (e, el) in patch.iter().enumerate() {
             if el.enabled {
                 self.seed = self
                     .seed
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
+                let mult = voice.lfo.mult[e];
+                let params = lfo::source_params(&el.params, mult);
                 voice.hits[e] = Some(Hit::with_norm(
                     el.method,
-                    &el.params,
+                    &params,
                     sr,
                     self.seed >> 11,
                     (el.norm > 0.0).then_some(el.norm),
                 ));
-                if let Some(h) = voice.hits[e].as_mut() {
+                if let Some(h) = voice.hits[e].as_mut().filter(|_| mult <= 0.0) {
                     h.scale_drive(drive_scale);
                     h.set_velocity(velocity);
                 }
@@ -507,7 +551,16 @@ impl Engine {
                     voice.len[e] = voice.len[e].min(gate);
                 }
                 voice.attack[e] = (el.attack_ms.clamp(0.0, 5.0) * 1e-3 * sr) as usize;
-                voice.gain[e] = el.gain * velocity;
+                voice.gain[e] = el.gain * if mult > 0.0 { 1.0 } else { velocity };
+                voice.lfo.gain_to[e] = voice.gain[e];
+                voice.route[e] = if el.fx as usize <= FX_RACKS { el.fx } else { 0 };
+                if voice.organ[e] {
+                    self.org_route = voice.route[e];
+                }
+                if let Some(k) = (voice.route[e] as usize).checked_sub(1) {
+                    voice.sends[k] = true;
+                    self.rack_chains[k].fed = true;
+                }
                 voice.shape[e] = Shaper::new(el.shape);
                 (voice.pl[e], voice.pr[e]) = pan_gains(el.pan);
                 let w = el.width.clamp(0.0, 1.0);
@@ -543,34 +596,59 @@ impl Engine {
     }
 
     fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
-        for (cl, cr) in l.chunks_mut(CHUNK).zip(r.chunks_mut(CHUNK)) {
-            self.render_voices(cl, cr);
-            self.render_organ(cl, cr);
-            self.time += cl.len() as u64;
+        // block by block, so the rack buses and the organ bus stay small
+        for (l, r) in l.chunks_mut(CHUNK).zip(r.chunks_mut(CHUNK)) {
+            self.render_chunk(l, r, stereo);
+        }
+    }
+
+    fn render_chunk(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
+        let sr = self.sr;
+        let mut buses = [[[0.0f32; CHUNK]; 2]; FX_RACKS];
+        self.render_voices(l, r, &mut buses);
+        // the organ's one rotary speaker comes out on the whole sound or on its rack
+        match self.org_route.checked_sub(1) {
+            None => self.render_organ(l, r),
+            Some(k) => {
+                let [bl, br] = &mut buses[k as usize];
+                self.render_organ(&mut bl[..l.len()], &mut br[..r.len()]);
+            }
+        }
+        self.time += l.len() as u64;
+        // the element racks, each on its own elements, then back into the whole sound
+        for ((set, chain), bus) in self
+            .racks
+            .iter()
+            .zip(self.rack_chains.iter_mut())
+            .zip(buses.iter_mut())
+        {
+            if !chain.fed {
+                continue;
+            }
+            let [bl, br] = bus;
+            let (bl, br) = (&mut bl[..l.len()], &mut br[..r.len()]);
+            if set.active() {
+                chain.process(set, bl, br, sr);
+            }
+            for (o, x) in l.iter_mut().zip(bl.iter()) {
+                *o += *x;
+            }
+            for (o, x) in r.iter_mut().zip(br.iter()) {
+                *o += *x;
+            }
         }
         // granular smear, sample math, tuned comb, then reverb, on the summed voices, before master gain and the limiter; its tail keeps ringing
         // after the voices have ended
-        let sr = self.sr;
-        self.rv.configure(self.reverb, sr);
+        self.chain.rv.configure(self.reverb, sr);
         let reverb_on = self.reverb.kind != ReverbKind::Off;
         let mix = self.reverb.mix;
         let (datk, drel) = (exp(-1.0 / (2e-3 * sr)), exp(-1.0 / (150e-3 * sr)));
         for (sl, sr_) in l.iter_mut().zip(r.iter_mut()) {
-            let (mut dl, mut dr) = (*sl as f64, *sr_ as f64);
             // ducking follows the dry hit, not the grains
-            let dry = 0.5 * (dl + dr);
-            let (gl, gr) = self.gr.tick(&self.grain, *sl, *sr_, sr);
-            if self.grain.amount > 0.0 {
-                dl += gl;
-                dr += gr;
-            }
-            let ml = self.mx[0].tick(&self.math, dl, sr);
-            let mr = self.mx[1].tick(&self.math, dr, sr);
-            if self.math.active() {
-                (dl, dr) = (ml, mr);
-            }
-            dl = self.tn[0].tick(&self.tune, dl, sr);
-            dr = self.tn[1].tick(&self.tune, dr, sr);
+            let dry = 0.5 * (*sl as f64 + *sr_ as f64);
+            let (dl, dr) = self
+                .chain
+                .insert(&self.grain, &self.math, &self.tune, (*sl, *sr_), sr);
             let mid = 0.5 * (dl + dr);
             let duck = if self.duck > 0.0 {
                 let a = dry.abs();
@@ -582,21 +660,30 @@ impl Engine {
             };
             if stereo {
                 let (wl, wr) = if reverb_on {
-                    self.rv.tick_stereo(mid)
+                    self.chain.rv.tick_stereo(mid)
                 } else {
                     (0.0, 0.0)
                 };
                 *sl = (dl + mix * wl * duck) as f32;
                 *sr_ = (dr + mix * wr * duck) as f32;
             } else {
-                let w = if reverb_on { self.rv.tick(mid) } else { 0.0 };
+                let w = if reverb_on {
+                    self.chain.rv.tick(mid)
+                } else {
+                    0.0
+                };
                 *sl = (mid + mix * w * duck) as f32;
             }
         }
         self.master_stage(l, if stereo { Some(r) } else { None });
     }
 
-    fn render_voices(&mut self, l: &mut [f32], r: &mut [f32]) {
+    fn render_voices(
+        &mut self,
+        l: &mut [f32],
+        r: &mut [f32],
+        buses: &mut [[[f32; CHUNK]; 2]; FX_RACKS],
+    ) {
         let fade = (FADE_MS * 1e-3 * self.sr) as usize;
         l.fill(0.0);
         r.fill(0.0);
@@ -613,8 +700,33 @@ impl Engine {
                 let age = v.age + i;
                 let (force, layer) = v.contact.tick();
                 let (mut al, mut ar) = (0.0, 0.0);
+                if v.lfo.active() {
+                    for e in 0..MAX_ELEMENTS {
+                        if v.lfo.mult[e] <= 0.0 {
+                            continue;
+                        }
+                        let mut y = 0.0;
+                        if let Some(h) = v.hits[e].as_mut() {
+                            if age >= v.delay[e] && age - v.delay[e] < v.len[e] {
+                                let a = age - v.delay[e];
+                                y = v.shape[e].tick(h.tick()) * v.gain[e];
+                                y *= envelope(a, v.len[e], v.attack[e], fade);
+                            }
+                        }
+                        v.lfo.value[e] = y.clamp(-1.0, 1.0);
+                    }
+                    if age % CTRL == 0 {
+                        v.lfo.apply(&mut v.hits, &mut v.trem_hz, &mut v.trem);
+                    }
+                    v.lfo.glide(&mut v.gain);
+                }
+                // what the elements send to the racks
+                let mut sent = [[0.0f64; 2]; FX_RACKS];
                 let (mut ol_, mut or_) = (0.0, 0.0);
                 for e in 0..MAX_ELEMENTS {
+                    if v.lfo.mult[e] > 0.0 {
+                        continue; // an LFO is not heard, and does not keep the voice alive
+                    }
                     if let Some(h) = v.hits[e].as_mut() {
                         if age < v.delay[e] {
                             any = true;
@@ -626,15 +738,7 @@ impl Engine {
                         }
                         any = true;
                         let mut y = v.shape[e].tick(h.tick_with(force)) * v.gain[e];
-                        if a < v.attack[e] {
-                            // raised-cosine fade-in over the first attack_ms
-                            y *= 0.5 * (1.0 - cos(PI * a as f64 / v.attack[e] as f64));
-                        }
-                        let left = v.len[e] - a;
-                        if left < fade {
-                            // half-Hann fade-out over the last FADE_MS
-                            y *= 0.5 * (1.0 + cos(TAU * 0.5 * (1.0 - left as f64 / fade as f64)));
-                        }
+                        y *= envelope(a, v.len[e], v.attack[e], fade);
                         // suitcase tremolo: the sound swings between the two sides
                         let (mut pl, mut pr) = (v.pl[e], v.pr[e]);
                         if v.trem[e] > 0.0 {
@@ -643,7 +747,7 @@ impl Engine {
                             pl *= 1.0 + s;
                             pr *= 1.0 - s;
                         }
-                        if v.wd[e] > 0 {
+                        let (cl, cr) = if v.wd[e] > 0 {
                             // Haas widening above the crossover; the low part is shared by both sides
                             v.wlp[e] += v.wa[e] * (y - v.wlp[e]);
                             let (low, high) = (v.wlp[e], y - v.wlp[e]);
@@ -655,19 +759,23 @@ impl Engine {
                             } else {
                                 (low + late, low + high)
                             };
-                            if v.organ[e] {
-                                ol_ += yl * pl;
-                                or_ += yr * pr;
-                            } else {
-                                al += yl * pl;
-                                ar += yr * pr;
-                            }
-                        } else if v.organ[e] {
-                            ol_ += y * pl;
-                            or_ += y * pr;
+                            (yl * pl, yr * pr)
                         } else {
-                            al += y * pl;
-                            ar += y * pr;
+                            (y * pl, y * pr)
+                        };
+                        match v.route[e] {
+                            _ if v.organ[e] => {
+                                ol_ += cl;
+                                or_ += cr;
+                            }
+                            0 => {
+                                al += cl;
+                                ar += cr;
+                            }
+                            n => {
+                                sent[n as usize - 1][0] += cl;
+                                sent[n as usize - 1][1] += cr;
+                            }
                         }
                     }
                 }
@@ -686,6 +794,20 @@ impl Engine {
                     level = level.max(ol_.abs()).max(or_.abs());
                 }
                 level = level.max(yl.abs()).max(yr.abs());
+                for (k, bus) in buses.iter_mut().enumerate() {
+                    if !v.sends[k] {
+                        continue;
+                    }
+                    let mut xl = v.rack_tone[k][0].tick(sent[k][0]);
+                    let mut xr = v.rack_tone[k][1].tick(sent[k][1]);
+                    if v.releasing {
+                        xl *= v.rel;
+                        xr *= v.rel;
+                    }
+                    level = level.max(xl.abs()).max(xr.abs());
+                    bus[0][i] += xl as f32;
+                    bus[1][i] += xr as f32;
+                }
                 *ol += yl as f32;
                 *or += yr as f32;
             }
@@ -770,6 +892,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kd_dsp::Reverb;
 
     fn kick(e: &mut Engine) {
         e.patch[0] = Element {
@@ -789,6 +912,7 @@ mod tests {
             shape: Shape::OFF,
             pan: 0.0,
             width: 0.0,
+            fx: 0,
         };
     }
 
@@ -852,6 +976,20 @@ mod tests {
             tail_level(&mut e, 4800);
         }
         assert_eq!(e.active_voices(), 1);
+    }
+
+    #[test]
+    fn a_rack_takes_the_organ_after_its_rotary_speaker() {
+        let play = |route: u8| {
+            let mut e = organ();
+            e.patch[0].fx = route;
+            e.trigger(0.8);
+            render(&mut e, 24000)
+        };
+        let dry = play(0);
+        for (a, b) in dry.iter().zip(play(1)) {
+            assert!((a - b).abs() < 1e-6, "an empty rack changes nothing");
+        }
     }
 
     #[test]
@@ -1074,6 +1212,7 @@ mod tests {
                     shape: Shape::OFF,
                     pan: 0.0,
                     width: 0.0,
+                    fx: 0,
                 };
             }
             e.trigger(1.0);
@@ -1162,6 +1301,7 @@ mod tests {
                     shape: Shape::OFF,
                     pan: 0.0,
                     width: 0.0,
+                    fx: 0,
                 };
                 e.trigger(1.0);
                 out.push(render(&mut e, 4096));
@@ -1217,6 +1357,7 @@ mod tests {
             shape: Shape::OFF,
             pan: 0.0,
             width: 0.0,
+            fx: 0,
         };
     }
 
@@ -1759,5 +1900,156 @@ mod tests {
             amount: 1.0,
         });
         assert_ne!(plain, crushed);
+    }
+
+    /// Two different drums, the second sent to `route`; quiet and uncompressed, so sums stay linear.
+    fn two(route: u8, first: bool, second: bool, rack: FxSettings) -> std::vec::Vec<f32> {
+        let mut e = Engine::new_const();
+        e.master = 0.001;
+        e.comp = false;
+        e.beater.tone = 1.0;
+        e.beater.kind = BeaterKind::Felt;
+        e.beater.layer = 0.0;
+        kick(&mut e);
+        let mut high = e.patch[0];
+        high.params[0] = 180.0;
+        high.pan = 0.5;
+        high.width = 0.4;
+        high.fx = route;
+        // silenced by gain, not switched off: each enabled element takes the next random seed
+        high.gain = if second { 1.0 } else { 0.0 };
+        e.patch[0].gain = if first { 1.0 } else { 0.0 };
+        e.patch[1] = high;
+        e.racks = [rack; FX_RACKS];
+        e.trigger(0.9);
+        let (mut l, mut r) = (vec![0.0f32; 24000], vec![0.0f32; 24000]);
+        e.process_stereo(&mut l, &mut r);
+        l.extend(r);
+        l
+    }
+
+    fn worst(a: &[f32], b: &[f32]) -> f32 {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn an_empty_rack_leaves_the_sound_as_it_was() {
+        let plain = two(0, true, true, FxSettings::OFF);
+        for route in 1..=FX_RACKS as u8 {
+            assert!(worst(&plain, &two(route, true, true, FxSettings::OFF)) < 1e-7);
+        }
+    }
+
+    #[test]
+    fn a_rack_changes_only_the_elements_sent_to_it() {
+        let mut fx = FxSettings::OFF;
+        fx.reverb = ReverbSettings {
+            kind: ReverbKind::Room,
+            time: 0.8,
+            mix: 0.6,
+            damp: 0.3,
+        };
+        fx.math.stages[0] = kd_dsp::Stage {
+            op: 8,
+            src: 0,
+            k: 1,
+            amount: 0.7,
+        };
+        fx.tune = kd_dsp::TuneSettings {
+            amount: 1.0,
+            note: 45.0,
+            ring: 0.5,
+        };
+        let both = two(1, true, true, fx);
+        let apart: std::vec::Vec<f32> = two(1, true, false, fx)
+            .iter()
+            .zip(two(1, false, true, fx))
+            .map(|(a, b)| a + b)
+            .collect();
+        assert!(worst(&both, &apart) < 1e-6, "{}", worst(&both, &apart));
+        let dry = two(0, false, true, FxSettings::OFF);
+        assert!(
+            worst(&dry, &two(1, false, true, fx)) > 1e-5,
+            "the rack is heard"
+        );
+        // an element that is not sent to a rack ignores it
+        assert_eq!(dry, two(0, false, true, fx));
+    }
+
+    /// Element 0 is a kick, element 1 an LFO driving it through `routes`.
+    fn lfo_kick(routes: &[Route]) -> Engine {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.patch[1] = e.patch[0];
+        e.patch[1].dur_ms = 400.0;
+        e.lfo.mult[1] = 0.2; // 10 Hz at the end of its drop
+        e.lfo.routes[..routes.len()].copy_from_slice(routes);
+        e.lfo.n = routes.len();
+        e
+    }
+
+    const PITCH: Route = Route {
+        src: 1,
+        dst: 0,
+        param: 0,
+        depth: 0.4,
+        lo: 28.0,
+        hi: 420.0,
+        log: true,
+        curve: 0,
+    };
+
+    fn hit(e: &mut Engine) -> std::vec::Vec<f32> {
+        e.trigger(0.8);
+        render(e, 19200)
+    }
+
+    #[test]
+    fn an_lfo_element_is_not_heard_and_moves_the_sounding_note() {
+        let mut plain = Engine::new_const();
+        kick(&mut plain);
+        let dry = hit(&mut plain);
+        assert_eq!(dry, hit(&mut lfo_kick(&[])), "no rows: the LFO is silent");
+        let zero = Route {
+            depth: 0.0,
+            ..PITCH
+        };
+        assert_eq!(dry, hit(&mut lfo_kick(&[zero])), "depth 0 changes nothing");
+        let wet = hit(&mut lfo_kick(&[PITCH]));
+        assert_ne!(dry, wet);
+        assert!(
+            dry[..32]
+                .iter()
+                .zip(&wet[..32])
+                .all(|(a, b)| (a - b).abs() < 0.01),
+            "the LFO starts from zero"
+        );
+        let gain = Route { param: -1, ..PITCH };
+        assert_ne!(dry, hit(&mut lfo_kick(&[gain])));
+    }
+
+    #[test]
+    fn a_faster_multiplier_gives_a_different_sound_and_block_size_does_not() {
+        let mut slow = lfo_kick(&[PITCH]);
+        let mut fast = lfo_kick(&[PITCH]);
+        fast.lfo.mult[1] = 2.0;
+        assert_ne!(hit(&mut slow), hit(&mut fast));
+        let mut one = lfo_kick(&[PITCH]);
+        one.trigger(0.8);
+        let mut y = std::vec![0.0f32; 19200];
+        one.process(&mut y);
+        assert_eq!(y, hit(&mut lfo_kick(&[PITCH])));
+    }
+
+    #[test]
+    fn a_row_from_an_element_that_is_off_does_nothing() {
+        let mut e = lfo_kick(&[PITCH]);
+        e.patch[1].enabled = false;
+        let mut plain = Engine::new_const();
+        kick(&mut plain);
+        assert_eq!(hit(&mut plain), hit(&mut e));
     }
 }

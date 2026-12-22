@@ -1,5 +1,6 @@
 // Mod panel (big knob + random table over the base patch) and beater wheel (second knob + table).
-import { CURVES, Curve, modApplies, modTableFromJson, modTableToJson, randomMods, randomWheel, wheelFromJson } from '../mods';
+import { isLfo } from '../engine';
+import { CURVES, Curve, ModEntry, modApplies, targetsOf, modTableFromJson, modTableToJson, randomMods, randomWheel, wheelFromJson } from '../mods';
 import { changed, lab } from '../state';
 import { $, attachDrag, cell, clamp, downloadJson, linDrag, makeKnob, num, pickJson, status } from '../ui';
 
@@ -24,15 +25,47 @@ function depthInput(get: () => number, set: (v: number) => void) {
   return d;
 }
 
+function select(options: [string, string][], cur: string, set: (v: string) => void) {
+  const c = document.createElement('select');
+  options.forEach(([v, label]) => c.add(new Option(label, v, false, v === cur)));
+  c.onchange = () => { set(c.value); renderMods(); changed(); };
+  return c;
+}
+
+const lfos = () => lab.base.patch.flatMap((e, i) => (e.enabled && isLfo(e) ? [i] : []));
+/** The first element a new row can move: a sounding one. */
+const firstTarget = () => Math.max(0, lab.base.patch.findIndex(e => e.enabled && !isLfo(e)));
+function newRow(src?: number): ModEntry {
+  const el = firstTarget(), e = lab.base.patch[el];
+  return { src, el, target: lab.spec.methods[e.method][0].name, depth: 0.3, curve: 'lin' };
+}
+
+/** An element was just switched to LFO: give it a row, so it is heard at once. */
+export function lfoAdded(i: number) {
+  if (!lab.mods.some(m => m.src === i)) lab.mods.push(newRow(i));
+  renderMods();
+}
+
 export function renderMods() {
   const t = $<HTMLTableElement>('modtable');
-  t.innerHTML = '<tr><th>el</th><th>target</th><th>depth</th><th>curve</th><th></th></tr>';
+  t.innerHTML = '<tr><th>el</th><th>target</th><th>depth</th><th>curve</th><th>source</th><th></th></tr>';
   lab.mods.forEach((m, i) => {
-    const tr = t.insertRow();
-    tr.insertCell().textContent = String(m.el); tr.cells[0].className = 'name';
-    tr.insertCell().textContent = `${lab.base.patch[m.el]?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
+    const tr = t.insertRow(), e = lab.base.patch[m.el];
+    // knob rows are drawn at random; an LFO row is set up by hand, so its element and target can be picked
+    if (m.src === undefined) {
+      tr.insertCell().textContent = String(m.el); tr.cells[0].className = 'name';
+      tr.insertCell().textContent = `${e?.method ?? '?'}.${m.target}`; tr.cells[1].className = 'name';
+    } else {
+      const els = new Set([...lab.base.patch.flatMap((x, n) => (x.enabled ? [n] : [])), m.el]);
+      cell(tr.insertCell(), select([...els].map(n => [String(n), String(n)]), String(m.el), v => (m.el = +v)));
+      const targets = new Set([...(e ? targetsOf(lab.spec, e) : []), m.target]);
+      cell(tr.insertCell(), select([...targets].map(n => [n, `${e?.method ?? '?'}.${n}`]), m.target, v => (m.target = v)));
+    }
     cell(tr.insertCell(), depthInput(() => m.depth, v => (m.depth = v)));
     cell(tr.insertCell(), curveSelect(m.curve, c => (m.curve = c)));
+    const sources = new Set([...lfos(), ...(m.src === undefined ? [] : [m.src])]);
+    cell(tr.insertCell(), select([['', 'knob'], ...[...sources].map((n): [string, string] => [String(n), `LFO ${n}`])],
+      m.src === undefined ? '' : String(m.src), v => (m.src = v === '' ? undefined : +v)));
     const x = document.createElement('button'); x.textContent = '×';
     x.onclick = () => { lab.mods.splice(i, 1); renderMods(); changed(); };
     cell(tr.insertCell(), x);
@@ -48,8 +81,11 @@ export function refreshModState() {
     const tr = rows[i + 1]; if (!tr) return;
     const ok = modApplies(lab.spec, lab.base.patch, m), method = lab.base.patch[m.el]?.method ?? '?';
     tr.classList.toggle('stale', !ok);
-    tr.title = ok ? '' : `element ${m.el} (${method}) has no "${m.target}": this entry does nothing with the current patch`;
-    tr.cells[1].textContent = `${method}.${m.target}`;
+    tr.title = ok ? '' : m.src !== undefined && !isLfo(lab.base.patch[m.src]) ? `element ${m.src} is not an LFO: this entry does nothing`
+      : `this entry does nothing with element ${m.el} (${method}) as it is now`;
+    const target = tr.cells[1].querySelector('select');
+    if (target) for (const o of Array.from(target.options)) o.text = `${method}.${o.value}`;
+    else tr.cells[1].textContent = `${method}.${m.target}`;
   });
   const idle = lab.mods.filter(m => !modApplies(lab.spec, lab.base.patch, m)).length;
   $('mseed').textContent = lab.mods.length
@@ -78,8 +114,14 @@ export function bindMods() {
   const wheel = makeKnob('bknob', 'bkneedle', 'bkval', v => { lab.wheelKnob = v; changed(); });
   $('rnd').onclick = () => {
     lab.modSeed = (Math.random() * 1e9) | 0;
-    lab.mods = randomMods(lab.spec, lab.base.patch, +$<HTMLInputElement>('nmod').value, +$<HTMLInputElement>('dmod').value, lab.modSeed);
+    // the knob rows are redrawn; rows set up for LFOs stay
+    lab.mods = [...lab.mods.filter(m => m.src !== undefined), ...randomMods(lab.spec, lab.base.patch, +$<HTMLInputElement>('nmod').value, +$<HTMLInputElement>('dmod').value, lab.modSeed)];
     renderMods(); changed();
+  };
+  $('madd').onclick = () => {
+    const [src] = lfos();
+    if (src === undefined) { status('switch an osc element to LFO first'); return; }
+    lab.mods.push(newRow(src)); renderMods(); changed();
   };
   $('mzero').onclick = () => knob.set(0);
   $('msave').onclick = () => downloadJson(modTableToJson(lab.mods, lab.modSeed, lab.knob), 'modtable.json');
