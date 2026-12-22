@@ -76,7 +76,7 @@ fn make_player(sr: f64) -> Option<Player> {
     // never fall back to building it here: on the host's small stack that overflows (seen when Live quits)
     std::thread::Builder::new()
         .name("kick-lab-init".into())
-        .stack_size(16 << 20)
+        .stack_size(32 << 20)
         .spawn(move || Player::new(sr))
         .ok()
         .and_then(|h| h.join().ok())

@@ -5,12 +5,17 @@
 //! Per element: `[enabled, method, gain, delay_ms, dur_ms, params[32], norm, attack_ms, shape_kind,
 //! shape_amount, pan, width]`. Globals: `[beater_kind, hardness, layer, tone, reverb_kind, time_s, mix,
 //! damp, choke_group, steal, duck]` (beater: 0 none, 1 felt, 2 metal ball, 3 plastic, 4 wood, 5 brush;
-//! reverb: 0 off, 1 room, 2 hall, 3 plate; steal: 0 oldest, 1 quietest).
+//! reverb: 0 off, 1 room, 2 hall, 3 plate; steal: 0 oldest, 1 quietest), followed by the granular
+//! settings `[amount, size_ms, density, spray_ms, jitter_ct, reverse, octave, freeze]`.
 use crate::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
-use kd_dsp::{BeaterKind, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS};
+use kd_dsp::{
+    BeaterKind, GrainSettings, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS,
+};
 
 pub const STRIDE: usize = 11 + MAX_PARAMS;
-pub const GLOBALS: usize = 11;
+pub const GLOBALS: usize = 19;
+/// Globals in bundles saved before the granular settings were appended.
+pub const GLOBALS_V1: usize = 11;
 pub const PATCH_LEN: usize = MAX_ELEMENTS * STRIDE + GLOBALS;
 
 /// One element from its `STRIDE` numbers (`Element::OFF` when disabled or the method is unknown).
@@ -82,6 +87,25 @@ pub fn unpack_bus_globals(packed: &[f64]) -> (ReverbSettings, Steal, f64) {
     )
 }
 
+/// The granular settings (off when `packed` predates them).
+pub fn unpack_grain(packed: &[f64]) -> GrainSettings {
+    let g = &packed[MAX_ELEMENTS * STRIDE..];
+    if g.len() < GLOBALS || g[11] <= 0.0 {
+        return GrainSettings::OFF;
+    }
+    GrainSettings {
+        amount: g[11],
+        size_ms: g[12],
+        density: g[13],
+        spray_ms: g[14],
+        jitter_ct: g[15],
+        reverse: g[16],
+        octave: g[17],
+        freeze: g[18] >= 0.5,
+    }
+    .clamped()
+}
+
 /// Load a whole packed patch (sound and bus) into an engine.
 pub fn apply(e: &mut Engine, packed: &[f64]) {
     e.patch = unpack_elements(packed);
@@ -92,4 +116,5 @@ pub fn apply(e: &mut Engine, packed: &[f64]) {
     e.reverb = reverb;
     e.steal = steal;
     e.duck = duck;
+    e.grain = unpack_grain(packed);
 }

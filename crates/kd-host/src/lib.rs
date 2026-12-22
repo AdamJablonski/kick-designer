@@ -3,7 +3,10 @@
 //!
 //! Method parameter names, ranges and which parameters follow pitch come from
 //! `spec/methods.json`, the same file the lab loads, so the three sides cannot drift apart.
-use kd_dsp::{BeaterKind, Hit, Method, ReverbKind, ReverbSettings, Shape, ShapeKind, MAX_PARAMS};
+use kd_dsp::{
+    BeaterKind, GrainSettings, Hit, Method, ReverbKind, ReverbSettings, Shape, ShapeKind,
+    MAX_PARAMS,
+};
 use kd_engine::{Beater, Element, Engine, Steal, MAX_ELEMENTS};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -123,6 +126,34 @@ fn damp() -> f64 {
     0.4
 }
 
+/// The lab's granular settings (`granular` in a patch file). Freeze is live only, never saved.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct GrainJson {
+    pub amount: f64,
+    pub size_ms: f64,
+    pub density: f64,
+    pub spray_ms: f64,
+    pub jitter_ct: f64,
+    pub reverse: f64,
+    pub octave: f64,
+}
+
+impl Default for GrainJson {
+    fn default() -> Self {
+        let d = GrainSettings::OFF;
+        GrainJson {
+            amount: d.amount,
+            size_ms: d.size_ms,
+            density: d.density,
+            spray_ms: d.spray_ms,
+            jitter_ct: d.jitter_ct,
+            reverse: d.reverse,
+            octave: d.octave,
+        }
+    }
+}
+
 /// Voice-level settings saved next to the elements.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct VoiceJson {
@@ -158,6 +189,8 @@ pub struct PatchFile {
     pub master: f64,
     pub beater: Option<BeaterJson>,
     pub reverb: Option<ReverbJson>,
+    #[serde(default)]
+    pub granular: GrainJson,
     #[serde(default)]
     pub voice: VoiceJson,
     pub patch: Vec<ElementJson>,
@@ -206,6 +239,7 @@ pub struct BusSettings {
     pub reverb: ReverbSettings,
     pub steal: Steal,
     pub duck: f64,
+    pub grain: GrainSettings,
 }
 
 impl BusSettings {
@@ -214,6 +248,7 @@ impl BusSettings {
         e.reverb = self.reverb;
         e.steal = self.steal;
         e.duck = self.duck;
+        e.grain = self.grain;
     }
 }
 fn master() -> f64 {
@@ -265,6 +300,20 @@ impl PatchFile {
                 Steal::Oldest
             },
             duck: self.voice.duck.clamp(0.0, 1.0),
+            grain: {
+                let g = &self.granular;
+                GrainSettings {
+                    amount: g.amount,
+                    size_ms: g.size_ms,
+                    density: g.density,
+                    spray_ms: g.spray_ms,
+                    jitter_ct: g.jitter_ct,
+                    reverse: g.reverse,
+                    octave: g.octave,
+                    freeze: false,
+                }
+                .clamped()
+            },
         }
     }
 

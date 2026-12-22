@@ -9,8 +9,8 @@
 use kd_dsp::util::TAU;
 const PI: f64 = TAU * 0.5;
 use kd_dsp::{
-    BeaterKind, BodyRing, Contact, Hit, Method, Reverb, ReverbKind, ReverbSettings, Shape, Shaper,
-    ToneFilter, MAX_PARAMS,
+    BeaterKind, BodyRing, Contact, GrainSettings, Granular, Hit, Method, Reverb, ReverbKind,
+    ReverbSettings, Shape, Shaper, ToneFilter, MAX_PARAMS,
 };
 use libm::{cos, exp, log10, pow, sin, tanh};
 
@@ -209,6 +209,9 @@ pub struct Engine {
     /// Master-bus reverb (off by default in the engine; the lab defaults to a 4 s hall).
     pub reverb: ReverbSettings,
     rv: Reverb,
+    /// Master-bus granular smear (amount 0 = off), before the reverb.
+    pub grain: GrainSettings,
+    gr: Granular,
     voices: [Voice; VOICES],
     clock: u64,
     seed: u64,
@@ -238,6 +241,8 @@ impl Engine {
             beater: Beater::NONE,
             reverb: ReverbSettings::OFF,
             rv: Reverb::new_const(),
+            grain: GrainSettings::OFF,
+            gr: Granular::new_const(),
             voices: [IDLE; VOICES],
             clock: 0,
             seed: 1,
@@ -284,6 +289,7 @@ impl Engine {
             v.active = false;
         }
         self.rv.reset();
+        self.gr.reset();
         self.cg = 1.0;
         self.duck_env = 0.0;
         self.peak = 0.0;
@@ -453,7 +459,7 @@ impl Engine {
     fn render(&mut self, l: &mut [f32], r: &mut [f32], stereo: bool) {
         self.render_voices(l, r);
         self.time += l.len() as u64;
-        // reverb on the summed voices, before master gain and the limiter; its tail keeps ringing
+        // granular smear, then reverb, on the summed voices, before master gain and the limiter; its tail keeps ringing
         // after the voices have ended
         let sr = self.sr;
         self.rv.configure(self.reverb, sr);
@@ -461,10 +467,17 @@ impl Engine {
         let mix = self.reverb.mix;
         let (datk, drel) = (exp(-1.0 / (2e-3 * sr)), exp(-1.0 / (150e-3 * sr)));
         for (sl, sr_) in l.iter_mut().zip(r.iter_mut()) {
-            let (dl, dr) = (*sl as f64, *sr_ as f64);
+            let (mut dl, mut dr) = (*sl as f64, *sr_ as f64);
+            // ducking follows the dry hit, not the grains
+            let dry = 0.5 * (dl + dr);
+            let (gl, gr) = self.gr.tick(&self.grain, *sl, *sr_, sr);
+            if self.grain.amount > 0.0 {
+                dl += gl;
+                dr += gr;
+            }
             let mid = 0.5 * (dl + dr);
             let duck = if self.duck > 0.0 {
-                let a = mid.abs();
+                let a = dry.abs();
                 let c = if a > self.duck_env { datk } else { drel };
                 self.duck_env = c * self.duck_env + (1.0 - c) * a;
                 1.0 - self.duck.clamp(0.0, 1.0) * (2.0 * self.duck_env).min(1.0)
@@ -1115,6 +1128,85 @@ mod tests {
             "the hall must still ring after the kick has ended"
         );
         assert!(wet.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn granular_is_silent_at_zero_and_smears_past_the_hit() {
+        let mut dry = Engine::new_const();
+        kick(&mut dry);
+        let mut off = Engine::new_const();
+        kick(&mut off);
+        off.grain = GrainSettings {
+            spray_ms: 900.0,
+            density: 90.0,
+            ..GrainSettings::OFF
+        };
+        let mut wet = Engine::new_const();
+        kick(&mut wet);
+        wet.grain = GrainSettings {
+            amount: 0.8,
+            ..off.grain
+        };
+        for e in [&mut dry, &mut off, &mut wet] {
+            e.trigger(1.0);
+        }
+        let (a, b, c) = (
+            render(&mut dry, 48000),
+            render(&mut off, 48000),
+            render(&mut wet, 48000),
+        );
+        assert_eq!(a, b);
+        let tail = |x: &[f32]| x[24000..].iter().map(|v| (v * v) as f64).sum::<f64>();
+        assert!(tail(&c) > 10.0 * tail(&a) + 1e-3);
+    }
+
+    #[test]
+    fn granular_does_not_depend_on_the_block_size_and_reset_repeats_it() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.grain = GrainSettings {
+            amount: 1.0,
+            reverse: 0.5,
+            octave: 0.5,
+            jitter_ct: 100.0,
+            size_ms: 500.0,
+            spray_ms: 1500.0,
+            density: 100.0,
+            freeze: false,
+        };
+        e.trigger(1.0);
+        let whole = render(&mut e, 96000);
+        e.reset();
+        e.trigger(1.0);
+        let mut parts = std::vec::Vec::new();
+        for _ in 0..960 {
+            parts.extend(render(&mut e, 100));
+        }
+        assert_eq!(whole, parts);
+        assert!(whole.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn freeze_holds_the_last_sound_until_released() {
+        let mut e = Engine::new_const();
+        kick(&mut e);
+        e.grain.amount = 1.0;
+        e.trigger(1.0);
+        render(&mut e, 24000);
+        e.grain.freeze = true;
+        render(&mut e, 96000);
+        let held = render(&mut e, 48000);
+        assert!(
+            held.iter().any(|v| v.abs() > 0.01),
+            "frozen grains keep playing"
+        );
+        e.grain.freeze = false;
+        render(&mut e, 96000);
+        let after = render(&mut e, 4800);
+        assert!(
+            after.iter().all(|v| v.abs() < 1e-4),
+            "released: silence again"
+        );
     }
 
     #[test]

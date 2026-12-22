@@ -5,7 +5,7 @@ import { clamp } from './util';
 
 export interface ParamSpec { name: string; lo: number; hi: number; scale: 'log' | 'lin'; pitch?: boolean }
 export interface Spec { sr: number; methods: Record<string, ParamSpec[]> }
-export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 11;
+export const STRIDE = 11 + 32, ELEMENTS = 10, MAX_PARAMS = 32, GLOBALS = 19;
 
 export const SHAPES = ['off', 'fold', 'crush', 'decimate', 'asym'] as const;
 export interface ShapeSetting { kind: string; amount: number }
@@ -39,9 +39,23 @@ export const defaultBeater = (): Beater => ({ kind: 'none', hardness: 0.5, layer
 
 /** A playable sound: elements + beater + choke group. Kit slots, the edited patch and p-lock views are all Sounds. */
 export interface Sound { patch: Patch; beater: Beater; choke: number }
+/** Master-bus granular smear, before the reverb. `amount` 0 = off. `freeze` is a live control: never saved. */
+export interface Grain { amount: number; size_ms: number; density: number; spray_ms: number; jitter_ct: number; reverse: number; octave: number; freeze: boolean }
+export const defaultGrain = (): Grain => ({ amount: 0, size_ms: 90, density: 45, spray_ms: 120, jitter_ct: 8, reverse: 0, octave: 0, freeze: false });
+/** The numeric settings with their ranges, in the order of the WASM layout. */
+export const GRAIN_FIELDS = [
+  ['amount', 0, 1], ['size_ms', 20, 500], ['density', 5, 100], ['spray_ms', 0, 1500],
+  ['jitter_ct', 0, 100], ['reverse', 0, 1], ['octave', 0, 1],
+] as const;
+/** Saved or preset values over the defaults, each forced into its range. */
+export function grainFrom(j?: Partial<Grain>): Grain {
+  const g = defaultGrain();
+  for (const [k, lo, hi] of GRAIN_FIELDS) if (Number.isFinite(j?.[k])) g[k] = clamp(j![k]!, lo, hi);
+  return g;
+}
 /** Engine-wide settings sent with every patch (they are globals in the WASM layout). */
-export interface Bus { reverb: Reverb; steal: 'oldest' | 'quietest'; duck: number }
-export const defaultBus = (): Bus => ({ reverb: defaultReverb(), steal: 'oldest', duck: 0 });
+export interface Bus { reverb: Reverb; granular: Grain; steal: 'oldest' | 'quietest'; duck: number }
+export const defaultBus = (): Bus => ({ reverb: defaultReverb(), granular: defaultGrain(), steal: 'oldest', duck: 0 });
 
 export const cloneSound = (s: Sound): Sound => ({
   patch: s.patch.map(e => ({ ...e, params: [...e.params], shape: e.shape ? { ...e.shape } : undefined })),
@@ -78,6 +92,8 @@ export function pack(spec: Spec, sound: Sound, bus: Bus, norms: number[] = []): 
   a[g + 4] = Math.max(0, REVERBS.indexOf(r.kind as (typeof REVERBS)[number]));
   a[g + 5] = r.time; a[g + 6] = r.mix; a[g + 7] = r.damp;
   a[g + 8] = sound.choke ?? 0; a[g + 9] = bus.steal === 'quietest' ? 1 : 0; a[g + 10] = bus.duck;
+  GRAIN_FIELDS.forEach(([k], i) => (a[g + 11 + i] = bus.granular[k]));
+  a[g + 18] = bus.granular.freeze ? 1 : 0;
   return a;
 }
 
@@ -133,7 +149,7 @@ export class Offline {
     let i = 0, e = 0;
     while (i < n) {
       while (e < ev.length && Math.round(ev[e].t * sr) <= i) {
-        new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, ev[e].sound, bus));
+        new Float64Array(x.memory.buffer, x.kd_patch_ptr(), x.kd_patch_len()).set(pack(spec, ev[e].sound, { ...bus, granular: { ...bus.granular, freeze: false } }));
         x.kd_commit_patch();
         x.kd_trigger(ev[e].velocity); // each voice keeps the patch it was triggered with
         e++;

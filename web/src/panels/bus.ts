@@ -1,12 +1,33 @@
-// Bus panel (reverb, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
+// Bus panel (granular and reverb FX, ducking, voice stealing) and the note panel (Aphex mode, pitch scaling).
 // Both edit engine-wide / note-level settings in `lab`, never the sound being edited.
-import { DEFAULT_TIMES, REVERBS } from '../engine';
+import { DEFAULT_TIMES, GRAIN_FIELDS, REVERBS } from '../engine';
 import { aphexVary, noteLabel } from '../notes';
 import { changed, lab, setEdit } from '../state';
 import { $, attachDrag, clamp, linDrag, num, status } from '../ui';
 
 const rvSel = () => $<HTMLSelectElement>('rvkind');
+/** Input ids of the granular settings, in the order of `GRAIN_FIELDS`. */
+const GRAIN_IDS = ['gramt', 'grsize', 'grdens', 'grspray', 'grjit', 'grrev', 'groct'];
+function showGrain() {
+  const g = lab.bus.granular;
+  GRAIN_FIELDS.forEach(([k], i) => ($<HTMLInputElement>(GRAIN_IDS[i]).value = String(g[k])));
+  const f = $('grfreeze');
+  f.classList.toggle('go', g.freeze); f.setAttribute('aria-pressed', String(g.freeze));
+}
+export function setFreeze(on: boolean) {
+  if (lab.bus.granular.freeze === on) return;
+  lab.bus.granular.freeze = on; showGrain(); changed();
+}
+function bindGrain() {
+  GRAIN_FIELDS.forEach(([k, lo, hi], i) => {
+    const el = $<HTMLInputElement>(GRAIN_IDS[i]), whole = hi > 1;
+    el.onchange = () => { lab.bus.granular[k] = clamp(num(el.value, lab.bus.granular[k]), lo, hi); showGrain(); changed(); };
+    attachDrag(el, linDrag(lo, hi, whole ? 0 : 2));
+  });
+  $('grfreeze').onclick = () => setFreeze(!lab.bus.granular.freeze);
+}
 export function showBus() {
+  showGrain();
   const r = lab.bus.reverb;
   rvSel().value = r.kind;
   $<HTMLInputElement>('rvtime').value = String(r.time);
@@ -18,6 +39,7 @@ export function showBus() {
 }
 
 export function bindBus() {
+  bindGrain();
   REVERBS.forEach(n => rvSel().add(new Option(n, n)));
   const time = $<HTMLInputElement>('rvtime'), mix = $<HTMLInputElement>('rvmix'), damp = $<HTMLInputElement>('rvdamp');
   const read = (typeChanged = false) => {
