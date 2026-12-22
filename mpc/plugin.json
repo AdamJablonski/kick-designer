@@ -1,0 +1,15 @@
+{
+  "name": "Kick Lab",
+  "manufacturer": "Kick Lab",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "KkLb",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Drums",
+  "file32": "VST/kick-lab-arm32.so",
+  "file64": "VST/kick-lab-arm64.so",
+  "description": "The Kick Lab kick and percussion synthesizer: ten-element patches, presets, kit, pattern sequencer, mod table and beater wheel.",
+  "license": "MIT"
+}
