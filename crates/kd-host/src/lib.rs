@@ -8,7 +8,7 @@ use kd_dsp::{
     BeaterKind, GrainSettings, Hit, MathSettings, Method, ReverbKind, ReverbSettings, Shape,
     ShapeKind, Stage, TuneSettings, MAX_PARAMS,
 };
-use kd_engine::{Beater, Element, Engine, LfoSet, Steal, MAX_ELEMENTS};
+use kd_engine::{Beater, Element, Engine, FxSettings, LfoSet, Steal, FX_RACKS, MAX_ELEMENTS};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -78,6 +78,9 @@ pub struct ElementJson {
     pub dur_ms: f64,
     #[serde(default)]
     pub attack_ms: f64,
+    /// Effect rack this element is sent to: "a", "b", or absent.
+    #[serde(default)]
+    pub fx: Option<String>,
     pub params: Vec<f64>,
     #[serde(default)]
     pub shape: ShapeJson,
@@ -233,6 +236,70 @@ impl MathJson {
     }
 }
 
+impl ReverbJson {
+    pub fn settings(&self) -> ReverbSettings {
+        ReverbSettings {
+            kind: ReverbKind::from_index(REVERBS.iter().position(|k| *k == self.kind).unwrap_or(0)),
+            time: self.time.clamp(0.1, 12.0),
+            mix: self.mix.clamp(0.0, 1.0),
+            damp: self.damp.clamp(0.0, 0.98),
+        }
+    }
+}
+
+impl GrainJson {
+    pub fn settings(&self) -> GrainSettings {
+        GrainSettings {
+            amount: self.amount,
+            size_ms: self.size_ms,
+            density: self.density,
+            spray_ms: self.spray_ms,
+            jitter_ct: self.jitter_ct,
+            reverse: self.reverse,
+            octave: self.octave,
+            freeze: false,
+        }
+        .clamped()
+    }
+}
+
+impl TuneJson {
+    pub fn settings(&self) -> TuneSettings {
+        TuneSettings {
+            amount: self.amount,
+            note: self.note,
+            ring: self.ring,
+        }
+        .clamped()
+    }
+}
+
+/// One element effect rack as the lab saves it (`racks`: A, then B).
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct RackJson {
+    pub reverb: Option<ReverbJson>,
+    #[serde(default)]
+    pub granular: GrainJson,
+    #[serde(default)]
+    pub tune: TuneJson,
+    #[serde(default)]
+    pub math: MathJson,
+}
+
+impl RackJson {
+    pub fn settings(&self) -> FxSettings {
+        FxSettings {
+            reverb: self
+                .reverb
+                .as_ref()
+                .map_or(ReverbSettings::OFF, ReverbJson::settings),
+            grain: self.granular.settings(),
+            tune: self.tune.settings(),
+            math: self.math.settings(),
+        }
+    }
+}
+
 /// Voice-level settings saved next to the elements.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct VoiceJson {
@@ -274,6 +341,8 @@ pub struct PatchFile {
     pub tune: TuneJson,
     #[serde(default)]
     pub math: MathJson,
+    #[serde(default)]
+    pub racks: Vec<RackJson>,
     #[serde(default)]
     pub voice: VoiceJson,
     pub patch: Vec<ElementJson>,
@@ -328,6 +397,7 @@ pub struct BusSettings {
     pub grain: GrainSettings,
     pub tune: TuneSettings,
     pub math: MathSettings,
+    pub racks: [FxSettings; FX_RACKS],
 }
 
 impl BusSettings {
@@ -339,6 +409,7 @@ impl BusSettings {
         e.grain = self.grain;
         e.tune = self.tune;
         e.math = self.math;
+        e.racks = self.racks;
     }
 }
 fn master() -> f64 {
@@ -376,41 +447,21 @@ impl PatchFile {
         });
         BusSettings {
             master: self.master,
-            reverb: ReverbSettings {
-                kind: ReverbKind::from_index(
-                    REVERBS.iter().position(|k| *k == r.kind).unwrap_or(0),
-                ),
-                time: r.time.clamp(0.1, 12.0),
-                mix: r.mix.clamp(0.0, 1.0),
-                damp: r.damp.clamp(0.0, 0.98),
-            },
+            reverb: r.settings(),
             steal: if self.voice.steal == "quietest" {
                 Steal::Quietest
             } else {
                 Steal::Oldest
             },
             duck: self.voice.duck.clamp(0.0, 1.0),
-            grain: {
-                let g = &self.granular;
-                GrainSettings {
-                    amount: g.amount,
-                    size_ms: g.size_ms,
-                    density: g.density,
-                    spray_ms: g.spray_ms,
-                    jitter_ct: g.jitter_ct,
-                    reverse: g.reverse,
-                    octave: g.octave,
-                    freeze: false,
-                }
-                .clamped()
-            },
-            tune: TuneSettings {
-                amount: self.tune.amount,
-                note: self.tune.note,
-                ring: self.tune.ring,
-            }
-            .clamped(),
+            grain: self.granular.settings(),
+            tune: self.tune.settings(),
             math: self.math.settings(),
+            racks: std::array::from_fn(|i| {
+                self.racks
+                    .get(i)
+                    .map_or(FxSettings::OFF, RackJson::settings)
+            }),
         }
     }
 
@@ -541,6 +592,11 @@ pub fn elements_of(
             },
             pan: e.pan,
             width: e.width.clamp(0.0, 1.0),
+            fx: match e.fx.as_deref() {
+                Some("a") => 1,
+                Some("b") => 2,
+                _ => 0,
+            },
         };
     }
     Ok(out)
@@ -592,7 +648,7 @@ impl Rig {
 /// through the stack on the way, so it is built on a thread with room for that.
 pub fn new_engine(sr: f64) -> Box<Engine> {
     let mut e = std::thread::Builder::new()
-        .stack_size(32 << 20)
+        .stack_size(64 << 20)
         .spawn(|| Box::new(Engine::new_const()))
         .expect("engine thread")
         .join()

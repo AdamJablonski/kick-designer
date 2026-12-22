@@ -9,7 +9,7 @@ import { $, attachDrag, cell, clamp, linDrag, num } from '../ui';
 export function renderElements() {
   const s = editing(), methodNames = Object.keys(lab.spec.methods), locked = lockEditing();
   const t = $<HTMLTableElement>('elements');
-  const cols = ['#', ...FIELDS.flatMap(f => f.key === 'enabled' ? [f.label, 'method'] : f.key === 'shape.amount' ? ['shape', f.label] : [f.label]), 'LFO', '× speed'];
+  const cols = ['#', ...FIELDS.flatMap(f => f.key === 'enabled' ? [f.label, 'method'] : f.key === 'shape.amount' ? ['shape', f.label] : [f.label]), 'LFO', '× speed', 'fx'];
   t.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   s.patch.slice(0, ELEMENTS).forEach((e, i) => {
     const tr = t.insertRow(); tr.className = i === lab.sel ? 'sel' : '';
@@ -41,6 +41,11 @@ export function renderElements() {
       }
     }
     lfoCells(tr, e, i, locked);
+    const rack = document.createElement('select'); rack.disabled = locked || isLfo(e); // an LFO is not heard rack.className = 'fxsel';
+    rack.title = 'Effect rack for this element (set it up under FX, "effects on")';
+    ([['', '–'], ['a', 'A'], ['b', 'B']] as const).forEach(([v, n]) => rack.add(new Option(n, v, false, v === (e.fx ?? ''))));
+    rack.onchange = () => { e.fx = (rack.value || undefined) as typeof e.fx; changed(); };
+    cell(tr.insertCell(), rack);
   });
 }
 

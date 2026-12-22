@@ -4,7 +4,7 @@
 // hand move (undo-free, saved with the patch, re-baked for the plugin). Learn: press "learn" on a row, then
 // move a controller.
 import { lab } from './state';
-import { setFreeze } from './panels/bus';
+import { onWhole, setFreeze } from './panels/bus';
 import { setModKnob, setWheelKnob } from './panels/mods';
 import { $, clamp } from './ui';
 
@@ -16,6 +16,8 @@ const input = (id: string, lo?: number, hi?: number) => (u: number) => {
   if (step >= 1) v = Math.round(v);
   el.value = String(+v.toFixed(3)); el.dispatchEvent(new Event('change'));
 };
+/** An FX control of the whole sound, whichever rack the panel shows. */
+const wholeFx = (id: string) => { const set = input(id); return (u: number) => onWhole(() => set(u)); };
 export const TARGETS: Target[] = [
   { id: 'knob', label: 'mod knob', set: u => setModKnob(u * 2 - 1) },
   { id: 'wheel', label: 'beater wheel', set: u => setWheelKnob(u * 2 - 1) },
@@ -23,11 +25,11 @@ export const TARGETS: Target[] = [
   { id: 'vel', label: 'velocity', set: input('vel') },
   { id: 'bpm', label: 'BPM', set: input('bpm') },
   { id: 'swing', label: 'swing', set: input('swing') },
-  { id: 'rvtime', label: 'reverb time', set: input('rvtime') },
-  { id: 'rvmix', label: 'reverb mix', set: input('rvmix') },
-  { id: 'gramt', label: 'grains', set: input('gramt') },
-  { id: 'grfreeze', label: 'grain freeze', set: u => setFreeze(u >= 0.5) },
-  { id: 'tnamt', label: 'tune', set: input('tnamt') },
+  { id: 'rvtime', label: 'reverb time', set: wholeFx('rvtime') },
+  { id: 'rvmix', label: 'reverb mix', set: wholeFx('rvmix') },
+  { id: 'gramt', label: 'grains', set: wholeFx('gramt') },
+  { id: 'grfreeze', label: 'grain freeze', set: u => onWhole(() => setFreeze(u >= 0.5)) },
+  { id: 'tnamt', label: 'tune', set: wholeFx('tnamt') },
 ];
 /** Defaults a controller keyboard usually has: mod wheel, then the next two knobs. */
 export const DEFAULT_MAP: Record<string, number> = { knob: 1, wheel: 2, master: 7 };

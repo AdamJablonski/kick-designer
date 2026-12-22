@@ -2,7 +2,7 @@
 // side (Player, Transport, Offline). State lives in state.ts; panels in panels/*; pure models in
 // engine/notes/seq/kit/mods. This file only wires: it owns no data model of its own.
 import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
-import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped, grainFrom, mathOn } from './engine';
+import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped, grainFrom, mathOn, type Fx } from './engine';
 import { ClockTempo, connectMidi } from './midi';
 import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
 import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
@@ -286,9 +286,11 @@ $('seqplay').onclick = async () => {
 
 // ---- exports -------------------------------------------------------------------------------------
 /** Long enough for the reverb tail to die away (trailing silence is trimmed afterwards). */
-const tail = () => (lab.bus.reverb.kind !== 'off' && lab.bus.reverb.mix > 0 ? Math.min(14, lab.bus.reverb.time * 1.5) : 0)
-  + (lab.bus.granular.amount > 0 ? (lab.bus.granular.spray_ms + lab.bus.granular.size_ms * 1.3) / 1000 : 0)
-  + (lab.bus.tune.amount > 0 ? 1.2 : 0) + (mathOn(lab.bus.math) ? 1.5 : 0);
+const fxTail = (f: Fx) => (f.reverb.kind !== 'off' && f.reverb.mix > 0 ? Math.min(14, f.reverb.time * 1.5) : 0)
+  + (f.granular.amount > 0 ? (f.granular.spray_ms + f.granular.size_ms * 1.3) / 1000 : 0)
+  + (f.tune.amount > 0 ? 1.2 : 0) + (mathOn(f.math) ? 1.5 : 0);
+/** Seconds the effects ring on after the notes (the longest chain; a rack may feed the whole sound). */
+const tail = () => fxTail(lab.bus) + Math.max(...lab.bus.racks.map(fxTail));
 function finish(chs: Float32Array[]) { return $<HTMLInputElement>('norm').checked ? normalise(chs) : chs; }
 
 async function exportNote(kind: 'wav' | 'aiff') {

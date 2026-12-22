@@ -54,7 +54,8 @@ fn matches_the_lab() {
         for (i, (a, b)) in got.iter().zip(&c.out).enumerate().take(PATCH_LEN) {
             let (e, f) = (i / kd_engine::layout::STRIDE, i % kd_engine::layout::STRIDE);
             // bus globals, norms and the values of disabled elements are not part of the comparison
-            let bus = e == 10 && (4..8).contains(&f) || e == 10 && f > 8;
+            let g = i.checked_sub(10 * kd_engine::layout::STRIDE);
+            let bus = g.is_some_and(|g| (4..8).contains(&g) || g > 8);
             if bus || (e < 10 && (!s.el[e].enabled || f == 1 + 5 + 32 - 1)) {
                 continue;
             }
