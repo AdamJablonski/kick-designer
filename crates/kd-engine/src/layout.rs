@@ -161,7 +161,7 @@ pub fn unpack_lfo(packed: &[f64]) -> LfoSet {
             *m = g[GLOBALS_FX + e].clamp(0.0, 16.0);
         }
     }
-    for v in g[GLOBALS_FX + MAX_ELEMENTS..GLOBALS].chunks_exact(ROUTE) {
+    for v in g[GLOBALS_FX + MAX_ELEMENTS..GLOBALS].as_chunks::<ROUTE>().0 {
         if v[0] >= 1.0 {
             set.routes[set.n] = Route {
                 src: (v[0] - 1.0) as u8,
