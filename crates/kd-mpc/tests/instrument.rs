@@ -255,6 +255,27 @@ fn a_browser_preset_changes_the_sound_and_keeps_kit_and_patterns() {
 }
 
 #[test]
+fn an_organ_note_holds_while_the_key_is_down() {
+    let mut k = Instrument::new(SR);
+    let i = (0..k.presets.list.len())
+        .find(|&i| {
+            let el = &k.presets.list[i].sound.el;
+            el.iter()
+                .any(|e| e.enabled && e.method == kd_dsp::Method::Organ)
+        })
+        .expect("an organ preset");
+    set(&mut k, Key::Preset, i as f64);
+    k.reset();
+    k.midi(0x90, ROOT_KEY as u8, 110, 0);
+    render(&mut k, 88200, None);
+    let held = peak(&render(&mut k, 4096, None));
+    k.midi(0x80, ROOT_KEY as u8, 0, 0);
+    render(&mut k, 22050, None);
+    let released = peak(&render(&mut k, 4096, None));
+    assert!(held > 0.01 && released < held / 10.0, "{held} {released}");
+}
+
+#[test]
 fn a_tine_stops_on_key_up_unless_the_pedal_holds_it() {
     let mut k = Instrument::new(SR);
     let i = (0..k.presets.list.len())

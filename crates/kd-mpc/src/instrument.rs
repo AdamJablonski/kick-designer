@@ -16,10 +16,11 @@ use std::sync::{Arc, Mutex};
 const PENDING: usize = 128;
 /// How many Aphex seeds and mod tables "Back" remembers.
 const HISTORY: usize = 16;
-/// Whether releasing the key damps this sound (a tine element with `release_ms` > 0).
+/// Whether releasing the key damps this sound (an organ, or a tine element with `release_ms` > 0).
 fn damped(s: &Sound) -> bool {
-    s.el.iter()
-        .any(|e| e.enabled && e.method == Method::Tine && e.params[18] > 0.0)
+    s.el.iter().any(|e| {
+        e.enabled && (e.method == Method::Organ || e.method == Method::Tine && e.params[18] > 0.0)
+    })
 }
 
 /// MIDI note that plays the patch at its own pitch.
@@ -149,6 +150,7 @@ impl Instrument {
         self.origin = None;
         self.sustain = false;
         self.sustained.clear();
+        self.engine.set_rotary_fast(None);
         self.engine.reset();
     }
 
@@ -910,6 +912,10 @@ impl Instrument {
                 }
             }
             0xb0 => {
+                // the mod wheel also switches the organ's rotary speaker, as in the lab
+                if d1 == 1 {
+                    self.engine.set_rotary_fast(Some(d2 >= 64));
+                }
                 let u = d2 as f64 / 127.0;
                 match d1 {
                     1 => self.state.mod_knob = u * 2.0 - 1.0,
