@@ -2,7 +2,7 @@
 //! form and the lab's starting points.
 use kd_dsp::samplefx::{MAX_K, OPS, QUIRKS, SOURCES, STAGES};
 use kd_dsp::{GrainSettings, MathSettings, Stage, TuneSettings};
-use kd_engine::layout::GLOBALS;
+use kd_engine::layout::{GLOBALS_FX, GLOBALS_V1};
 
 /// The granular knobs, in the order of the lab's `GRAIN_FIELDS`: id, screen name, low, high.
 pub const GRAIN: [(&str, &str, f64, f64); 7] = [
@@ -102,7 +102,7 @@ pub fn start_stages(i: usize) -> [Stage; STAGES] {
 
 /// The effects as the lab packs them after its older globals. Unlike the lab, freeze is saved too:
 /// the MPC restores every switch with the project.
-pub const SAVED: usize = GLOBALS - 11;
+pub const SAVED: usize = GLOBALS_FX - GLOBALS_V1;
 
 pub fn save(g: &GrainSettings, t: &TuneSettings, m: &MathSettings) -> Vec<f64> {
     let mut a = vec![

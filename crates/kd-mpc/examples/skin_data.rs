@@ -7,7 +7,7 @@ use serde_json::json;
 fn main() {
     // the engine is large: build it on a thread with a roomy stack, as the plugin does
     std::thread::Builder::new()
-        .stack_size(16 << 20)
+        .stack_size(64 << 20)
         .spawn(|| {
             let k = Instrument::new(44100.0);
             let params: Vec<_> = k
