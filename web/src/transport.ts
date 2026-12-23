@@ -5,6 +5,10 @@ import { lab, noteSound, syncLocks } from './state';
 import { STEPS, barDur, chainOf, stepHits, stepStart } from './seq';
 
 const LOOKAHEAD = 0.12;
+/** A hidden tab's timers are slowed to about one a second, so steps are planned further ahead there. */
+const HIDDEN_LOOKAHEAD = 1.5;
+/** A step later than this is dropped, so a stalled page does not play the missed steps in a burst. */
+const TOO_LATE = 0.1;
 
 export class Transport {
   playing = false;
@@ -15,7 +19,11 @@ export class Transport {
   private raf = 0;
   private shown: { t: number; pattern: number; step: number }[] = [];
   private clockTicks = 0;
-  constructor(private player: AudioOut, private onStep: (pattern: number, step: number) => void) {}
+  constructor(private player: AudioOut, private onStep: (pattern: number, step: number) => void) {
+    player.onTick = () => this.tick();
+    // plan ahead at once when the tab is hidden, before its timer slows down
+    document.addEventListener('visibilitychange', () => this.tick());
+  }
 
   get pattern() { const c = chainOf(lab.seq); return c[this.chainPos % c.length]; }
 
@@ -25,21 +33,25 @@ export class Transport {
     this.playing = true; this.chainPos = 0; this.next = 0; this.shown = [];
     this.barT0 = this.player.now() + 0.05;
     this.schedule();
-    this.timer = window.setInterval(() => this.schedule(), 25);
+    clearInterval(this.timer);
+    this.timer = window.setInterval(() => this.tick(), 25);
     this.raf = requestAnimationFrame(() => this.paint());
   }
   stop() {
-    this.playing = false; clearInterval(this.timer); cancelAnimationFrame(this.raf); this.shown = [];
+    this.playing = false; clearInterval(this.timer); this.timer = 0; cancelAnimationFrame(this.raf); this.shown = [];
     this.player.clear(); this.onStep(-1, -1);
   }
 
+  /** Under MIDI clock the steps fire on the clock instead (no timer is running then). */
+  private tick() { if (this.playing && this.timer) this.schedule(); }
+
   private schedule() {
-    const ahead = this.player.now() + LOOKAHEAD;
+    const now = this.player.now(), ahead = now + (document.hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD);
     while (true) {
       if (this.next >= STEPS) { this.barT0 += barDur(lab.seq.bpm); this.next = 0; this.chainPos++; }
       const tStep = this.barT0 + stepStart(this.next, lab.seq.bpm, lab.seq.swing);
       if (tStep >= ahead) break;
-      this.fire(this.pattern, this.next, this.barT0);
+      if (tStep >= now - TOO_LATE) this.fire(this.pattern, this.next, this.barT0);
       this.next++;
     }
   }

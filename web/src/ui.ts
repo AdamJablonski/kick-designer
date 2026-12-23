@@ -8,11 +8,26 @@ export const status = (s: string) => ($('status').textContent = s);
 
 
 /** Drag vertically over a number input to change it (up = more; Shift = fine). A plain click still edits. */
+/** For drags: run `f` with the latest arguments at most once per screen frame. The pointer reports much
+ *  faster than a change can be applied to a heavy sound, and queued changes would pile up as lag.
+ *  `flush` applies what is pending at once (at the end of the drag). */
+export function perFrame<A extends unknown[]>(f: (...a: A) => void) {
+  let next: A | null = null, id = 0;
+  const flush = () => {
+    cancelAnimationFrame(id); id = 0;
+    const a = next; next = null;
+    if (a) f(...a);
+  };
+  const run = (...a: A) => { next = a; id ||= requestAnimationFrame(flush); };
+  return Object.assign(run, { flush });
+}
+
 export function attachDrag(inp: HTMLInputElement, adjust: (v0: number, dy: number, fine: boolean) => number) {
   inp.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     const y0 = e.clientY, v0 = parseFloat(inp.value);
     let active = false;
+    const apply = perFrame((v: number) => { inp.value = String(v); inp.dispatchEvent(new Event('change')); });
     const move = (m: PointerEvent) => {
       const dy = y0 - m.clientY;
       if (!active) {
@@ -21,9 +36,10 @@ export function attachDrag(inp: HTMLInputElement, adjust: (v0: number, dy: numbe
       }
       m.preventDefault();
       const v = adjust(Number.isFinite(v0) ? v0 : 0, dy, m.shiftKey);
-      if (Number.isFinite(v)) { inp.value = String(v); inp.dispatchEvent(new Event('change')); }
+      if (Number.isFinite(v)) apply(v);
     };
     const up = () => {
+      apply.flush();
       removeEventListener('pointermove', move); removeEventListener('pointerup', up);
       document.body.classList.remove('dragging');
     };
@@ -54,9 +70,10 @@ export function makeKnob(svgId: string, needleId: string, valId: string, on: (v:
     on(v);
   };
   let drag: { y: number; v: number } | null = null;
+  const dragTo = perFrame(set);
   kn.onpointerdown = e => { kn.setPointerCapture(e.pointerId); drag = { y: e.clientY, v }; kn.focus(); };
-  kn.onpointermove = e => { if (drag) set(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 800 : 160)); };
-  kn.onpointerup = () => (drag = null);
+  kn.onpointermove = e => { if (drag) dragTo(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 800 : 160)); };
+  kn.onpointerup = () => { dragTo.flush(); drag = null; };
   kn.ondblclick = () => set(0);
   kn.onwheel = e => { e.preventDefault(); set(v - Math.sign(e.deltaY) * (e.shiftKey ? 0.01 : 0.05)); };
   kn.onkeydown = e => {

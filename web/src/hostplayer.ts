@@ -6,6 +6,7 @@ import type { AudioOut } from './player';
 
 export class HostPlayer implements AudioOut {
   ready = true;
+  onTick?: () => void; // never called: the plugin plays the sequence on the native side
   constructor(private spec: Spec) {}
   async start() {}
   now() { return performance.now() / 1000; }

@@ -4,7 +4,7 @@
 import { Fx, FIRST_PHYSICS, MAX_K, OPS, QUIRKS, SOURCES, SampleMath, Stage, defaultMath, mathOn, offStage } from '../engine';
 import { fx } from './fxtarget';
 import { changed, lab } from '../state';
-import { $, clamp } from '../ui';
+import { perFrame, $, clamp } from '../ui';
 
 const COLS = ['A', 'B', 'C', 'D'];
 const BINARY = (op: string) => OPS.indexOf(op) >= 1 && OPS.indexOf(op) <= 7;
@@ -78,15 +78,16 @@ function knobElement(k: Knob, name: string): HTMLElement {
   el.innerHTML = '<svg viewBox="-30 -30 60 60"><path class="kb" d="M-17 17A24 24 0 1 1 17 17"/><path class="kv"/><line class="kp" x1="0" y1="-4" x2="0" y2="-18"/></svg><b></b><span></span>';
   el.querySelector('span')!.textContent = k.label;
   let y0: number | null = null, u0 = 0, moved = false;
+  const turn = perFrame((u: number) => edit(() => k.set(u)));
   el.onpointerdown = e => { el.setPointerCapture(e.pointerId); y0 = e.clientY; u0 = k.get(); moved = false; selected = k.col; showMath(); };
   el.onpointermove = e => {
     if (y0 === null) return;
     const dy = y0 - e.clientY;
     if (Math.abs(dy) > 4) moved = true;
-    if (moved) edit(() => k.set(clamp(u0 + dy / (e.shiftKey ? 900 : 180), 0, 1)));
+    if (moved) turn(clamp(u0 + dy / (e.shiftKey ? 900 : 180), 0, 1));
   };
-  el.onpointerup = () => { if (y0 !== null && !moved && k.tap) edit(k.tap); y0 = null; };
-  el.onpointercancel = () => (y0 = null);
+  el.onpointerup = () => { turn.flush(); if (y0 !== null && !moved && k.tap) edit(k.tap); y0 = null; };
+  el.onpointercancel = () => { turn.flush(); y0 = null; };
   el.onkeydown = e => {
     const dir = ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
     if (!dir) return;
@@ -142,8 +143,9 @@ function build() {
     s.k = Math.round(Math.exp(clamp((r.right - 6 - e.clientX) / (r.width - 12), 0, 1) * Math.log(1 + MAX_K)) - 1);
   });
   tape.onpointerdown = e => { down = true; tape.setPointerCapture(e.pointerId); touch(e); };
-  tape.onpointermove = e => { if (down) touch(e); };
-  tape.onpointerup = tape.onpointercancel = () => (down = false);
+  const slideTape = perFrame(touch);
+  tape.onpointermove = e => { if (down) slideTape(e); };
+  tape.onpointerup = tape.onpointercancel = () => { slideTape.flush(); down = false; };
   tape.onkeydown = e => {
     const dir = ({ ArrowLeft: 1, ArrowRight: -1 } as Record<string, number>)[e.key];
     if (!dir || selected > 3) return;

@@ -39,10 +39,16 @@ function showPeak(p: number) {
   if (p >= peakHold || now - peakAt > 1500) { peakHold = p; peakAt = now; }
   paintMeter();
 }
+// Only a changed reading touches the page: the engine reports every 30 ms, and each write repaints the gauge.
+let meterShown = '';
 function paintMeter() {
   const p = peakHold, txt = $('peaktxt');
-  $('led').className = 'led ' + (p > 1 ? 'clip' : p > 0.7 ? 'hot' : p > 0.0005 ? 'ok' : '');
-  txt.textContent = p > 0.0005 ? `${p > 1 ? 'CLIP ' : ''}${(20 * Math.log10(p)).toFixed(1)} dB` : '— dB';
+  const led = 'led ' + (p > 1 ? 'clip' : p > 0.7 ? 'hot' : p > 0.0005 ? 'ok' : '');
+  const text = p > 0.0005 ? `${p > 1 ? 'CLIP ' : ''}${(20 * Math.log10(p)).toFixed(1)} dB` : '— dB';
+  if (led + text === meterShown) return;
+  meterShown = led + text;
+  $('led').className = led;
+  txt.textContent = text;
   txt.className = p > 1 ? 'clip' : '';
 }
 setInterval(() => { if (peakHold > 0 && performance.now() - peakAt > 1500) { peakHold = 0; paintMeter(); } }, 250);
