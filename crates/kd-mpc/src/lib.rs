@@ -7,6 +7,7 @@ pub mod instrument;
 mod norms;
 pub mod params;
 pub mod presets;
+mod scope;
 pub mod seq;
 pub mod sound;
 pub mod state;
@@ -116,9 +117,10 @@ pub unsafe extern "C" fn kd_set(k: *mut KdMpc, i: i32, v: f32) {
 /// Changes when a mod row's target names do, so the screen can be drawn again.
 #[no_mangle]
 pub unsafe extern "C" fn kd_row_methods(s: *const Shared) -> u64 {
-    (*s).row_method.iter().fold(0, |all, m| {
+    let rows = (*s).row_method.iter().fold(0, |all, m| {
         (all << 4) | u64::from(m.load(Ordering::Relaxed))
-    })
+    });
+    rows ^ (*s).formula.load(Ordering::Relaxed)
 }
 
 /// Screen name of method parameter `slot` (0-based) of method `method`, "-" if it has none.
@@ -147,6 +149,19 @@ pub unsafe extern "C" fn kd_format(
     let Some(text) = shared.keys.get(i as usize).and_then(|&key| match key {
         params::Key::ModCell(row, params::ModField::Target) => {
             Some(shared.target_name(row as usize, plain as usize).to_string())
+        }
+        params::Key::Formula(col) => shared
+            .mirror
+            .lock()
+            .ok()
+            .map(|m| fx::formula(&m.math, col as usize)),
+        params::Key::ReverbMix
+            if shared
+                .mirror
+                .lock()
+                .is_ok_and(|m| m.reverb.kind == kd_dsp::ReverbKind::Off) =>
+        {
+            Some("off".to_string())
         }
         _ => params::format(key, plain as f64, lane.max(0) as usize),
     }) else {

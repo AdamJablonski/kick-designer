@@ -156,3 +156,35 @@ pub fn load(a: &[f64]) -> (GrainSettings, TuneSettings, MathSettings) {
     }
     (g.clamped(), t.clamped(), m)
 }
+
+/// One column of the math written out, "B = A+0.50*x[1]"; column `STAGES` is the quirk after them.
+pub fn formula(m: &MathSettings, col: usize) -> String {
+    if col >= STAGES {
+        let quirk = QUIRKS.get(m.quirk as usize).copied().unwrap_or("off");
+        return if m.quirk == 0 {
+            "out = D".into()
+        } else {
+            format!("out = D > {quirk}")
+        };
+    }
+    let names = ["A", "B", "C", "D"];
+    let prev = if col == 0 { "x" } else { names[col - 1] };
+    let s = &m.stages[col];
+    let op = OPS.get(s.op as usize).copied().unwrap_or("off");
+    let a = s.amount;
+    let v = match s.src {
+        0 if s.k == 0 => "x".to_string(),
+        0 => format!("x[{}]", s.k),
+        1 => format!("y[{}]", s.k.max(1)),
+        2 => prev.to_string(),
+        _ => "1".to_string(),
+    };
+    let text = match op {
+        "off" => prev.to_string(),
+        "+" | "−" => format!("{prev}{op}{a:.2}·{v}"),
+        "×" | "mix" | "min" | "max" | "xor" => format!("{op}({prev},{v}) {a:.2}"),
+        "hold" => format!("hold({prev},{})", s.k.max(1)),
+        _ => format!("{op}({prev}) {a:.2}"),
+    };
+    format!("{} = {text}", names[col])
+}

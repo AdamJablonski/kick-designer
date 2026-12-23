@@ -4,16 +4,17 @@ use crate::fx;
 use crate::norms::Norms;
 use crate::params::{self, Def, ElField, Key, Kind, ModField, StepField, LANES};
 use crate::presets::Presets;
+use crate::scope::Scope;
 use crate::seq::{self, Played, Step, MAX_PLAYED, NO_NOTE, STEPS};
 use crate::sound::*;
-use crate::state::{State, KEY_HI, KEY_LO};
+use crate::state::{State, DEFAULT_REVERB, KEY_HI, KEY_LO};
 use kd_dsp::samplefx::{OPS, QUIRKS, STAGES};
 use kd_dsp::shaper::SHAPE_KINDS;
 use kd_dsp::Method;
 use kd_dsp::{BeaterKind, MathSettings, ReverbKind, Stage};
 use kd_engine::{Engine, Steal, NO_NOTE as NO_KEY};
 use kd_host::{new_engine, BEATERS};
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PENDING: usize = 128;
@@ -53,6 +54,8 @@ pub struct Shared {
     pub wanted_preset: AtomicUsize,
     /// The method of the element each mod row points at, for the target names on screen.
     pub row_method: [AtomicU8; MODS],
+    /// Changes when the written-out sample math does.
+    pub formula: AtomicU64,
 }
 
 impl Shared {
@@ -131,6 +134,7 @@ pub struct Instrument {
     mod_sets: Vec<[Mod; MODS]>,
     /// Something changed: the mirror and the parameter values need refreshing.
     pub dirty: bool,
+    scope: Scope,
 }
 
 impl Instrument {
@@ -154,6 +158,7 @@ impl Instrument {
                 preset_names: presets.list.iter().map(|p| p.name.clone()).collect(),
                 wanted_preset: AtomicUsize::new(NO_PRESET),
                 row_method: Default::default(),
+                formula: AtomicU64::new(0),
             }),
             defs,
             presets,
@@ -181,6 +186,7 @@ impl Instrument {
             seeds: Vec::with_capacity(HISTORY),
             mod_sets: Vec::with_capacity(HISTORY),
             dirty: true,
+            scope: Scope::default(),
         };
         inst.load_preset(0);
         inst.sync_mirror();
@@ -217,6 +223,7 @@ impl Instrument {
                 self.rolls = [0; 2];
                 self.popup = 0;
                 self.before_chaos.clear();
+                self.scope.stop();
                 self.dirty = true;
             }
         }
@@ -227,6 +234,19 @@ impl Instrument {
     }
 
     pub fn sync_mirror(&self) -> bool {
+        let math = &self.state.math;
+        let mut hash = u64::from(math.quirk) * 8 + self.state.reverb.kind as u64;
+        for s in &math.stages {
+            for v in [
+                u64::from(s.op),
+                u64::from(s.src),
+                u64::from(s.k),
+                (s.amount * 100.0).round() as u64,
+            ] {
+                hash = hash.wrapping_mul(0x100_0000_01b3).wrapping_add(v);
+            }
+        }
+        self.shared.formula.store(hash, Ordering::Relaxed);
         for (r, shared) in self.shared.row_method.iter().enumerate() {
             shared.store(self.row_method(r), Ordering::Relaxed);
         }
@@ -464,9 +484,8 @@ impl Instrument {
         self.state.view.preset = i;
         self.state.base = p.sound;
         self.state.master = p.master;
-        if let Some(r) = p.reverb {
-            self.state.reverb = r;
-        }
+        // as in the lab: a preset without a reverb gets the default, not the last preset's
+        self.state.reverb = p.reverb.unwrap_or(DEFAULT_REVERB);
         self.state.view.target_key = false;
         self.before_chaos.clear();
         self.fresh_mods();
@@ -904,6 +923,15 @@ impl Instrument {
         let st = &self.state;
         let spec = &self.shared.spec;
         match def.key {
+            Key::Scope(kind, i) => {
+                let shown: &[u8] = match kind {
+                    0 => &self.scope.shown_wet,
+                    1 => &self.scope.shown_dry,
+                    _ => &self.scope.shown_curve,
+                };
+                f64::from(shown.get(i as usize).copied().unwrap_or(0))
+            }
+            Key::Formula(_) => 0.0,
             Key::Master => st.master,
             Key::Preset => self.state.view.preset as f64,
             Key::Popup => self.popup as f64,
@@ -1120,7 +1148,13 @@ impl Instrument {
             Key::Choke => self.edit_field(CHOKE_KEY, v),
             Key::ReverbKind => self.state.reverb.kind = ReverbKind::from_index(n),
             Key::ReverbTime => self.state.reverb.time = v,
-            Key::ReverbMix => self.state.reverb.mix = v,
+            Key::ReverbMix => {
+                self.state.reverb.mix = v;
+                // many presets have the reverb off: turning its mix up must still be heard
+                if v > 0.0 && self.state.reverb.kind == ReverbKind::Off {
+                    self.state.reverb.kind = ReverbKind::Hall;
+                }
+            }
             Key::ReverbDamp => self.state.reverb.damp = v,
             Key::Steal => self.state.quietest = on,
             Key::Duck => self.state.duck = v,
@@ -1362,6 +1396,7 @@ impl Instrument {
         self.engine.patch = s.el;
         self.engine.beater = s.beater;
         self.engine.choke = s.choke;
+        self.scope.start(&mut self.engine.probe);
         self.engine.trigger_note(vel, note);
     }
 
@@ -1435,8 +1470,16 @@ impl Instrument {
             if let Some(p) = self.pending.first() {
                 m = m.min((p.frame - self.pos) as usize);
             }
+            // short pieces, so the waveform's bars are fine enough
+            m = m.min(128);
             self.engine
                 .process_stereo(&mut l[done..done + m], &mut r[done..done + m]);
+            self.dirty |= self.scope.feed(
+                &l[done..done + m],
+                &r[done..done + m],
+                &mut self.engine.probe,
+                self.sr,
+            );
             done += m;
             self.pos += m as u64;
         }

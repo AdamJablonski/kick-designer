@@ -526,3 +526,19 @@ fn the_sample_math_opens_on_a_double_tap_and_its_dice_can_be_undone() {
     assert_eq!(get(&k, Key::Popup), 0.0);
     assert_eq!(get(&k, Key::Math(2, 0)), 11.0);
 }
+
+#[test]
+fn reverb_does_not_leak_between_presets_and_its_mix_switches_it_on() {
+    let mut k = Instrument::new(44100.0);
+    set(&mut k, Key::ReverbKind, 0.0);
+    set(&mut k, Key::ReverbMix, 0.3);
+    assert_eq!(get(&k, Key::ReverbKind), 2.0, "mix turns an off reverb on");
+    set(&mut k, Key::ReverbKind, 1.0);
+    set(&mut k, Key::ReverbMix, 0.5);
+    assert_eq!(get(&k, Key::ReverbKind), 1.0, "a chosen type is kept");
+    set(&mut k, Key::Preset, 0.0);
+    assert!(
+        get(&k, Key::ReverbMix) < 0.5,
+        "the next preset brings its own reverb"
+    );
+}
