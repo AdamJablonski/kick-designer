@@ -16,6 +16,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import theme
+from theme import DIMGREEN, GREEN, LABEL
+
 OUT = Path(__file__).resolve().parent / "skins"
 W, H = 1280, 628
 
@@ -50,8 +54,13 @@ def argb(c, a=255):
     return "%02x%02x%02x%02x" % (a, *c)
 
 
+TINTS = {}  # a column's tinted fill -> the column's colour
+
+
 def tint(c, a):
-    return tuple(int(c[i] * a + CARD[i] * (1 - a)) for i in range(3))
+    out = tuple(int(c[i] * a + CARD[i] * (1 - a)) for i in range(3))
+    TINTS[out] = c
+    return out
 
 
 PIPS = {1: [(2, 2)], 2: [(1, 1), (3, 3)], 3: [(1, 1), (2, 2), (3, 3)],
@@ -86,13 +95,14 @@ def die_face(size, face, angle=0):
     m = w // 6
     die = Image.new("RGBA", (w - 2 * m, h - 2 * m), (0, 0, 0, 0))
     d = ImageDraw.Draw(die)
-    d.rounded_rectangle([0, 0, die.width - 1, die.height - 1], radius=m, fill=TXT)
+    d.rounded_rectangle([0, 0, die.width - 1, die.height - 1], radius=m, fill=(232, 223, 196))
     r = max(2, w // 18)
     for fx, fy in PIPS[face]:
         cx, cy = die.width * fx // 4, die.height * fy // 4
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 24))
     die = die.rotate(angle, resample=Image.BICUBIC, expand=True)
-    out = Image.new("RGBA", size, HEAD + (255,))
+    out = theme.steel(w, h).convert("RGBA")
+    theme.key(out, (1, 1, w - 3, h - 3))
     big = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))  # room for the tilted corners
     big.alpha_composite(die, (w - die.width // 2, h - die.height // 2))
     out.alpha_composite(big.crop((w // 2, h // 2, w // 2 + w, h // 2 + h)))
@@ -177,6 +187,9 @@ def overlay(kind, data):
 # ---- the skin ------------------------------------------------------------------------------
 
 
+FADER_STEPS = 64  # positions of a drawn fader handle
+
+
 class Skin:
     def __init__(self, data):
         self.params = data["params"]
@@ -185,6 +198,7 @@ class Skin:
         self.parts = {}  # component definitions, by name
         self.seen = {}  # definition JSON -> name
         self.used_choices = set()
+        self.faders = {}  # (width, column, bipolar) -> film strip
         self.pages = []
         self.parts["bar"] = overlay(
             "KnobOverlay",
@@ -280,7 +294,7 @@ class Page:
     def __init__(self, skin, name, key, sub):
         self.skin, self.name, self.key, self.sub = skin, name, key, sub
         self.slug = "%s%d" % (name.lower().replace(" ", "_"), sub)
-        self.image = Image.new("RGB", (W, H), BG)
+        self.image = theme.console(W, H)
         self.d = ImageDraw.Draw(self.image)
         self.under = []  # highlights, below every value
         self.children = []
@@ -291,11 +305,27 @@ class Page:
 
     # -- painted on the background
     def title(self, text):
-        self.d.text((10, 10), text, font=font(26), fill=TXT)
+        width = int(self.d.textlength(text, font=font(24))) + 40
+        theme.plate(self.image, (16, 6, width, 34))
+        centred(self.d, (16, 6, width, 34), text, 24, theme.INK)
 
     def box(self, box, text=None, fill=CARD, colour=TXT, size=22, bold=True):
         x, y, w, h = box
-        self.d.rectangle([x, y, x + w - 2, y + h - 2], fill=fill)
+        inner = (x + 1, y + 1, w - 3, h - 3)
+        if fill == HEAD and colour == DIM:  # a table's column heading
+            theme.screen(self.image, inner, 3, lift=16)
+            colour = LABEL
+        elif fill == HEAD:
+            theme.key(self.image, inner)
+        elif fill in (CARD, ALT):
+            theme.screen(self.image, inner, lift=8 if fill == ALT else 0)
+        elif text is not None:  # a column's name
+            room = w - self.d.textlength(text, font=font(size, bold))
+            lamps = TINTS.get(fill) if room >= 80 else None  # lamps only where the name leaves them room
+            theme.plate(self.image, inner, lamps, None if lamps else TINTS.get(fill))
+            colour = theme.INK
+        else:
+            theme.screen(self.image, inner)
         if text is not None:
             centred(self.d, box, text, size, colour, bold)
 
@@ -312,7 +342,7 @@ class Page:
         (self.under if under else self.children).append(e)
 
     # -- live
-    def label(self, pid, box, size=24, colour=TXT, when=None):
+    def label(self, pid, box, size=24, colour=GREEN, when=None):
         p = self.skin.by_id[pid]
         # a mod target's text is the plugin's own: the parameter's name for that row's method
         if p["kind"] in ("choice", "bool") and not is_row_target(pid):
@@ -350,7 +380,7 @@ class Page:
         self.skin.used_choices.add(pid)
         self.cell(pid, box, ("Button", data), qlink)
 
-    def value(self, pid, box, size=24, qlink=None, colour=TXT, when=None):
+    def value(self, pid, box, size=24, qlink=None, colour=GREEN, when=None):
         """A value that is changed in place: numbers by dragging up and down (a double tap opens the
         MPC's big editor), lists by a tap, which opens a list the plugin draws itself (the desktop app
         draws the MPC's own lists without their names), switches by a tap."""
@@ -388,13 +418,13 @@ class Page:
         cells = [(20 + (i % cols) * w, 80 + (i // cols) * h, w - 8, h - 8) for i in range(len(names))]
         close = (1060, 12, 200, 56)
 
-        back = Image.new("RGBA", (W, H), (14, 14, 18, 255))
+        back = theme.console(W, H)
         d = ImageDraw.Draw(back)
-        d.text((24, 22), title, font=font(30), fill=TXT)
+        d.text((24, 22), title, font=font(30), fill=theme.AMBER)
         targets = pid == "modtarget"  # past gain and attack, named by the row's method (below)
         shown = 2 if targets else len(names)
         for (x, y, cw, ch), name in list(zip(cells, names))[:shown] + [(close, "CLOSE")]:
-            d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=HEAD)
+            theme.key(back, (x, y, cw, ch))
             centred(d, (x, y, cw, ch), name, 26 if cols < 5 else 21, TXT)
         name = "list%d.png" % which
         back.save(OUT / name)
@@ -405,17 +435,18 @@ class Page:
                 sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 sd = ImageDraw.Draw(sheet)
                 for (x, y, cw, ch), name in zip(cells[2:], slots):
-                    sd.rectangle([x, y, x + cw - 1, y + ch - 1], fill=HEAD)
+                    theme.key(sheet, (x, y, cw, ch))
                     centred(sd, (x, y, cw, ch), name, 24, TXT)
                 sheet.save(OUT / ("targets%d.png" % m))
                 self.image_at("targets%d.png" % m, (0, 0, W, H), is_open + self.skin.when("rowmethod", m), under=False)
         for i, ((x, y, cw, ch), text) in enumerate(zip(cells, names)):
             picture = "list%d_%d.png" % (which, i)
             if targets:  # see-through, so that the name under it stays
-                lit = Image.new("RGBA", (cw, ch), TXT + (60,))
-                ImageDraw.Draw(lit).rectangle([0, 0, cw - 1, ch - 1], outline=TXT + (255,), width=4)
+                lit = Image.new("RGBA", (cw, ch), theme.AMBER + (60,))
+                ImageDraw.Draw(lit).rectangle([0, 0, cw - 1, ch - 1], outline=theme.AMBER + (255,), width=4)
             else:
-                lit = Image.new("RGBA", (cw, ch), TXT + (255,))
+                lit = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+                theme.key(lit, (0, 0, cw, ch), lit=True)
                 centred(ImageDraw.Draw(lit), (0, 0, cw, ch), text, 26 if cols < 5 else 21, (10, 10, 12))
             lit.save(OUT / picture)
             self.radio(pid, (x, y, cw, ch), i, len(names), picture, when=is_open)
@@ -436,8 +467,8 @@ class Page:
         self.box(box, text, HEAD, TXT, size)
 
         def paint(d):
-            d.rectangle([0, 0, w - 2, h - 2], fill=TXT)
-            centred(d, (0, 0, w, h), text, size, (10, 10, 12))
+            theme.key(d._image, (1, 1, w - 3, h - 3), lit=True)
+            centred(ImageDraw.Draw(d._image), (0, 0, w, h), text, size, theme.INK)
 
         self.radio(pid, box, step, steps, self.picture((w, h), paint))
 
@@ -452,8 +483,8 @@ class Page:
                             "mprev", "mnext", "sprev", "snext", "chaos")
         if not momentary and p["kind"] == "bool":
             def paint(d):
-                d.rectangle([0, 0, w - 2, h - 2], fill=COL[0])
-                centred(d, (0, 0, w, h), text, size, (10, 10, 12))
+                theme.key(d._image, (1, 1, w - 3, h - 3), lit=True)
+                centred(ImageDraw.Draw(d._image), (0, 0, w, h), text, size, theme.INK)
 
             self.image_at(self.picture((w, h), paint), box, self.skin.when(pid, 1, 2), under=False)
         self.tap(pid, box)
@@ -463,14 +494,15 @@ class Page:
         x, y, w, h = box
         half = w * 45 // 100
         self.box(box, None, CARD)
-        centred(self.d, (x, y, half, h), caption, 17, DIM)
+        centred(self.d, (x, y, half, h), caption, 17, LABEL)
         self.value(pid, (x + half, y, w - half, h), size)
 
     def dice(self, pid, box):
         """A square button showing a die: a tap runs the random action `pid`."""
         x, y, w, h = box
         self.box(box, None, HEAD)
-        self.image.paste(die_face((w, h), 5), (x, y))
+        face = die_face((w, h), 5)
+        self.image.paste(face, (x, y), face)
         # while it rolls, the plugin steps `die` through these tilted faces
         die = "moddie" if pid == "rndmods" else "wheeldie"
         for step, (face, angle) in enumerate([(2, 18), (6, 40), (3, -28), (1, -12), (4, 8)], 1):
@@ -482,11 +514,15 @@ class Page:
     def switch(self, pid, box, qlink):
         """A large switch that reads OFF or ON."""
         x, y, w, h = box
-        self.box(box, "OFF", HEAD, DIM, 30)
+        def face(im, at_x, at_y, on):
+            theme.screen(im, (at_x + 1, at_y + 1, w - 3, h - 3))
+            theme.lamp(im, at_x + 26, at_y + h // 2, GREEN, on, 10)
+            centred(ImageDraw.Draw(im), (at_x, at_y, w, h), "ON" if on else "OFF", 30, GREEN if on else DIMGREEN)
+
+        face(self.image, x, y, False)
 
         def paint(d):
-            d.rectangle([0, 0, w - 2, h - 2], fill=TXT)
-            centred(d, (0, 0, w, h), "ON", 30, (10, 10, 12))
+            face(d._image, 0, 0, True)
 
         self.image_at(self.picture((w, h), paint), box, self.skin.when(pid, 1, 2), under=False)
         self.tap(pid, box, qlink)
@@ -508,7 +544,7 @@ class Page:
                 self.box((x, y, 310, 124), None, tint(COL[c], 0.14))
                 self.d.rectangle([x, y, x + 5, y + 122], fill=COL[c])
                 if name:
-                    self.d.text((x + 18, y + 8), name, font=font(20, False), fill=(200, 200, 208))
+                    self.d.text((x + 18, y + 8), name, font=font(20, False), fill=LABEL)
                 self.d.text((x + 284, y + 8), str(r + 1), font=font(18), fill=COL[c])
                 kind = self.skin.by_id[pid]["kind"]
                 self.value(pid, (x + 6, y + 34, 302, 62), 64 if kind != "choice" else 46, qlink=pid)
@@ -517,8 +553,23 @@ class Page:
             self.frame((x, 98, 310, 516), [r[0] if r else None for r in rows])
 
     def bar(self, pid, box, c, bipolar=False):
-        data = {"version": 2, "sliderType": "ColourBar", "direction": "Horizontal", "backgroundColour": argb(LINE),
-                "outlineColour": argb(LINE), "valueColour": argb(COL[c]), "isBipolar": bipolar, "handleName": "Data"}
+        x, y, w, h = box
+        theme.slot(self.image, (x, y + h // 2 - 4, w, 8))
+        tall = 22
+        key = (w, c, bipolar)
+        if key not in self.skin.faders:
+            name = "fader_%d.png" % len(self.skin.faders)
+            sheet = Image.new("RGBA", (w, tall * FADER_STEPS), (0, 0, 0, 0))
+            for i in range(FADER_STEPS):
+                theme.fader(sheet, (0, i * tall, w, tall), i / (FADER_STEPS - 1), COL[c], bipolar)
+            sheet.save(OUT / name)
+            self.skin.faders[key] = name
+        strip_data = {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": self.skin.faders[key],
+                      "numFrames": FADER_STEPS, "handleName": "Data"}
+        self.children.append(entry("fader", "Image", strip_data, (x, y + h // 2 - tall // 2, w, tall),
+                                   self.skin.handle(pid)))
+        data = {"version": 2, "sliderType": "ColourBar", "direction": "Horizontal", "backgroundColour": "00000000",
+                "outlineColour": "00000000", "valueColour": "00000000", "isBipolar": bipolar, "handleName": "Data"}
         self.children.append(entry("bar", "Slider", data, box, self.skin.handle(pid)))
 
 
@@ -598,7 +649,7 @@ def perform_page(s):
             y = 104 + r * 86
             p.box((x, y, width, 86), None, tint(COL[c], 0.14))
             p.d.rectangle([x, y, x + 5, y + 83], fill=COL[c])
-            p.d.text((x + 16, y + 8), name, font=font(19, False), fill=(205, 205, 212))
+            p.d.text((x + 16, y + 8), name, font=font(19, False), fill=LABEL)
             # the mod knob and beater wheel have a dice (new random table) square to their right
             dice = {"knob": "rndmods", "wheel": "rndwheel"}.get(pid)
             side = 84 if dice else 0
@@ -616,20 +667,20 @@ def perform_page(s):
         for k, (pid, text) in enumerate(buttons):
             p.button(pid, (x + k * bw, 450, bw, 66), text, 24)
     p.frame((10, 6, 1110, 56), ["preset", "master", "rvmix"])
-    p.d.text((12, 524), "ELEMENTS  tap to switch on or off", font=font(17), fill=DIM)
+    p.d.text((18, 524), "ELEMENTS  tap to switch on or off", font=font(17), fill=LABEL)
     for e in range(10):
         x = 10 + e * 126
         on, method = "e%d_on" % (e + 1), "e%d_method" % (e + 1)
-        p.box((x, 548, 124, 74), None, CARD)
+        theme.key(p.image, (x + 1, 549, 121, 71))
+        theme.lamp(p.image, x + 18, 566, theme.AMBER, False)
 
         def paint(d, e=e):
-            d.rectangle([0, 0, 122, 72], fill=(72, 72, 82))
-            centred(d, (0, 4, 124, 26), str(e + 1), 18, TXT)
+            theme.lamp(d._image, 18, 18, theme.AMBER, True)
 
-        centred(p.d, (x, 552, 124, 26), str(e + 1), 18, DIM)
+        centred(p.d, (x, 552, 124, 26), str(e + 1), 18, TXT)
         p.image_at(p.picture((124, 74), paint), (x, 548, 124, 74), s.when(on, 1, 2))
-        p.label(method, (x, 582, 124, 32), 30, FAINT, when=s.when(on, 0, 2))
-        p.label(method, (x, 582, 124, 32), 30, TXT, when=s.when(on, 1, 2))
+        p.label(method, (x, 582, 124, 32), 30, DIMGREEN, when=s.when(on, 0, 2))
+        p.label(method, (x, 582, 124, 32), 30, GREEN, when=s.when(on, 1, 2))
         p.tap(on, (x, 548, 124, 74))
 
 
@@ -688,7 +739,7 @@ def elements_page(s):
         def paint(d, c=c, cells=cells, x0=x0):
             for pid, width, knob in cells:
                 cx = xs[pid][0] - x0
-                d.rectangle([cx, 0, cx + width - 2, row_h - 2], fill=tint(COL[c], 0.24))
+                d.rectangle([cx, 0, cx + width - 2, row_h - 2], fill=COL[c] + (55,))
                 d.rectangle([cx, 0, cx + 4, row_h - 2], fill=COL[c])
                 d.text((cx + 9, 3), str(knob + 1), font=font(13), fill=COL[c])
 
@@ -711,7 +762,7 @@ def elements_page(s):
                 continue
             # dim while the element is off
             on = "e%d_on" % (r + 1)
-            p.value(cell, box, 31, qlink=first, colour=FAINT, when=s.when(on, 0, 2))
+            p.value(cell, box, 31, qlink=first, colour=DIMGREEN, when=s.when(on, 0, 2))
             p.value(cell, box, 31, qlink=first, when=s.when(on, 1, 2))
     for col in range(3):
         ids = [None] * 4
@@ -749,7 +800,7 @@ def params_page(s, sub):
 
         def paint(d, here=here):
             for i, name in enumerate(here):
-                d.text((i // 4 * 316 + 18, (i % 4) * 130 + 8), name, font=font(21, False), fill=(215, 215, 222, 255))
+                d.text((i // 4 * 316 + 18, (i % 4) * 130 + 8), name, font=font(21, False), fill=LABEL)
 
         # under the cells: a picture on top would take their taps and drags
         p.image_at(p.picture((1260, 520), paint), (10, 98, 1260, 520), s.when("method", m))
@@ -817,17 +868,19 @@ def math_page(s):
             y = 256 + r * 93
             p.box((x, y, 248, 91), None, tint(colour, 0.14 if c < 4 else 0.08))
             p.d.rectangle([x, y, x + 5, y + 89], fill=colour)
-            p.d.text((x + 16, y + 4), name, font=font(17, False), fill=(200, 200, 208))
+            p.d.text((x + 16, y + 4), name, font=font(17, False), fill=LABEL)
             p.value(pid, (x + 6, y + 24, 240, 62), 34, qlink=pid if c < 4 else None)
         if c < 4:
             p.frame((x, 256, 248, 370), ids)
 
     # closed: a cover over everything but the title, which opens it with a double tap
     def paint(d):
-        d.rectangle([0, 0, W, H], fill=BG + (255,))
-        d.text((10, 10), "FX", font=font(26), fill=TXT)
-        d.rectangle([2, 2, 90, 44], outline=COL[0], width=2)
-        d.text((10, 56), "double tap FX to open the function builder", font=font(22), fill=COL[0])
+        d._image.paste(theme.console(W, H).convert("RGBA"), (0, 0))
+        theme.plate(d._image, (16, 6, 66, 34))
+        cover = ImageDraw.Draw(d._image)
+        centred(cover, (16, 6, 66, 34), "FX", 24, theme.INK)
+        cover.rounded_rectangle([10, 2, 88, 45], 6, outline=theme.AMBER, width=2)
+        cover.text((14, 56), "double tap FX to open the function builder", font=font(22), fill=theme.AMBER)
 
     p.image_at(p.picture((W, 628), paint), (0, 0, W, 628), s.when("mathopen", 0, 2), under=False)
     p.tap("mathtap", (0, 0, 92, 46))
@@ -860,7 +913,7 @@ def mod_page(s):
         used = "m%d_used" % n
 
         def rows_value(pid, box, size, qlink=None):  # dim while the row is unused
-            p.value(pid, box, size, qlink=qlink, colour=FAINT, when=s.when(used, 0, 2))
+            p.value(pid, box, size, qlink=qlink, colour=DIMGREEN, when=s.when(used, 0, 2))
             p.value(pid, box, size, qlink=qlink, when=s.when(used, 1, 2))
 
         p.box((x, y, 58, 66))
@@ -945,7 +998,7 @@ def steps_page(s):
         def paint(d, b=b):
             for k in range(4):
                 x = k * cw
-                d.rectangle([x, 0, x + cw - 2, rh - 2], fill=tint(COL[b], 0.30))
+                d.rectangle([x, 0, x + cw - 2, rh - 2], fill=COL[b] + (70,))
                 d.rectangle([x, 0, x + 3, rh - 2], fill=COL[b])
                 d.text((x + 7, 2), str(k + 1), font=font(12), fill=COL[b])
 
@@ -963,7 +1016,7 @@ def steps_page(s):
             if field in ("note", "vel"):
                 # dim while the step is off
                 on = "s%d" % (i + 1)
-                p.value(pid, box, 30, qlink="lane%d" % (i + 1), colour=FAINT, when=s.when(on, 0, 2))
+                p.value(pid, box, 30, qlink="lane%d" % (i + 1), colour=DIMGREEN, when=s.when(on, 0, 2))
                 p.value(pid, box, 30, qlink="lane%d" % (i + 1), when=s.when(on, 1, 2))
             else:
                 p.value(pid, box, 28, qlink="lane%d" % (i + 1))
