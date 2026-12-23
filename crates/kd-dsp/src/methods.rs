@@ -11,6 +11,13 @@ use crate::util::{decay, decay_mul, flush, soft_drive, Click, TAU};
 pub const MAX_PARAMS: usize = 32;
 const NORM_SECONDS: f64 = 0.4;
 const MAX_SECTIONS: usize = 150;
+use crate::cymbal_data::{BANDS, EDGES, HIT_T60, MODES, N_BANDS, N_KINDS, N_MODES as N_CYM_MODES};
+
+use crate::shaker_data::{
+    Stroke, EDGES as SH_EDGES, JINGLES, N_BANDS as SH_BANDS, N_JINGLES as SH_JINGLES,
+    N_KINDS as SH_KINDS, N_POINTS as SH_POINTS, STROKES,
+};
+
 const N_CYCLES: usize = 120;
 const K_FREE: usize = 8;
 const N_MODES: usize = 6;
@@ -32,9 +39,12 @@ pub enum Method {
     Rattle = 10,
     Tine = 11,
     Organ = 12,
+    Shaker = 13,
+    Cymbal = 14,
+    Pot = 15,
 }
 
-pub const METHODS: [Method; 13] = [
+pub const METHODS: [Method; 16] = [
     Method::Osc,
     Method::Duffing,
     Method::Dispersion,
@@ -48,6 +58,9 @@ pub const METHODS: [Method; 13] = [
     Method::Rattle,
     Method::Tine,
     Method::Organ,
+    Method::Shaker,
+    Method::Cymbal,
+    Method::Pot,
 ];
 
 impl Method {
@@ -69,10 +82,13 @@ impl Method {
             "rattle",
             "tine",
             "organ",
+            "shaker",
+            "cymbal",
+            "pot",
         ][self as usize]
     }
     pub fn n_params(self) -> usize {
-        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9, 19, 21][self as usize]
+        [8, 7, 9, 25, 22, 25, 11, 18, 10, 12, 9, 19, 21, 14, 13, 17][self as usize]
     }
 }
 
@@ -1085,6 +1101,686 @@ impl Rattle {
     }
 }
 
+// --------------------------------------------------------------------------- band filter
+/// Two-pole band-pass with about unity gain at its centre.
+#[derive(Clone, Copy, Default)]
+struct Band {
+    b0: f64,
+    a1: f64,
+    a2: f64,
+    x1: f64,
+    x2: f64,
+    y1: f64,
+    y2: f64,
+}
+
+impl Band {
+    fn new(f: f64, q: f64, sr: f64) -> Band {
+        let w = TAU * f.min(0.45 * sr) / sr;
+        let alpha = sin(w) / (2.0 * q);
+        let a0 = 1.0 + alpha;
+        Band {
+            b0: alpha / a0,
+            a1: -2.0 * cos(w) / a0,
+            a2: (1.0 - alpha) / a0,
+            ..Band::default()
+        }
+    }
+    #[inline]
+    fn tick(&mut self, x: f64) -> f64 {
+        let y = flush(self.b0 * (x - self.x2) - self.a1 * self.y1 - self.a2 * self.y2);
+        (self.x2, self.x1) = (self.x1, x);
+        (self.y2, self.y1) = (self.y1, y);
+        y
+    }
+    fn carry(&mut self, o: &Band) {
+        (self.x1, self.x2, self.y1, self.y2) = (o.x1, o.x2, o.y1, o.y2);
+    }
+}
+
+#[inline]
+fn lcg(seed: &mut u32) -> f64 {
+    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    *seed as f64 / 4294967296.0
+}
+
+// --------------------------------------------------------------------------- shaker
+const SHOT_MEAN: f64 = 0.7;
+const SHOT_SQUARE: f64 = 0.879;
+const SHOT_FLOOR: f64 = 0.02;
+
+/// Beads in a shell, played down (forward) and up (return), rebuilt from recordings of real
+/// shakers (`shaker_data`): each direction has its measured loudness curve, spectrum and graininess.
+/// Beads collide at random and each collision rings for a few milliseconds; that gates white noise
+/// into 24 bands. Jingles and bells add ringing partials struck by the same collisions. Params: kind,
+/// tune (440 = as recorded), length, strokes, gap_ms, back, beads, grain, clump, bright, jingle,
+/// vary, drive, start (1 = the first stroke is the return).
+#[derive(Clone)]
+struct Shaker {
+    sr: f64,
+    p: [f64; 14],
+    hit: u64,
+    seed: u32,
+    n: usize,
+    kind: usize,
+    stroke: usize,
+    /// (start, length) in samples and level of the stroke playing and the one before it.
+    now: [f64; 3],
+    last: [f64; 3],
+    back: bool,
+    last_back: bool,
+    rate: f64,
+    grain_mul: f64,
+    shot: f64,
+    shot_norm: f64,
+    clump: f64,
+    lp: [f64; 2],
+    b0: [f32; SH_BANDS],
+    a1: [f32; SH_BANDS],
+    a2: [f32; SH_BANDS],
+    z: [[f32; 4]; SH_BANDS],
+    gain: [f32; SH_BANDS],
+    target: [f32; SH_BANDS],
+    jc1: [f32; SH_JINGLES],
+    jc2: [f32; SH_JINGLES],
+    jb: [f32; SH_JINGLES],
+    jy1: [f32; SH_JINGLES],
+    jy2: [f32; SH_JINGLES],
+    tilt: f64,
+}
+
+/// A strike's own random number, -1..1, the same every time it is asked for.
+fn draw(hit: u64, which: u64) -> f64 {
+    let x = (hit ^ which.wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let x = (x ^ (x >> 31)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    (x >> 32) as u32 as f64 / 2147483648.0 - 1.0
+}
+
+// bands and jingles are parallel arrays, so plain indices read best
+#[allow(clippy::needless_range_loop)]
+impl Shaker {
+    fn new(p: &[f64], sr: f64, hit: u64) -> Self {
+        let mut q = [0.0; 14];
+        q.copy_from_slice(&p[..14]);
+        let mut s = Shaker {
+            sr,
+            p: q,
+            hit,
+            seed: (hit as u32 ^ (hit >> 32) as u32) | 1,
+            n: 0,
+            kind: (rint(p[0]) as i64).clamp(0, SH_KINDS as i64 - 1) as usize,
+            stroke: 0,
+            now: [0.0, 1.0, 0.0],
+            last: [0.0, 1.0, 0.0],
+            back: false,
+            last_back: false,
+            rate: 0.0,
+            grain_mul: 0.0,
+            shot: 0.0,
+            shot_norm: 1.0,
+            clump: 0.0,
+            lp: [0.0; 2],
+            b0: [0.0; SH_BANDS],
+            a1: [0.0; SH_BANDS],
+            a2: [0.0; SH_BANDS],
+            z: [[0.0; 4]; SH_BANDS],
+            gain: [0.0; SH_BANDS],
+            target: [0.0; SH_BANDS],
+            jc1: [0.0; SH_JINGLES],
+            jc2: [0.0; SH_JINGLES],
+            jb: [0.0; SH_JINGLES],
+            jy1: [0.0; SH_JINGLES],
+            jy2: [0.0; SH_JINGLES],
+            tilt: p[9] + 0.15 * p[11] * draw(hit, 1),
+        };
+        let tune = p[1] / 440.0 * (1.0 + 0.03 * p[11] * draw(hit, 2));
+        for j in 0..SH_BANDS {
+            let (lo, hi) = (SH_EDGES[j] as f64 * tune, SH_EDGES[j + 1] as f64 * tune);
+            let fc = libm::sqrt(lo * hi);
+            if fc > 0.42 * sr {
+                continue;
+            }
+            let w = TAU * fc / sr;
+            let al = sin(w) / (2.0 * 0.9 * fc / (hi - lo));
+            s.b0[j] = (al / (1.0 + al)) as f32;
+            s.a1[j] = (-2.0 * cos(w) / (1.0 + al)) as f32;
+            s.a2[j] = ((1.0 - al) / (1.0 + al)) as f32;
+        }
+        s.begin(0);
+        s.gain = s.target;
+        // jingles: scaled so that the stream of collisions leaves them at a steady level
+        let total: f64 = JINGLES[s.kind].iter().map(|m| (m[1] * m[1]) as f64).sum();
+        for (k, m) in JINGLES[s.kind].iter().enumerate() {
+            let [f, a, t] = m.map(|v| v as f64);
+            let f = f * tune * (1.0 + 0.01 * p[11] * draw(hit, 100 + k as u64));
+            if a <= 0.0 || f > 0.45 * sr {
+                continue;
+            }
+            let w = TAU * f / sr;
+            let r = decay_mul(t, sr);
+            let ringing = s.rate * SHOT_SQUARE * (t / 6.9) / 4.0;
+            s.jc1[k] = (2.0 * r * cos(w)) as f32;
+            s.jc2[k] = (r * r) as f32;
+            s.jb[k] = (0.09 * p[10] * a / libm::sqrt(total * (ringing + 1.0)) * sin(w)) as f32;
+        }
+        s
+    }
+    /// Start stroke `i`: even ones go down (forward), odd ones come back.
+    fn begin(&mut self, i: usize) {
+        let vary = self.p[11];
+        let back = (i + rint(self.p[13]) as usize) % 2 == 1;
+        let data: &Stroke = &STROKES[self.kind][back as usize];
+        let id = i as u64 * 8 + 10;
+        let gap = self.p[4] * 1e-3 * self.sr;
+        let start = if i == 0 {
+            0.0
+        } else {
+            i as f64 * gap * (1.0 + 0.05 * vary * draw(self.hit, id))
+        };
+        let length = data.seconds as f64
+            * self.p[2]
+            * (1.0 + 0.18 * vary * draw(self.hit, id + 1))
+            * self.sr;
+        let level =
+            (1.0 + 0.3 * vary * draw(self.hit, id + 2)) * if back { self.p[5] } else { 1.0 };
+        (self.last, self.last_back) = (self.now, self.back);
+        self.now = [start, length.max(1.0), level];
+        self.back = back;
+        self.stroke = i;
+        self.rate = data.rate as f64 * self.p[6] * (1.0 + 0.3 * vary * draw(self.hit, id + 3));
+        let grain = data.grain_ms as f64 * self.p[7];
+        let k = exp(-1.0 / (grain * 1e-3 * self.sr));
+        self.grain_mul = k;
+        let per = (self.rate / self.sr).min(1.0);
+        let mean = per * SHOT_MEAN / (1.0 - k) + SHOT_FLOOR;
+        self.shot_norm = 1.0 / libm::sqrt(per * SHOT_SQUARE / (1.0 - k * k) + mean * mean);
+        self.clump = data.clump as f64 * self.p[8];
+        // the fit was made at 48 kHz: white noise is spread over a different width at other rates
+        let rate = libm::sqrt(self.sr / 48000.0);
+        for j in 0..SH_BANDS {
+            let fc = SH_EDGES[j] as f64;
+            let g = rate
+                * libm::pow(fc / 6000.0, 0.7 * self.tilt)
+                * (1.0 + 0.25 * vary * draw(self.hit, id * 64 + j as u64));
+            self.target[j] = (data.bands[j] as f64 * g) as f32;
+        }
+    }
+    /// The measured loudness curve at this sample for a stroke of (start, length, level).
+    #[inline]
+    fn curve(&self, stroke: [f64; 3], back: bool) -> f64 {
+        let u = (self.n as f64 - stroke[0]) / stroke[1];
+        if !(0.0..1.0).contains(&u) {
+            return 0.0;
+        }
+        let env = &STROKES[self.kind][back as usize].env;
+        let x = u * (SH_POINTS - 1) as f64;
+        let i = x as usize;
+        let a = env[i] as f64;
+        let b = env[(i + 1).min(SH_POINTS - 1)] as f64;
+        stroke[2] * (a + (b - a) * (x - i as f64))
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let strokes = (rint(self.p[3]) as usize).max(1);
+        if self.stroke + 1 < strokes
+            && self.n as f64 >= (self.stroke + 1) as f64 * self.p[4] * 1e-3 * self.sr
+        {
+            self.begin(self.stroke + 1);
+        }
+        let level = self
+            .curve(self.now, self.back)
+            .max(self.curve(self.last, self.last_back));
+        let white = xor_noise(&mut self.seed);
+        let chance = xor_noise(&mut self.seed).abs() as f64;
+        let mut struck = 0.0;
+        if level > 0.0 && chance < self.rate / self.sr {
+            let r = xor_noise(&mut self.seed).abs() as f64;
+            let a = 0.15 + 2.2 * r * r * r;
+            self.shot += a;
+            struck = a * level * if white < 0.0 { -1.0 } else { 1.0 };
+        }
+        // the beads bunch: a slow random swell, about 60 times a second
+        let k = (TAU * 60.0 / self.sr).min(0.5);
+        let drift = xor_noise(&mut self.seed) as f64;
+        self.lp[0] += k * (drift - self.lp[0]);
+        self.lp[1] += k * (self.lp[0] - self.lp[1]);
+        let bunch = (1.0 + self.clump * self.lp[1] / libm::sqrt(k / 12.0)).max(0.0);
+        let x = ((self.shot + SHOT_FLOOR) * self.shot_norm * bunch * level) as f32 * white;
+        self.shot = flush(self.shot * self.grain_mul);
+        let mut y = 0.0f32;
+        for j in 0..SH_BANDS {
+            self.gain[j] += 0.004 * (self.target[j] - self.gain[j]);
+            let z = &mut self.z[j];
+            let (b, a1, a2) = (self.b0[j], self.a1[j], self.a2[j]);
+            let u = b * x + z[0];
+            z[0] = z[1] - a1 * u;
+            z[1] = -b * x - a2 * u;
+            let v = b * u + z[2];
+            z[2] = z[3] - a1 * v;
+            z[3] = -b * u - a2 * v;
+            // let silent filters settle to zero
+            if v.abs() < 1e-6 && z[0].abs() < 1e-6 && x == 0.0 {
+                *z = [0.0; 4];
+            }
+            y += v * self.gain[j];
+        }
+        for k in 0..SH_JINGLES {
+            let mut v =
+                self.jc1[k] * self.jy1[k] - self.jc2[k] * self.jy2[k] + self.jb[k] * struck as f32;
+            if v.abs() < 1e-9 && self.jy1[k].abs() < 1e-9 {
+                v = 0.0;
+            }
+            self.jy2[k] = self.jy1[k];
+            self.jy1[k] = v;
+            y += v;
+        }
+        self.n += 1;
+        y as f64
+    }
+    fn carry(&mut self, o: &Shaker) {
+        (self.seed, self.n, self.shot, self.lp) = (o.seed, o.n, o.shot, o.lp);
+        (self.z, self.jy1, self.jy2) = (o.z, o.jy1, o.jy2);
+        for i in 1..=o.stroke {
+            self.begin(i);
+        }
+        self.gain = o.gain;
+    }
+}
+
+// --------------------------------------------------------------------------- cymbal
+const CYM_BLOCK: usize = 16;
+
+/// A real cymbal as overhead microphones hear it: noise in 20 bands, each with its own fast and slow
+/// decay, and the strongest partials, all measured from recordings (`cymbal_data`). Every strike is a
+/// little different: `vary` moves levels, decays, partial pitches and the grain of the noise.
+/// Params: kind, tune (440 = as recorded), decay, damp, bright, ring, wash, sizzle, shimmer, stick,
+/// bloom, vary, drive.
+#[derive(Clone)]
+struct Cymbal {
+    sr: f64,
+    p: [f64; 13],
+    hit: u64,
+    seed: u32,
+    n: usize,
+    b0: [f32; N_BANDS],
+    a1: [f32; N_BANDS],
+    a2: [f32; N_BANDS],
+    z: [[f32; 4]; N_BANDS],
+    fast: [f32; N_BANDS],
+    fast_mul: [f32; N_BANDS],
+    slow: [f32; N_BANDS],
+    slow_mul: [f32; N_BANDS],
+    bloom: [f32; N_BANDS],
+    bloom_mul: [f32; N_BANDS],
+    crack: [f32; N_BANDS],
+    crack_mul: f32,
+    gain: [f32; N_BANDS],
+    /// Each band's loudness, worked out once per block (the `_mul`s are per block too).
+    env: [f32; N_BANDS],
+    drift: [f32; N_BANDS],
+    c1: [f32; N_CYM_MODES],
+    c2: [f32; N_CYM_MODES],
+    y1: [f32; N_CYM_MODES],
+    y2: [f32; N_CYM_MODES],
+    rivet: f32,
+    stick: f32,
+}
+
+/// Uniform -1..1 from a xorshift state (never zero).
+#[inline]
+fn xor_noise(s: &mut u32) -> f32 {
+    *s ^= *s << 13;
+    *s ^= *s >> 17;
+    *s ^= *s << 5;
+    (*s as i32) as f32 * (1.0 / 2147483648.0)
+}
+
+// the bands and partials are parallel arrays, so plain indices read best
+#[allow(clippy::needless_range_loop)]
+impl Cymbal {
+    fn new(p: &[f64], sr: f64, hit: u64) -> Self {
+        let mut q = [0.0; 13];
+        q.copy_from_slice(&p[..13]);
+        let kind = (rint(p[0]) as i64).clamp(0, N_KINDS as i64 - 1) as usize;
+        let (tune, decay, damp, bright) = (p[1] / 440.0, p[2], p[3], p[4]);
+        let vary = p[11];
+        let mut c = Cymbal {
+            sr,
+            p: q,
+            hit,
+            seed: (hit as u32 ^ (hit >> 32) as u32) | 1,
+            n: 0,
+            b0: [0.0; N_BANDS],
+            a1: [0.0; N_BANDS],
+            a2: [0.0; N_BANDS],
+            z: [[0.0; 4]; N_BANDS],
+            fast: [0.0; N_BANDS],
+            fast_mul: [0.0; N_BANDS],
+            slow: [0.0; N_BANDS],
+            slow_mul: [0.0; N_BANDS],
+            bloom: [0.0; N_BANDS],
+            bloom_mul: [0.0; N_BANDS],
+            crack: [0.0; N_BANDS],
+            crack_mul: decay_mul(HIT_T60 as f64, sr / CYM_BLOCK as f64) as f32,
+            gain: [1.0; N_BANDS],
+            env: [0.0; N_BANDS],
+            drift: [0.0; N_BANDS],
+            c1: [0.0; N_CYM_MODES],
+            c2: [0.0; N_CYM_MODES],
+            y1: [0.0; N_CYM_MODES],
+            y2: [0.0; N_CYM_MODES],
+            rivet: 0.0,
+            stick: 1.0,
+        };
+        // one draw per strike for everything that should differ between two hits
+        let mut s = c.seed.wrapping_mul(2654435761) | 1;
+        for _ in 0..4 {
+            xor_noise(&mut s);
+        }
+        let mut wobble = move |amount: f64| 1.0 + vary * amount * xor_noise(&mut s) as f64;
+        let level = wobble(0.2);
+        let tilt = bright + (wobble(0.25) - 1.0);
+        let length = wobble(0.2);
+        // the fit was made at 48 kHz: white noise is spread over a different width at other rates
+        let rate = libm::sqrt(sr / 48000.0);
+        // high bands die sooner as `damp` rises
+        let life = |f: f64| decay * length * libm::pow(f / 2000.0, -0.6 * damp).min(1.5);
+        for j in 0..N_BANDS {
+            let (lo, hi) = (EDGES[j] as f64 * tune, EDGES[j + 1] as f64 * tune);
+            let fc = libm::sqrt(lo * hi);
+            if fc > 0.42 * sr {
+                continue;
+            }
+            let w = TAU * fc / sr;
+            let al = sin(w) / (2.0 * 0.9 * fc / (hi - lo));
+            c.b0[j] = (al / (1.0 + al)) as f32;
+            c.a1[j] = (-2.0 * cos(w) / (1.0 + al)) as f32;
+            c.a2[j] = ((1.0 - al) / (1.0 + al)) as f32;
+            let [a, ta, b, tb, bloom, crack] = BANDS[kind][j].map(|v| v as f64);
+            let g = level * rate * p[6] * libm::pow(fc / 3000.0, 0.7 * tilt) * wobble(0.3);
+            c.fast[j] = (a * g) as f32;
+            c.crack[j] = (crack * g * wobble(0.3)) as f32;
+            let blocks = sr / CYM_BLOCK as f64;
+            c.fast_mul[j] = decay_mul((ta * life(fc) * wobble(0.15)).max(0.004), blocks) as f32;
+            c.slow[j] = (b * g) as f32;
+            c.slow_mul[j] = decay_mul((tb * life(fc) * wobble(0.15)).max(0.004), blocks) as f32;
+            let swell = bloom * p[10] + 0.02 * (p[10] - 1.0).max(0.0);
+            c.bloom[j] = if swell > 1e-4 { 1.0 } else { 0.0 };
+            c.bloom_mul[j] = exp(-1.0 / (swell.max(1e-4) * wobble(0.4) * blocks)) as f32;
+        }
+        for k in 0..N_CYM_MODES {
+            let [f, a, t] = MODES[kind][k].map(|v| v as f64);
+            let f = f * tune * wobble(0.012);
+            let amp = a * level * p[5] * libm::pow(f / 3000.0, 0.5 * tilt) * wobble(0.6);
+            if a <= 0.0 || f > 0.45 * sr {
+                continue;
+            }
+            let w = TAU * f / sr;
+            let r = decay_mul((t * life(f)).max(0.004), sr);
+            // where in its swing the partial starts differs from hit to hit
+            let phase = (wobble(1.0) - 1.0) * core::f64::consts::PI;
+            c.c1[k] = (2.0 * r * cos(w)) as f32;
+            c.c2[k] = (r * r) as f32;
+            c.y1[k] = (amp * sin(phase - w) / r) as f32;
+            c.y2[k] = (amp * sin(phase - 2.0 * w) / (r * r)) as f32;
+        }
+        c
+    }
+    /// A harder strike is brighter, a softer one duller.
+    fn strike(&mut self, velocity: f64) {
+        for j in 0..N_BANDS {
+            let g = libm::pow(EDGES[j] as f64 / 3000.0, 0.5 * (velocity - 0.8)) as f32;
+            self.fast[j] *= g;
+            self.slow[j] *= g;
+            self.crack[j] *= g;
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f64 {
+        let white = xor_noise(&mut self.seed);
+        if self.n.is_multiple_of(CYM_BLOCK) {
+            // shimmer: every band drifts on its own; rivets lift the top while they chatter
+            let (shimmer, sizzle) = (self.p[8] as f32, self.p[7] as f32);
+            for j in 0..N_BANDS {
+                self.drift[j] += 0.12 * (xor_noise(&mut self.seed) - self.drift[j]);
+                let mut g = (1.0 + 3.0 * shimmer * self.drift[j]).max(0.1);
+                if EDGES[j] > 3500.0 {
+                    g *= 1.0 + 2.5 * sizzle * self.rivet;
+                }
+                self.gain[j] = g;
+                // the parts are independent noise, so their powers add
+                let (f, s, h) = (self.fast[j], self.slow[j], self.crack[j]);
+                let body = (f * f + s * s) * (1.0 - self.bloom[j]) * (1.0 - self.bloom[j]);
+                self.env[j] = libm::sqrtf(body + h * h) * g;
+                self.fast[j] *= self.fast_mul[j];
+                self.slow[j] *= self.slow_mul[j];
+                self.bloom[j] *= self.bloom_mul[j];
+                self.crack[j] *= self.crack_mul;
+                // 80 dB down is silence
+                if f + s + h < 2e-5 {
+                    self.env[j] = 0.0;
+                }
+            }
+        }
+        if xor_noise(&mut self.seed).abs() < (500.0 / self.sr) as f32 {
+            self.rivet = (self.rivet + 0.5 + 0.5 * xor_noise(&mut self.seed)).min(1.5);
+        }
+        self.rivet *= 0.99;
+        let mut y = 0.0f32;
+        for j in 0..N_BANDS {
+            let env = self.env[j];
+            if env == 0.0 {
+                continue;
+            }
+            // two identical band-passes in a row
+            let z = &mut self.z[j];
+            let (b, a1, a2) = (self.b0[j], self.a1[j], self.a2[j]);
+            let u = b * white + z[0];
+            z[0] = z[1] - a1 * u;
+            z[1] = -b * white - a2 * u;
+            let v = b * u + z[2];
+            z[2] = z[3] - a1 * v;
+            z[3] = -b * u - a2 * v;
+            y += v * env;
+        }
+        for k in 0..N_CYM_MODES {
+            if self.y1[k] == 0.0 && self.y2[k] == 0.0 {
+                continue;
+            }
+            let mut v = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k];
+            if v.abs() < 1e-6 && self.y1[k].abs() < 1e-6 {
+                (v, self.y1[k]) = (0.0, 0.0);
+            }
+            self.y2[k] = self.y1[k];
+            self.y1[k] = v;
+            y += v;
+        }
+        y += self.p[9] as f32 * self.stick * 0.4 * white;
+        self.stick *= 0.985;
+        if self.stick < 1e-6 {
+            self.stick = 0.0;
+        }
+        self.n += 1;
+        y as f64
+    }
+    fn carry(&mut self, o: &Cymbal) {
+        (self.seed, self.n, self.z, self.drift) = (o.seed, o.n, o.z, o.drift);
+        self.gain = o.gain;
+        (self.y1, self.y2, self.rivet, self.stick) = (o.y1, o.y2, o.rivet, o.stick);
+        // envelopes stay where they are in their decay
+        for j in 0..N_BANDS {
+            self.fast[j] = o.fast[j];
+            self.slow[j] = o.slow[j];
+            self.bloom[j] = o.bloom[j];
+            self.crack[j] = o.crack[j];
+            self.env[j] = o.env[j];
+        }
+    }
+}
+
+// --------------------------------------------------------------------------- pot
+const N_POT: usize = 60;
+const N_BELL: usize = 5;
+
+/// Struck pots and lids, in three layers: many inharmonic plate modes (the ring), filtered noise that blooms and
+/// darkens as it dies (the wash), and a few strong bell partials (the ping). Shimmer moves the wash
+/// about, sizzle adds rivets chattering on it, stick is the tip of the stick. Params: f_lo, span,
+/// chaos, t60, damp, ring, wash, wash_hp, wash_t60, bloom_ms, bell, bell_f, bell_t60, shimmer,
+/// sizzle, stick, drive.
+#[derive(Clone)]
+struct Pot {
+    sr: f64,
+    p: [f64; 16],
+    seed: u32,
+    n: usize,
+    c1: [f64; N_POT + N_BELL],
+    c2: [f64; N_POT + N_BELL],
+    b: [f64; N_POT + N_BELL],
+    y1: [f64; N_POT + N_BELL],
+    y2: [f64; N_POT + N_BELL],
+    ring_norm: f64,
+    peaks: [Band; 3],
+    hp: [f64; 2],
+    lp: f64,
+    wash: f64,
+    wash_mul: f64,
+    bloom: f64,
+    bloom_mul: f64,
+    stick: f64,
+    stick_mul: f64,
+    drift: [f64; 2],
+    rivet: f64,
+}
+
+impl Pot {
+    fn new(p: &[f64], sr: f64) -> Self {
+        let mut q = [0.0; 16];
+        q.copy_from_slice(&p[..16]);
+        let mut c = Pot {
+            sr,
+            p: q,
+            seed: 1357911,
+            n: 0,
+            c1: [0.0; N_POT + N_BELL],
+            c2: [0.0; N_POT + N_BELL],
+            b: [0.0; N_POT + N_BELL],
+            y1: [0.0; N_POT + N_BELL],
+            y2: [0.0; N_POT + N_BELL],
+            ring_norm: 0.0,
+            peaks: [
+                Band::new(p[7] * 1.35, 1.2, sr),
+                Band::new(p[7] * 2.1, 2.0, sr),
+                Band::new(p[7] * 3.3, 2.5, sr),
+            ],
+            hp: [0.0; 2],
+            lp: 0.0,
+            wash: 1.0,
+            wash_mul: decay_mul(p[8], sr),
+            bloom: 1.0,
+            bloom_mul: exp(-1.0 / (p[9].max(0.1) * 1e-3 * sr)),
+            stick: 1.0,
+            stick_mul: exp(-1.0 / (0.0025 * sr)),
+            drift: [0.0; 2],
+            rivet: 0.0,
+        };
+        let mut s: u32 = 8642097;
+        let top = (p[0] * libm::exp2(p[1])).min(0.42 * sr);
+        let mut energy = 0.0;
+        for k in 0..N_POT {
+            let ja = lcg(&mut s);
+            let gb = lcg(&mut s);
+            let pos = ((k as f64 + (ja - 0.5) * p[2] * 6.0) / (N_POT - 1) as f64).clamp(0.0, 1.0);
+            // part logarithmic, part linear: modes crowd together towards the top, as on a plate
+            let f = 0.5 * p[0] * libm::exp2(libm::log2(top / p[0]) * pos)
+                + 0.5 * (p[0] + (top - p[0]) * pos);
+            let t60 = (p[3] * libm::pow(p[0] / f, p[4]) * (0.6 + 0.8 * ja)).max(0.004);
+            let g = 0.2 + 0.8 * gb * gb;
+            let w = TAU * f / sr;
+            let rad = decay_mul(t60, sr);
+            c.c1[k] = 2.0 * rad * cos(w);
+            c.c2[k] = rad * rad;
+            c.b[k] = g * sin(w);
+            energy += g * g;
+        }
+        c.ring_norm = 2.2 / libm::sqrt(energy);
+        const BELL: [(f64, f64, f64); N_BELL] = [
+            (1.0, 1.0, 1.0),
+            (1.483, 0.8, 0.8),
+            (1.997, 0.6, 0.65),
+            (2.74, 0.5, 0.5),
+            (3.76, 0.35, 0.4),
+        ];
+        for (i, (ratio, g, life)) in BELL.into_iter().enumerate() {
+            let k = N_POT + i;
+            let w = TAU * (p[11] * ratio).min(0.45 * sr) / sr;
+            let rad = decay_mul(p[12] * life, sr);
+            c.c1[k] = 2.0 * rad * cos(w);
+            c.c2[k] = rad * rad;
+            c.b[k] = g * sin(w);
+        }
+        c
+    }
+    #[inline]
+    fn tick(&mut self, x: f64) -> f64 {
+        let (mut ring, mut bell) = (0.0, 0.0);
+        for k in 0..N_POT + N_BELL {
+            let y = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k] + self.b[k] * x;
+            self.y2[k] = self.y1[k];
+            self.y1[k] = flush(y);
+            if k < N_POT {
+                ring += y;
+            } else {
+                bell += y;
+            }
+        }
+        let white = 2.0 * lcg(&mut self.seed) - 1.0;
+        let g = 1.0 - exp(-TAU * self.p[7] / self.sr);
+        let mut n = white;
+        for s in &mut self.hp {
+            *s += g * (n - *s);
+            n -= *s;
+        }
+        let mut wash = 0.45 * n;
+        for b in &mut self.peaks {
+            wash += 0.9 * b.tick(n);
+        }
+        // the top dies first: a low-pass that closes as the wash fades
+        let cut = (3000.0 + 16000.0 * libm::sqrt(self.wash)).min(0.45 * self.sr);
+        self.lp += (1.0 - exp(-TAU * cut / self.sr)) * (wash - self.lp);
+        // shimmer: slow random swelling, about 30 times a second
+        let white2 = 2.0 * lcg(&mut self.seed) - 1.0;
+        let k = TAU * 30.0 / self.sr;
+        self.drift[0] += k * (white2 - self.drift[0]);
+        self.drift[1] += k * (self.drift[0] - self.drift[1]);
+        let shim = (1.0 + self.p[13] * 25.0 * self.drift[1]).max(0.0);
+        // rivets: random ticks that keep chattering while the cymbal moves
+        if lcg(&mut self.seed) < 900.0 / self.sr {
+            self.rivet += lcg(&mut self.seed);
+        }
+        let sizzle = self.p[14] * self.rivet * n * 0.45;
+        self.rivet *= 0.992;
+        let env = self.wash * (1.0 - 0.85 * self.bloom);
+        let mut y = self.ring_norm * self.p[5] * ring
+            + self.p[6] * env * shim * self.lp * 0.75
+            + self.p[10] * 0.45 * bell
+            + sizzle * libm::sqrt(self.wash);
+        y += self.p[15] * self.stick * n * 1.5;
+        self.wash = flush(self.wash * self.wash_mul);
+        self.bloom = flush(self.bloom * self.bloom_mul);
+        self.stick = flush(self.stick * self.stick_mul);
+        self.n += 1;
+        y
+    }
+    fn carry(&mut self, o: &Pot) {
+        (self.seed, self.n, self.y1, self.y2) = (o.seed, o.n, o.y1, o.y2);
+        (self.hp, self.lp, self.drift, self.rivet) = (o.hp, o.lp, o.drift, o.rivet);
+        (self.wash, self.bloom, self.stick) = (o.wash, o.bloom, o.stick);
+        for k in 0..3 {
+            self.peaks[k].carry(&o.peaks[k]);
+        }
+    }
+}
+
 // -------------------------------------------------------------------------- retune
 // `n.carry(old)`: `n` was just built from new parameters; take over the running state of `old`
 // (phases, envelopes, filter memory) so the sound carries on without a restart.
@@ -1210,6 +1906,9 @@ enum Src {
     Rattle(Rattle),
     Tine(Tine),
     Organ(Organ),
+    Shaker(Shaker),
+    Cymbal(Cymbal),
+    Pot(Pot),
 }
 
 /// One struck sound: a source, an optional noise click, and the output drive.
@@ -1245,7 +1944,10 @@ impl Hit {
             | Method::Hat
             | Method::Rattle
             | Method::Tine
-            | Method::Organ => 1.0,
+            | Method::Organ
+            | Method::Shaker
+            | Method::Cymbal
+            | Method::Pot => 1.0,
         }
     }
 
@@ -1307,6 +2009,9 @@ impl Hit {
                 Click::new(p[13], p[14], 1500.0, sr, seed),
                 p[15],
             ),
+            Method::Shaker => (Src::Shaker(Shaker::new(p, sr, seed)), Click::off(), p[12]),
+            Method::Cymbal => (Src::Cymbal(Cymbal::new(p, sr, seed)), Click::off(), p[12]),
+            Method::Pot => (Src::Pot(Pot::new(p, sr)), Click::off(), p[16]),
             Method::Tine => (
                 Src::Tine(Tine::new(p, sr)),
                 Click::new(p[13], p[14], 2000.0, sr, seed),
@@ -1382,6 +2087,18 @@ impl Hit {
                 swap!(s, Rattle::new(p, s.sr));
                 Some(8)
             }
+            Src::Shaker(s) => {
+                swap!(s, Shaker::new(p, s.sr, s.hit));
+                Some(12)
+            }
+            Src::Cymbal(s) => {
+                swap!(s, Cymbal::new(p, s.sr, s.hit));
+                Some(12)
+            }
+            Src::Pot(s) => {
+                swap!(s, Pot::new(p, s.sr));
+                Some(16)
+            }
             Src::Organ(s) => {
                 swap!(s, Organ::new(p, s.sr));
                 Some(15)
@@ -1404,8 +2121,10 @@ impl Hit {
     /// How hard the key was struck (0..1). Only the tine uses it: a harder strike swings further past
     /// the pickup and rings more bell, so the tone changes and not just the level.
     pub fn set_velocity(&mut self, velocity: f64) {
-        if let Src::Tine(t) = &mut self.src {
-            t.set_velocity(velocity);
+        match &mut self.src {
+            Src::Tine(t) => t.set_velocity(velocity),
+            Src::Cymbal(c) => c.strike(velocity),
+            _ => {}
         }
     }
 
@@ -1438,6 +2157,9 @@ impl Hit {
             Src::Rattle(s) => s.tick(),
             Src::Tine(s) => s.tick(),
             Src::Organ(s) => s.tick(),
+            Src::Shaker(s) => s.tick(),
+            Src::Cymbal(s) => s.tick(),
+            Src::Pot(s) => s.tick(exc),
         };
         self.age += 1;
         let y = y + self.click.tick();
@@ -1484,6 +2206,16 @@ mod retune_tests {
                 220.0, 8.0, 8.0, 8.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 3.0, 0.2, 0.1, 5.0, 1.5,
                 500.0, 60.0, 0.5, 0.0, 0.2,
             ],
+            Method::Shaker => &[
+                0.0, 440.0, 1.0, 2.0, 160.0, 0.8, 1.0, 1.0, 1.0, 0.0, 1.0, 0.5, 1.0, 0.0,
+            ],
+            Method::Cymbal => &[
+                5.0, 440.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.2, 0.3, 0.2, 1.0, 0.5, 1.0,
+            ],
+            Method::Pot => &[
+                400.0, 4.0, 0.8, 1.5, 0.5, 0.5, 0.5, 4000.0, 1.0, 10.0, 0.3, 700.0, 1.0, 0.3, 0.0,
+                0.5, 1.0,
+            ],
         };
         let mut p = std::vec![0.0; MAX_PARAMS];
         p[..v.len()].copy_from_slice(v);
@@ -1520,8 +2252,13 @@ mod retune_tests {
             let plain = run(m, |_, _, _| {});
             let moved = run(m, |i, h, p| {
                 let mut q = p.to_vec();
-                // the dispersion chirp's first value is a pulse length; its tail pitch is the sixth
-                let pitch = if m == Method::Dispersion { 5 } else { 0 };
+                // the dispersion chirp's first value is a pulse length; its tail pitch is the sixth.
+                // Shakers and cymbals start with the kind, then the tuning.
+                let pitch = match m {
+                    Method::Dispersion => 5,
+                    Method::Shaker | Method::Cymbal => 1,
+                    _ => 0,
+                };
                 q[pitch] *= 1.0 + 0.3 * sin(TAU * i as f64 / 1600.0);
                 h.retune(&q, 0.5, 1.2);
             });

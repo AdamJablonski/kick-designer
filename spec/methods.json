@@ -1216,6 +1216,280 @@
     "hi": 1.0,
     "scale": "lin"
    }
+  ],
+  "shaker": [
+   {
+    "name": "kind",
+    "lo": 0,
+    "hi": 7,
+    "scale": "lin"
+   },
+   {
+    "name": "tune",
+    "lo": 100,
+    "hi": 1760,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "length",
+    "lo": 0.3,
+    "hi": 3,
+    "scale": "log"
+   },
+   {
+    "name": "strokes",
+    "lo": 1,
+    "hi": 16,
+    "scale": "lin"
+   },
+   {
+    "name": "gap_ms",
+    "lo": 40,
+    "hi": 600,
+    "scale": "log"
+   },
+   {
+    "name": "back",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "beads",
+    "lo": 0.1,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "grain",
+    "lo": 0.3,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "clump",
+    "lo": 0,
+    "hi": 3,
+    "scale": "lin"
+   },
+   {
+    "name": "bright",
+    "lo": -1,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "jingle",
+    "lo": 0,
+    "hi": 3,
+    "scale": "lin"
+   },
+   {
+    "name": "vary",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   },
+   {
+    "name": "start",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   }
+  ],
+  "cymbal": [
+   {
+    "name": "kind",
+    "lo": 0,
+    "hi": 8,
+    "scale": "lin"
+   },
+   {
+    "name": "tune",
+    "lo": 100,
+    "hi": 1760,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "decay",
+    "lo": 0.1,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "damp",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "bright",
+    "lo": -1,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "ring",
+    "lo": 0,
+    "hi": 3,
+    "scale": "lin"
+   },
+   {
+    "name": "wash",
+    "lo": 0,
+    "hi": 2,
+    "scale": "lin"
+   },
+   {
+    "name": "sizzle",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "shimmer",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "stick",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "bloom",
+    "lo": 0,
+    "hi": 6,
+    "scale": "lin"
+   },
+   {
+    "name": "vary",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "pot": [
+   {
+    "name": "f_lo",
+    "lo": 100,
+    "hi": 3000,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "span",
+    "lo": 1,
+    "hi": 6,
+    "scale": "lin"
+   },
+   {
+    "name": "chaos",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "t60",
+    "lo": 0.02,
+    "hi": 8,
+    "scale": "log"
+   },
+   {
+    "name": "damp",
+    "lo": 0,
+    "hi": 2,
+    "scale": "lin"
+   },
+   {
+    "name": "ring",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "wash",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "wash_hp",
+    "lo": 300,
+    "hi": 12000,
+    "scale": "log"
+   },
+   {
+    "name": "wash_t60",
+    "lo": 0.02,
+    "hi": 8,
+    "scale": "log"
+   },
+   {
+    "name": "bloom_ms",
+    "lo": 0.1,
+    "hi": 300,
+    "scale": "log"
+   },
+   {
+    "name": "bell",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "bell_f",
+    "lo": 200,
+    "hi": 3000,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "bell_t60",
+    "lo": 0.05,
+    "hi": 6,
+    "scale": "log"
+   },
+   {
+    "name": "shimmer",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "sizzle",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "stick",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
   ]
  }
 }
