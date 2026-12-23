@@ -665,15 +665,38 @@ pub fn render_chord(
     seconds: f64,
     sr: f64,
 ) -> Result<(Vec<f32>, Vec<f32>), String> {
+    render_hits(file, notes, velocity, seconds, sr, 1, 0.0)
+}
+
+/// Like [`render_chord`], struck `hits` times `every` seconds apart in one engine, so that each
+/// strike draws its own noise and variation as it would when played.
+pub fn render_hits(
+    file: &PatchFile,
+    notes: &[f64],
+    velocity: f64,
+    seconds: f64,
+    sr: f64,
+    hits: usize,
+    every: f64,
+) -> Result<(Vec<f32>, Vec<f32>), String> {
     let mut e = new_engine(sr);
-    for &st in notes {
-        file.apply(&mut e, st)?;
-        e.trigger(velocity);
-    }
     let n = (seconds * sr) as usize;
     let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
-    for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
-        e.process_stereo(a, b);
+    let gap = (every * sr) as usize;
+    for hit in 0..hits.max(1) {
+        for &st in notes {
+            file.apply(&mut e, st)?;
+            e.trigger(velocity);
+        }
+        let from = (hit * gap).min(n);
+        let to = if hit + 1 < hits {
+            ((hit + 1) * gap).min(n)
+        } else {
+            n
+        };
+        for (a, b) in l[from..to].chunks_mut(512).zip(r[from..to].chunks_mut(512)) {
+            e.process_stereo(a, b);
+        }
     }
     Ok((l, r))
 }

@@ -1321,9 +1321,96 @@
     "lo": 0.5,
     "hi": 6,
     "scale": "log"
+   },
+   {
+    "name": "vary",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
    }
   ],
   "cymbal": [
+   {
+    "name": "kind",
+    "lo": 0,
+    "hi": 8,
+    "scale": "lin"
+   },
+   {
+    "name": "tune",
+    "lo": 100,
+    "hi": 1760,
+    "scale": "log",
+    "pitch": true
+   },
+   {
+    "name": "decay",
+    "lo": 0.1,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "damp",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "bright",
+    "lo": -1,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "ring",
+    "lo": 0,
+    "hi": 3,
+    "scale": "lin"
+   },
+   {
+    "name": "wash",
+    "lo": 0,
+    "hi": 2,
+    "scale": "lin"
+   },
+   {
+    "name": "sizzle",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "shimmer",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "stick",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "bloom",
+    "lo": 0,
+    "hi": 6,
+    "scale": "lin"
+   },
+   {
+    "name": "vary",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
+   },
+   {
+    "name": "drive",
+    "lo": 0.5,
+    "hi": 6,
+    "scale": "log"
+   }
+  ],
+  "pot": [
    {
     "name": "f_lo",
     "lo": 100,

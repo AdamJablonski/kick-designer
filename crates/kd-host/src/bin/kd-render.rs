@@ -7,12 +7,12 @@
 use kd_host::baked::Baked;
 use kd_host::player::render_bars;
 use kd_host::seq::render_loop;
-use kd_host::{render_chord, write_wav, PatchFile};
+use kd_host::{render_hits, write_wav, PatchFile};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
-        eprintln!("usage: kd-render PATCH.json OUT.wav [--notes 0,4,7] [--velocity 0.9] [--seconds 4] [--sr 48000]\n       kd-render PATCH.json OUT.wav --loop [--seed 1] [--sr 48000]");
+        eprintln!("usage: kd-render PATCH.json OUT.wav [--notes 0,4,7] [--velocity 0.9] [--seconds 4] [--sr 48000] [--repeat N --every S]\n       kd-render PATCH.json OUT.wav --loop [--seed 1] [--sr 48000]");
         std::process::exit(2);
     }
     let opt = |name: &str, d: &str| -> String {
@@ -63,8 +63,10 @@ fn main() {
         );
         return;
     }
-    let (l, r) =
-        render_chord(&file, &notes, vel, secs, sr as f64).unwrap_or_else(|e| panic!("{e}"));
+    let hits: usize = opt("--repeat", "1").parse().expect("--repeat");
+    let every: f64 = opt("--every", "0.5").parse().expect("--every");
+    let (l, r) = render_hits(&file, &notes, vel, secs, sr as f64, hits, every)
+        .unwrap_or_else(|e| panic!("{e}"));
     let mut out = std::io::BufWriter::new(std::fs::File::create(&args[2]).expect("create output"));
     write_wav(&mut out, &l, Some(&r), sr).expect("write wav");
     let peak = l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()));

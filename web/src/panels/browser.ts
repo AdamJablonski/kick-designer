@@ -12,7 +12,7 @@ const saveFavs = (f: Set<string>) => { try { localStorage.setItem(FAV_KEY, JSON.
 export function tagsOf(p: Preset): string[] {
   const m = new Set(p.patch.filter(e => e.enabled).map(e => e.method)), t = new Set<string>();
   const dur = Math.max(...p.patch.map(e => e.delay_ms + e.dur_ms));
-  if (m.has('hat') || m.has('rattle') || m.has('shaker') || m.has('cymbal')) t.add('hat / noise');
+  if (m.has('hat') || m.has('rattle') || m.has('shaker') || m.has('cymbal') || m.has('pot')) t.add('hat / noise');
   if (m.has('metal')) t.add('metallic');
   if (m.has('modal') || m.has('reson') || m.has('dispersion')) t.add('resonant');
   if (m.has('fm') || m.has('fm4')) t.add('fm');
