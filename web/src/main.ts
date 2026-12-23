@@ -386,4 +386,5 @@ bindBeater(); bindBus(); bindMath(); bindNotes(); bindSequencer(); bindCapture(r
 bindBrowser(loadPreset, hit);
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();
+await import('./skin/submarine'); // the look: decorates the panels built above
 preview();

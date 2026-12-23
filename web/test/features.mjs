@@ -18,6 +18,7 @@ await p.selectOption('#preset', '0'); await p.waitForTimeout(300);
 // 1. drag over a parameter value
 const inp = p.locator('#params tr:nth-child(2) input');
 const v0 = parseFloat(await inp.inputValue());
+await inp.scrollIntoViewIfNeeded();
 const box = await inp.boundingBox();
 await p.mouse.move(box.x + 20, box.y + 8); await p.mouse.down();
 await p.mouse.move(box.x + 20, box.y - 40, { steps: 8 }); await p.mouse.up();
@@ -33,6 +34,7 @@ if (parseFloat(await inp.inputValue()) !== 77) fail.push('typing after click bro
 
 // attack column: exists, drag raises it, clamped to 5 ms
 const att = p.locator('#elements tr:nth-child(2) td:nth-child(7) input');
+await att.scrollIntoViewIfNeeded();
 const ab = await att.boundingBox();
 await p.mouse.move(ab.x + 10, ab.y + 8); await p.mouse.down();
 await p.mouse.move(ab.x + 10, ab.y - 600, { steps: 10 }); await p.mouse.up();
@@ -93,6 +95,7 @@ const single = await p.textContent('#lastnote');
 if (single !== 'D (+2 st)') fail.push('after chord, single note label: ' + single);
 
 // reverb mix drags logarithmically: the same drag multiplies by the same factor
+await p.locator('#rvmix').scrollIntoViewIfNeeded();
 const mixBox = await p.locator('#rvmix').boundingBox();
 const drag = async dy => { await p.mouse.move(mixBox.x + 10, mixBox.y + 8); await p.mouse.down(); await p.mouse.move(mixBox.x + 10, mixBox.y + 8 - dy, { steps: 6 }); await p.mouse.up(); };
 await p.fill('#rvmix', '0.02'); await p.keyboard.press('Enter');
