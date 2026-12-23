@@ -62,7 +62,9 @@ public:
             // the pictures of the last hit and the formula: screen only, drawn from these
             const bool picture = p.id.rfind("wv", 0) == 0 || p.id.rfind("dw", 0) == 0
                                  || p.id.rfind("cv", 0) == 0 || p.id.rfind("fm", 0) == 0;
-            if (picture) p.automatable = false;
+            // MPC does not redraw from a parameter that answers "can't be automated" (its pictures
+            // stayed flat), so the drawn ones stay automatable; the formula is only value text
+            if (p.id.rfind("fm", 0) == 0) p.automatable = false;
             picture_.push_back(picture);
             addParam(p);
             if (p.id == "method") method_ = i;
