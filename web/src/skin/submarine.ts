@@ -4,6 +4,7 @@ import '@fontsource/oswald/latin-500.css';
 import '@fontsource/share-tech-mono/latin-400.css';
 import './submarine.css';
 import { setModKnob, setWheelKnob } from '../panels/mods';
+import { perFrame } from '../ui';
 import { fft } from '../viz';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -28,8 +29,10 @@ function fader(lo: number, hi: number, step: number, get: () => number, set: (v:
     const u = vertical ? (r.bottom - 7 - e.clientY) / (r.height - 14) : (e.clientX - r.left - 7) / (r.width - 14);
     put(lo + (hi - lo) * Math.pow(Math.min(1, Math.max(0, u)), curve));
   };
+  const drag = perFrame(from);
   f.addEventListener('pointerdown', e => { e.preventDefault(); f.setPointerCapture(e.pointerId); f.focus(); from(e); });
-  f.addEventListener('pointermove', e => { if (f.hasPointerCapture(e.pointerId)) from(e); });
+  f.addEventListener('pointermove', e => { if (f.hasPointerCapture(e.pointerId)) drag(e); });
+  for (const t of ['pointerup', 'pointercancel']) f.addEventListener(t, () => drag.flush());
   f.addEventListener('click', e => e.preventDefault());
   f.addEventListener('keydown', e => {
     const d = ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
@@ -189,6 +192,20 @@ function draw() {
 }
 // ---- sea floor: the sound's spectrum over time as a 3D landscape, newest ridge at the back ----
 const floor = $('floor') as HTMLCanvasElement;
+const strips = new Map<string, HTMLCanvasElement>();
+/** A ridge's fill, top to bottom, painted once: Safari is slow at painting gradients over and over. */
+function strip(row: number, z: number, peak: number) {
+  const step = Math.round(peak * 24), key = `${row} ${step}`;
+  let c = strips.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = 1; c.height = 64;
+    const g = c.getContext('2d')!, fill = g.createLinearGradient(0, 0, 0, 64);
+    fill.addColorStop(0, `hsl(${160 - 130 * step / 24},80%,${22 + 22 * z}%)`); fill.addColorStop(1, '#03181c');
+    g.fillStyle = fill; g.fillRect(0, 0, 1, 64);
+    strips.set(key, c);
+  }
+  return c;
+}
 function drawFloor(s: Float32Array) {
   const W = (floor.width = 560), H = (floor.height = 300), g = floor.getContext('2d')!;
   const N = 512, R = 34, B = 72, re = new Float64Array(N), im = new Float64Array(N);
@@ -211,9 +228,11 @@ function drawFloor(s: Float32Array) {
     for (const p of pts) g.lineTo(p[0], p[1]);
     g.lineTo(pts[B - 1][0], base + 6); g.closePath();
     const peak = Math.max(...pts.map(p => p[2]));
-    const fill = g.createLinearGradient(0, base - 92 * sc, 0, base);
-    fill.addColorStop(0, `hsl(${160 - 130 * peak},80%,${22 + 22 * z}%)`); fill.addColorStop(1, '#03181c');
-    g.fillStyle = fill; g.fill();
+    const top = base - 92 * sc;
+    g.save(); g.clip();
+    g.drawImage(strip(r, z, peak), W / 2 - half, top, 2 * half, base - top);
+    g.fillStyle = '#03181c'; g.fillRect(W / 2 - half, base, 2 * half, 6); // below the gradient's end
+    g.restore();
     g.strokeStyle = `rgba(140,255,215,${0.15 + 0.6 * z})`; g.lineWidth = 1;
     g.beginPath(); for (const p of pts) g.lineTo(p[0], p[1]); g.stroke();
   }
