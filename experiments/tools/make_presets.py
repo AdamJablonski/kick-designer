@@ -350,38 +350,112 @@ add("Press · forge hammer", "Drop hammer on an anvil: bright steel strike, ring
     el("metal", gain=0.35, delay=1, dur=500, f_end=210, ratio=1.0, tau_ms=2, t60=0.35, warp=0.3, lo=1200, hi=9000, drive=2.0),
     master=0.5, beater=("metal ball", 1.0, 1.0, 0.8), reverb=dict(kind="plate", time=2.2, mix=0.15, damp=0.45))
 
-# ---- hats and cymbals: the dense plate source (docs/synthesis.md section 19) ------------------
+# ---- hats and cymbals: ring, wash and ping (the cymbal source) ---------------------------------
 group("Hats and cymbals")
-add("Hat · plate closed", "32-mode plate, very short: tight, bright, no pitch",
-    el("hat", gain=0.7, dur=300, f_lo=3500, span=2.3, chaos=0.8, t60=0.06, damp=0.8, edge=0.65, bloom=0.0, snap=1.5, click=0.15, click_ms=8, drive=1.8),
-    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
-add("Hat · plate pedal chick", "Closed with a foot-chick body",
-    el("hat", gain=0.7, dur=300, f_lo=2200, span=2.8, chaos=1.0, t60=0.05, damp=1.0, edge=0.4, bloom=0.0, snap=3.0, click=0.1, click_ms=5, drive=2.0),
-    el("osc", gain=0.25, dur=50, f_end=300, ratio=1.0, tau_ms=2, t60=0.03, click=0.4, click_hp=1500, click_ms=6),
-    beater=("plastic", 0.8, 0.4, 1.0), reverb=dict(kind="off"))
-add("Hat · plate half-open", "Sizzling half-open: slower decay with a swelling shimmer",
-    el("hat", gain=0.7, dur=900, f_lo=3200, span=2.5, chaos=0.9, t60=0.35, damp=0.7, edge=0.6, bloom=0.5, snap=1.0, click=0.1, click_ms=20, drive=1.8),
-    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
-add("Hat · plate open", "Long open hat: dense, washy, decays high-first",
-    el("hat", gain=0.7, dur=1800, f_lo=3000, span=2.6, chaos=1.0, t60=0.9, damp=0.8, edge=0.6, bloom=0.4, snap=0.8, click=0.08, click_ms=30, drive=1.6),
-    beater=("plastic", 0.9, 0.3, 1.0), reverb=dict(kind="off"))
-add("Hat · plate ride", "Ride: low bell body plus a long wash",
-    el("hat", gain=0.7, dur=2500, f_lo=1800, span=3.0, chaos=0.6, t60=1.7, damp=0.9, edge=0.45, bloom=0.3, snap=1.5, click=0.0, drive=1.4),
-    el("reson", gain=0.3, dur=1500, **reson(580, [2.76, 5.4, 8.93, 1.59, 4.1, 6.7, 10.4], [1.2, 1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2], [1.0, 0.7, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15])),
-    beater=("plastic", 0.9, 0.5, 1.0), reverb=dict(kind="plate", time=1.6, mix=0.08, damp=0.5))
-add("Hat · plate crash", "Crash: wide span, strong bloom, long tail",
-    el("hat", gain=0.6, dur=3500, f_lo=1100, span=3.8, chaos=1.0, t60=2.3, damp=0.9, edge=0.5, bloom=1.0, snap=2.0, click=0.15, click_ms=40, drive=1.8, width=0.7),
-    beater=("plastic", 0.7, 0.4, 1.0), reverb=dict(kind="plate", time=2.0, mix=0.1, damp=0.5))
-add("Hat · plate splash", "Small thin cymbal: high, fast bloom",
-    el("hat", gain=0.65, dur=1300, f_lo=4200, span=2.2, chaos=1.0, t60=0.55, damp=0.7, edge=0.7, bloom=0.8, snap=2.0, click=0.1, click_ms=25, drive=1.8),
-    beater=("plastic", 1.0, 0.3, 1.0), reverb=dict(kind="off"))
-add("Hat · soft-mallet gong", "Low plate struck with felt: the beater decides everything",
+OFF_RV = dict(kind="off")
+def cym(gain=0.7, dur=1000, width=0.5, **kw):
+    base = dict(f_lo=400, span=4.0, chaos=0.8, t60=1.0, damp=0.3, ring=0.5, wash=0.6, wash_hp=5000,
+                wash_t60=1.0, bloom_ms=1.0, bell=0.0, bell_f=700, bell_t60=1.0, shimmer=0.3,
+                sizzle=0.0, stick=0.5, drive=1.0)
+    base.update(kw)
+    return el("cymbal", gain=gain, dur=dur, width=width, **base)
+
+def cymbal(name, why, *els, rv=OFF_RV, master=0.7):
+    add(name, why, *els, reverb=rv, master=master)
+
+PLATE = lambda time=1.4, mix=0.08: dict(kind="plate", time=time, mix=mix, damp=0.25)
+ROOM = lambda time=1.0, mix=0.14: dict(kind="room", time=time, mix=mix, damp=0.3)
+
+cymbal("Hat · plate closed", "Tight closed hat: short metal ring under a bright hiss",
+    cym(dur=250, width=0.2, f_lo=520, span=4.4, t60=0.09, damp=0.1, ring=0.55, wash=0.75, wash_hp=7000, wash_t60=0.07, stick=0.6, shimmer=0.0))
+cymbal("Hat · plate pedal chick", "Two plates clapped shut by the foot: darker, no stick",
+    cym(dur=250, width=0.2, f_lo=380, span=4.2, t60=0.08, damp=0.2, ring=0.65, wash=0.55, wash_hp=4200, wash_t60=0.06, bloom_ms=4.0, stick=0.1, shimmer=0.0))
+cymbal("Hat · plate half-open", "Half-open sizzle: the two plates rattle against each other",
+    cym(dur=1000, width=0.35, f_lo=520, span=4.4, t60=0.45, damp=0.15, ring=0.5, wash=0.65, wash_hp=6000, wash_t60=0.5, sizzle=0.7, shimmer=0.5))
+cymbal("Hat · plate open", "Long open hat with a shimmering top",
+    cym(dur=2200, width=0.5, f_lo=500, span=4.4, t60=1.3, damp=0.2, ring=0.55, wash=0.65, wash_hp=5500, wash_t60=1.3, bloom_ms=8, sizzle=0.3, shimmer=0.6))
+cymbal("Hat · plate ride", "Ride: clear stick ping over a long quiet wash",
+    cym(dur=4000, f_lo=330, span=4.3, t60=3.0, damp=0.45, ring=0.35, wash=0.22, wash_hp=4500, wash_t60=2.5, bloom_ms=30, bell=0.35, bell_f=690, bell_t60=2.2, stick=0.7), rv=PLATE())
+cymbal("Hat · plate crash", "Crash: blooms after the hit and rings for seconds",
+    cym(dur=5000, width=0.9, f_lo=260, span=5.0, chaos=1.0, t60=3.5, damp=0.4, ring=0.6, wash=0.8, wash_hp=3000, wash_t60=2.6, bloom_ms=35, shimmer=0.6, stick=0.3, drive=1.3), rv=PLATE(1.8, 0.1))
+cymbal("Hat · plate splash", "Small thin cymbal: quick, high and gone",
+    cym(dur=1500, f_lo=800, span=3.8, t60=0.7, damp=0.2, ring=0.55, wash=0.7, wash_hp=5000, wash_t60=0.6, bloom_ms=10, shimmer=0.5, stick=0.4))
+cymbal("Hat · soft-mallet gong", "Low plate struck with felt: slow swell, deep ring",
     el("hat", gain=0.7, dur=3500, f_lo=260, span=2.8, chaos=0.5, t60=2.4, damp=0.6, edge=0.2, bloom=0.8, snap=0.0, click=0.0, drive=1.3, width=0.6),
-    beater=("felt", 0.3, 0.6, 1.0), reverb=dict(kind="hall", time=3.0, mix=0.12, damp=0.5))
-add("Hat · 808 + plate", "Square cluster for the chick, plate for the air",
+    cym(gain=0.35, dur=5000, f_lo=130, span=4.0, t60=4.0, damp=0.7, ring=0.6, wash=0.25, wash_hp=1500, wash_t60=3.0, bloom_ms=250, stick=0.0),
+    rv=dict(kind="hall", time=3.0, mix=0.12, damp=0.5))
+cymbal("Hat · 808 + plate", "Square cluster for the chick, noise for the air",
     el("metal", gain=0.35, dur=200, f_end=205, ratio=1.0, tau_ms=2, t60=0.08, warp=0.0, lo=4000, hi=12000, drive=1.5),
-    el("hat", gain=0.5, dur=400, f_lo=5000, span=1.8, chaos=1.0, t60=0.12, damp=0.6, edge=0.8, bloom=0.0, snap=1.0, click=0.2, click_ms=10, drive=1.8),
-    beater=("plastic", 0.7, 0.3, 1.0), reverb=dict(kind="off"))
+    cym(gain=0.5, dur=400, width=0.3, f_lo=900, span=3.6, t60=0.12, ring=0.35, wash=0.8, wash_hp=8000, wash_t60=0.14, stick=0.3))
+
+# ---- studio overheads: the kit's cymbals as two microphones above it hear them ------------------
+group("Studio overheads")
+cymbal("Overhead · tight hat", "Closed hat heard from above, in the room",
+    cym(dur=400, width=0.6, f_lo=480, span=4.4, t60=0.11, damp=0.15, ring=0.5, wash=0.6, wash_hp=6500, wash_t60=0.09, stick=0.7, shimmer=0.0), rv=ROOM(0.7, 0.16))
+cymbal("Overhead · open hat", "Open hat with air around it",
+    cym(dur=2200, width=0.8, f_lo=460, span=4.4, t60=1.1, damp=0.2, ring=0.5, wash=0.6, wash_hp=5000, wash_t60=1.0, sizzle=0.35, shimmer=0.6, bloom_ms=10), rv=ROOM())
+cymbal("Overhead · dry ride", "Dry, woody ride: mostly stick, short wash",
+    cym(dur=2500, width=0.6, f_lo=360, span=4.0, t60=1.4, damp=0.7, ring=0.35, wash=0.15, wash_hp=4000, wash_t60=1.0, bell=0.25, bell_f=610, bell_t60=0.9, stick=0.9), rv=ROOM(0.8, 0.1))
+cymbal("Overhead · ride bell", "Struck on the bell: a hard singing ping",
+    cym(dur=4000, width=0.6, f_lo=420, span=4.2, t60=2.0, damp=0.5, ring=0.22, wash=0.1, wash_t60=1.5, bell=0.9, bell_f=880, bell_t60=3.2, stick=0.6), rv=ROOM(1.2, 0.12))
+cymbal("Overhead · sizzle ride", "Ride with rivets that keep chattering",
+    cym(dur=5000, width=0.8, f_lo=320, span=4.4, t60=3.2, damp=0.35, ring=0.3, wash=0.3, wash_hp=4800, wash_t60=3.5, bloom_ms=60, bell=0.25, bell_f=640, bell_t60=2.0, sizzle=0.7, stick=0.7), rv=ROOM())
+cymbal("Overhead · dark crash", "Large thin crash, low and trashy edge",
+    cym(dur=5000, width=1.0, f_lo=180, span=5.0, chaos=1.0, t60=3.2, damp=0.5, ring=0.7, wash=0.65, wash_hp=1800, wash_t60=2.4, bloom_ms=60, shimmer=0.7, stick=0.2, drive=1.4), rv=ROOM(1.4, 0.18))
+cymbal("Overhead · bright crash", "Fast glassy crash",
+    cym(dur=4000, width=1.0, f_lo=420, span=4.6, chaos=1.0, t60=2.4, damp=0.15, ring=0.5, wash=0.85, wash_hp=4500, wash_t60=1.9, bloom_ms=20, shimmer=0.6, stick=0.4, drive=1.2), rv=ROOM(1.4, 0.16))
+cymbal("Overhead · china", "China: clashing low ring and a harsh wash that stops early",
+    cym(dur=3000, width=0.9, f_lo=240, span=3.6, chaos=1.0, t60=1.6, damp=0.2, ring=0.9, wash=0.55, wash_hp=2200, wash_t60=1.0, bloom_ms=12, shimmer=1.0, sizzle=0.4, stick=0.5, drive=2.4), rv=ROOM(1.0, 0.14))
+
+# ---- shakers and hand percussion: beads in a shell, forward and back ----------------------------
+group("Shakers and hand percussion")
+def shk(gain=0.7, dur=300, width=0.3, **kw):
+    base = dict(f1=5000, q1=2.0, f2=9000, q2=3.0, mix2=0.6, beads=4000, grain_ms=2.5, stroke_ms=80,
+                rise=0.35, strokes=1, gap_ms=130, back=0.6, back_tone=0.85, air=0.3, jingle=0.0,
+                jingle_t60=0.2, drive=1.0)
+    base.update(kw)
+    return el("shaker", gain=gain, dur=dur, width=width, **base)
+
+def shaker(name, why, *els, rv=OFF_RV, master=0.9):
+    add(name, why, *els, reverb=rv, master=master)
+
+MARACA = dict(f1=3200, q1=4.0, f2=6500, q2=3.0, mix2=0.5, beads=1400, grain_ms=2.0, air=0.15)
+shaker("Shaker · maraca", "One flick of a maraca: seeds hit the skin at once",
+    shk(dur=200, stroke_ms=60, rise=0.55, **MARACA))
+shaker("Shaker · maraca return", "Flick and the softer swing back",
+    shk(dur=350, stroke_ms=65, rise=0.55, strokes=2, gap_ms=150, back=0.55, back_tone=0.82, **MARACA))
+shaker("Shaker · maraca pair", "Two maracas, high and low, a hair apart",
+    shk(gain=1.0, dur=350, stroke_ms=60, rise=0.5, strokes=2, gap_ms=145, pan=-0.6, **MARACA),
+    shk(gain=0.95, dur=350, delay=14, stroke_ms=70, rise=0.5, strokes=2, gap_ms=145, pan=0.6, **{**MARACA, "f1": 2500, "f2": 5200}))
+EGG = dict(f1=6200, q1=2.5, f2=9500, q2=3.0, mix2=0.7, beads=6000, grain_ms=1.2, air=0.25)
+shaker("Shaker · egg", "Small egg shaker, one crisp stroke",
+    shk(dur=200, stroke_ms=75, **EGG))
+shaker("Shaker · egg return", "Egg shaker forward and back",
+    shk(dur=400, stroke_ms=85, strokes=2, gap_ms=130, back=0.65, back_tone=0.88, **EGG))
+TUBE = dict(f1=4600, q1=1.6, f2=8200, q2=2.0, mix2=0.6, beads=9000, grain_ms=2.0, air=0.4)
+shaker("Shaker · tube forward", "Forward stroke alone, for playing your own pattern",
+    shk(dur=200, stroke_ms=110, rise=0.6, **TUBE))
+shaker("Shaker · tube return", "The return stroke alone: softer and lower",
+    shk(gain=0.45, dur=200, stroke_ms=100, rise=0.7, **{**TUBE, "f1": 3900, "f2": 7000}))
+shaker("Shaker · tube 16ths", "One beat of steady sixteenths at 120 BPM, forward and back",
+    shk(dur=550, stroke_ms=110, rise=0.55, strokes=4, gap_ms=125, back=0.55, **TUBE))
+shaker("Shaker · cabasa", "Steel beads scraped around a cylinder",
+    shk(dur=300, f1=5200, q1=1.0, f2=10500, q2=1.5, mix2=0.9, beads=1100, grain_ms=0.6, stroke_ms=170, rise=0.2, air=0.7, drive=1.4))
+shaker("Shaker · caxixi", "Woven basket with seeds: woody, two-sided",
+    shk(dur=400, f1=1900, q1=3.0, f2=4200, q2=2.0, mix2=0.8, beads=1800, grain_ms=2.5, stroke_ms=95, strokes=2, gap_ms=160, back=0.75, back_tone=1.35, air=0.2))
+shaker("Shaker · seed pods", "Loose dry pods: sparse, clacking, uneven",
+    shk(dur=600, f1=1500, q1=6.0, f2=3300, q2=5.0, beads=260, grain_ms=3.0, stroke_ms=260, rise=0.3, air=0.05, width=0.8))
+shaker("Shaker · sand", "Fine sand in a tube: smooth hiss that swells",
+    shk(dur=500, f1=6500, q1=0.7, f2=11000, q2=0.8, beads=18000, grain_ms=1.0, stroke_ms=220, rise=0.65, strokes=2, gap_ms=240, air=0.9))
+JINGLE = dict(f1=6000, q1=1.5, f2=9000, q2=2.0, mix2=0.6, air=0.2)
+shaker("Shaker · tambourine hit", "A slap on the head, all jingles at once",
+    shk(dur=600, beads=2500, grain_ms=4.0, stroke_ms=60, rise=0.05, jingle=0.6, jingle_t60=0.3, **JINGLE),
+    el("modal", gain=0.25, dur=200, **modal(190, MEMB, [0.12, 0.09, 0.07, 0.05, 0.04, 0.03], [1, 0.6, 0.4, 0.3, 0.2, 0.1], click=0.0)),
+    rv=ROOM(0.6, 0.08))
+shaker("Shaker · tambourine return", "Tambourine shaken out and back",
+    shk(dur=600, beads=700, grain_ms=2.5, stroke_ms=110, rise=0.6, strokes=2, gap_ms=170, back=0.7, back_tone=0.95, jingle=0.8, jingle_t60=0.14, **JINGLE))
+shaker("Shaker · sleigh bells", "A strap of small bells shaken twice",
+    shk(dur=900, f1=6500, q1=3.0, f2=8800, q2=4.0, beads=320, grain_ms=1.5, stroke_ms=170, strokes=3, gap_ms=190, back=0.8, air=0.05, jingle=1.0, jingle_t60=0.45))
 
 # ---- foley and sound design: found sounds, mostly out of the plate and cluster sources ---------
 group("Foley and found sounds")
