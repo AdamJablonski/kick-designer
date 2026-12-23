@@ -1359,7 +1359,7 @@ impl Shaker {
             z[2] = z[3] - a1 * v;
             z[3] = -b * u - a2 * v;
             // let silent filters settle to zero
-            if v.abs() < 1e-12 && x == 0.0 {
+            if v.abs() < 1e-6 && z[0].abs() < 1e-6 && x == 0.0 {
                 *z = [0.0; 4];
             }
             y += v * self.gain[j];
@@ -1415,6 +1415,8 @@ struct Cymbal {
     crack: [f32; N_BANDS],
     crack_mul: f32,
     gain: [f32; N_BANDS],
+    /// Each band's loudness, worked out once per block (the `_mul`s are per block too).
+    env: [f32; N_BANDS],
     drift: [f32; N_BANDS],
     c1: [f32; N_CYM_MODES],
     c2: [f32; N_CYM_MODES],
@@ -1459,8 +1461,9 @@ impl Cymbal {
             bloom: [0.0; N_BANDS],
             bloom_mul: [0.0; N_BANDS],
             crack: [0.0; N_BANDS],
-            crack_mul: decay_mul(HIT_T60 as f64, sr) as f32,
+            crack_mul: decay_mul(HIT_T60 as f64, sr / CYM_BLOCK as f64) as f32,
             gain: [1.0; N_BANDS],
+            env: [0.0; N_BANDS],
             drift: [0.0; N_BANDS],
             c1: [0.0; N_CYM_MODES],
             c2: [0.0; N_CYM_MODES],
@@ -1497,12 +1500,13 @@ impl Cymbal {
             let g = level * rate * p[6] * libm::pow(fc / 3000.0, 0.7 * tilt) * wobble(0.3);
             c.fast[j] = (a * g) as f32;
             c.crack[j] = (crack * g * wobble(0.3)) as f32;
-            c.fast_mul[j] = decay_mul((ta * life(fc) * wobble(0.15)).max(0.004), sr) as f32;
+            let blocks = sr / CYM_BLOCK as f64;
+            c.fast_mul[j] = decay_mul((ta * life(fc) * wobble(0.15)).max(0.004), blocks) as f32;
             c.slow[j] = (b * g) as f32;
-            c.slow_mul[j] = decay_mul((tb * life(fc) * wobble(0.15)).max(0.004), sr) as f32;
+            c.slow_mul[j] = decay_mul((tb * life(fc) * wobble(0.15)).max(0.004), blocks) as f32;
             let swell = bloom * p[10] + 0.02 * (p[10] - 1.0).max(0.0);
             c.bloom[j] = if swell > 1e-4 { 1.0 } else { 0.0 };
-            c.bloom_mul[j] = exp(-1.0 / (swell.max(1e-4) * wobble(0.4) * sr)) as f32;
+            c.bloom_mul[j] = exp(-1.0 / (swell.max(1e-4) * wobble(0.4) * blocks)) as f32;
         }
         for k in 0..N_CYM_MODES {
             let [f, a, t] = MODES[kind][k].map(|v| v as f64);
@@ -1544,6 +1548,18 @@ impl Cymbal {
                     g *= 1.0 + 2.5 * sizzle * self.rivet;
                 }
                 self.gain[j] = g;
+                // the parts are independent noise, so their powers add
+                let (f, s, h) = (self.fast[j], self.slow[j], self.crack[j]);
+                let body = (f * f + s * s) * (1.0 - self.bloom[j]) * (1.0 - self.bloom[j]);
+                self.env[j] = libm::sqrtf(body + h * h) * g;
+                self.fast[j] *= self.fast_mul[j];
+                self.slow[j] *= self.slow_mul[j];
+                self.bloom[j] *= self.bloom_mul[j];
+                self.crack[j] *= self.crack_mul;
+                // 80 dB down is silence
+                if f + s + h < 2e-5 {
+                    self.env[j] = 0.0;
+                }
             }
         }
         if xor_noise(&mut self.seed).abs() < (500.0 / self.sr) as f32 {
@@ -1552,15 +1568,8 @@ impl Cymbal {
         self.rivet *= 0.99;
         let mut y = 0.0f32;
         for j in 0..N_BANDS {
-            // the parts are independent noise, so their powers add
-            let (f, s, h) = (self.fast[j], self.slow[j], self.crack[j]);
-            let body = (f * f + s * s) * (1.0 - self.bloom[j]) * (1.0 - self.bloom[j]);
-            let env = libm::sqrtf(body + h * h) * self.gain[j];
-            self.fast[j] *= self.fast_mul[j];
-            self.slow[j] *= self.slow_mul[j];
-            self.bloom[j] *= self.bloom_mul[j];
-            self.crack[j] *= self.crack_mul;
-            if self.fast[j] + self.slow[j] + self.crack[j] < 1e-7 {
+            let env = self.env[j];
+            if env == 0.0 {
                 continue;
             }
             // two identical band-passes in a row
@@ -1575,9 +1584,12 @@ impl Cymbal {
             y += v * env;
         }
         for k in 0..N_CYM_MODES {
+            if self.y1[k] == 0.0 && self.y2[k] == 0.0 {
+                continue;
+            }
             let mut v = self.c1[k] * self.y1[k] - self.c2[k] * self.y2[k];
-            if v.abs() < 1e-9 && self.y1[k].abs() < 1e-9 {
-                v = 0.0;
+            if v.abs() < 1e-6 && self.y1[k].abs() < 1e-6 {
+                (v, self.y1[k]) = (0.0, 0.0);
             }
             self.y2[k] = self.y1[k];
             self.y1[k] = v;
@@ -1601,6 +1613,7 @@ impl Cymbal {
             self.slow[j] = o.slow[j];
             self.bloom[j] = o.bloom[j];
             self.crack[j] = o.crack[j];
+            self.env[j] = o.env[j];
         }
     }
 }

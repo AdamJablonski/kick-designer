@@ -72,7 +72,12 @@ def main(out):
     with open(out, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
     spec_only = {"sr": SR, "methods": {k: v["spec"] for k, v in doc["methods"].items()}}
-    with open(out.replace("golden.json", "methods.json"), "w") as f:
+    spec_path = out.replace("golden.json", "methods.json")
+    # sources written in Rust only (shaker, cymbal, pot) keep their place after the Python ones
+    with open(spec_path) as f:
+        for k, v in json.load(f)["methods"].items():
+            spec_only["methods"].setdefault(k, v)
+    with open(spec_path, "w") as f:
         json.dump(spec_only, f, indent=1)
     print("wrote", out, {k: len(v["spec"]) for k, v in doc["methods"].items()})
 
