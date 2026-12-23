@@ -1186,8 +1186,8 @@ impl Shaker {
         };
         // the two sides of the shell are tuned apart so the back stroke can differ
         const RATIOS: [f64; N_JINGLE] = [1.0, 1.17, 1.43, 1.71, 2.09, 2.53];
-        for k in 0..N_JINGLE {
-            let f = (5200.0 * RATIOS[k]).min(0.45 * sr);
+        for (k, ratio) in RATIOS.into_iter().enumerate() {
+            let f = (5200.0 * ratio).min(0.45 * sr);
             let w = TAU * f / sr;
             let rad = decay_mul(p[15] * (1.0 - 0.08 * k as f64), sr);
             s.jc1[k] = 2.0 * rad * cos(w);
@@ -1234,7 +1234,7 @@ impl Shaker {
         let white = 2.0 * lcg(&mut self.seed) - 1.0;
         let x = (self.energy + rub) * white;
         self.energy = flush(self.energy * self.grain_mul);
-        if self.n % 32 == 0 {
+        if self.n.is_multiple_of(32) {
             let tone = if back { self.p[12] } else { 1.0 };
             for (i, f) in [self.p[0], self.p[2]].into_iter().enumerate() {
                 let q = self.p[2 * i + 1];
