@@ -109,13 +109,21 @@ def die_face(size, face, angle=0):
     return out
 
 
+def fit(d, text, width, size, bold=True):
+    """The size, at most `size`, at which `text` fits a cell `width` wide."""
+    while size > 11 and d.textlength(text, font=font(size, bold)) > width - 6:
+        size -= 1
+    return size
+
+
 def centred(d, box, text, size=22, fill=TXT, bold=True):
     x, y, w, h = box
     f = font(size, bold)
-    while size > 11 and d.textlength(text, font=f) > w - 6:
-        size -= 1
-        f = font(size, bold)
-    left, top, right, bottom = d.textbbox((0, 0), text, font=f)
+    size = fit(d, text, w, size, bold)
+    f = font(size, bold)
+    left, _, right, _ = d.textbbox((0, 0), text, font=f)
+    # the height of a capital, not of this text: labels side by side share one baseline
+    _, top, _, bottom = d.textbbox((0, 0), "H", font=f)
     d.text((x + (w - (right - left)) / 2 - left, y + (h - (bottom - top)) / 2 - top), text, font=f, fill=fill)
 
 
@@ -841,8 +849,9 @@ def math_page(s):
     top = [("mdice", "DICE"), ("mundo", "UNDO"), ("moff", "ALL OFF")]
     starts = ["DIFFERENCE", "FUZZ", "TAIL CUTTER", "FOLD", "EDGE", "TUNED COMB", "DUST"]  # fx.rs STARTS
     top += [("mst%d" % (i + 1), text) for i, text in enumerate(starts)]
+    size = min(fit(p.d, text, 113, 17) for _, text in top)  # one size for the whole row
     for i, (pid, text) in enumerate(top):
-        p.button(pid, (100 + i * 117, 4, 113, 40), text, 17)
+        p.button(pid, (100 + i * 117, 4, 113, 40), text, size)
     # the pictures: in to out, and the last hit before (grey) and after (orange) the effects
     p.box((10, 50, 138, 132))
     p.d.line([15, 116, 142, 116], fill=(70, 70, 82))
@@ -891,7 +900,7 @@ def mod_page(s):
     for x, pid, caption in [(10, "knob", "knob"), (204, "modcount", "count"), (354, "modmax", "range")]:
         p.field(pid, (x, 4, 146, 40), caption, 28)
     p.dice("rndmods", (160, 4, 40, 40))
-    p.button("clrmods", (504, 4, 160, 40), "CLEAR", 17)
+    p.button("clrmods", (504, 4, 160, 40), "CLEAR", 16)
     p.field("wheel", (674, 4, 146, 40), "wheel", 28)
     p.field("wheelkinds", (868, 4, 146, 40), "kinds", 28)
     p.dice("rndwheel", (824, 4, 40, 40))
