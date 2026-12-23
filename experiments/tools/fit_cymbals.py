@@ -11,6 +11,7 @@ import numpy as np
 
 SR = 48000
 N_BANDS, N_MODES = 20, 48
+HIT_T60 = 0.08
 EDGES = np.geomspace(150.0, 22000.0, N_BANDS + 1)
 # order = the values of the `kind` parameter
 KINDS = [("closed hat", "hh/oh_hh_closed_vl3_rr1"), ("half-open hat", "hh/oh_hh_half_vl3_rr1"),
@@ -136,10 +137,27 @@ def fit(path, M):
     found = modes(x)
     env, dt = band_envelopes(x, found)
     bands = [fit_decay(e, dt) for e in env]
-    for part in (0, 2):
+    # the strike itself: what the first 30 ms hold beyond (or short of) the two decays
+    t = (np.arange(int(0.03 * SR)) + 0.5) / SR
+    for b, e in zip(bands, env):
+        real = e[: int(0.03 / dt)].mean()
+
+        def model(bloom):
+            swell = 1 - np.exp(-t / bloom) if bloom > 1e-4 else 1.0
+            return np.mean((b[0] * 10 ** (-6 * t / b[1]) + b[2] * 10 ** (-6 * t / b[3])) * swell ** 2)
+
+        if model(b[4]) > 1.4 * real:                                    # it swells in: slow the rise
+            lo, hi = max(b[4], 1e-4), 0.3
+            for _ in range(30):
+                mid = np.sqrt(lo * hi)
+                lo, hi = (mid, hi) if model(mid) > real else (lo, mid)
+            b[4] = float(lo)
+        excess = max(real - model(b[4]), 0.0)
+        b.append(float(excess / np.mean(10 ** (-6 * t / HIT_T60))))
+    for part in (0, 2, 5):
         target = np.array([b[part] for b in bands])
         g = target / np.maximum(M.sum(0), 1e-12)
-        for _ in range(60):
+        for _ in range(60 if target.any() else 0):
             g *= target / np.maximum(M @ g, 1e-20)
             g = np.minimum(g, 1e4)
         for b, v in zip(bands, g):
@@ -150,6 +168,7 @@ def fit(path, M):
     for b in bands:
         b[0] *= k
         b[2] *= k
+        b[5] *= k
     return bands, [(f, a * k, t) for f, a, t, _ in found]
 
 
@@ -169,8 +188,9 @@ def main():
         B.append((name, bands))
         Md.append((name, ms))
         print(name, len([m for m in ms if m[1] > 0]), "partials")
-    out += ["/// Per kind and band: fast amplitude, its RT60, slow amplitude, its RT60, bloom time (s).",
-            "#[rustfmt::skip]", "pub const BANDS: [[[f32; 5]; N_BANDS]; N_KINDS] = ["]
+    out += ["/// Per kind and band: fast amplitude, its RT60, slow amplitude, its RT60, bloom time (s), and the",
+            "/// amplitude of the strike itself, which dies in `HIT_T60` seconds.",
+            f"pub const HIT_T60: f32 = {HIT_T60};", "#[rustfmt::skip]", "pub const BANDS: [[[f32; 6]; N_BANDS]; N_KINDS] = ["]
     for name, bands in B:
         out.append(f"    // {name}")
         out.append("    [")

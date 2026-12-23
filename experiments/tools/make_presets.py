@@ -422,55 +422,42 @@ cymbal("Pot · big lid crash", "The biggest lid, dropped flat",
 cymbal("Pot · small lid", "Small thin lid: quick and high",
     pot(dur=1500, f_lo=800, span=3.8, t60=0.7, damp=0.2, ring=0.55, wash=0.7, wash_hp=5000, wash_t60=0.6, bloom_ms=10, shimmer=0.5, stick=0.4))
 
-# ---- shakers and hand percussion: beads in a shell, forward and back ----------------------------
+# ---- shakers and hand percussion: real shakers' strokes, forward and back ------------------------
 group("Shakers and hand percussion")
-def shk(gain=0.7, dur=300, width=0.3, **kw):
-    base = dict(f1=5000, q1=2.0, f2=9000, q2=3.0, mix2=0.6, beads=4000, grain_ms=2.5, stroke_ms=80,
-                rise=0.35, strokes=1, gap_ms=130, back=0.6, back_tone=0.85, air=0.3, jingle=0.0,
-                jingle_t60=0.2, drive=1.0, vary=0.6)
+BIG, SMALL, HIGH, LOW, CABASA, TAMB, ORCH, SLEIGH = range(8)
+
+def shk(kind, gain=0.8, dur=400, width=0.3, **kw):
+    base = dict(kind=kind, tune=440, length=1.0, strokes=1, gap_ms=160, back=0.9, beads=1.0, grain=1.0,
+                clump=1.0, bright=0.0, jingle=1.0, vary=0.6, drive=0.5, start=0)
     base.update(kw)
     return el("shaker", gain=gain, dur=dur, width=width, **base)
 
 def shaker(name, why, *els, rv=OFF_RV, master=0.9):
     add(name, why, *els, reverb=rv, master=master)
 
-MARACA = dict(f1=3400, q1=4.0, f2=6500, q2=3.0, mix2=0.5, beads=900, grain_ms=1.5, air=0.15)
-shaker("Shaker · maraca", "One flick of a maraca: seeds hit the skin at once",
-    shk(dur=200, stroke_ms=60, rise=0.55, **MARACA))
-shaker("Shaker · maraca return", "Flick and the softer swing back",
-    shk(dur=350, stroke_ms=65, rise=0.55, strokes=2, gap_ms=150, back=0.55, back_tone=0.82, **MARACA))
-shaker("Shaker · maraca pair", "Two maracas, high and low, a hair apart",
-    shk(gain=1.0, dur=350, stroke_ms=60, rise=0.5, strokes=2, gap_ms=145, pan=-0.6, **MARACA),
-    shk(gain=0.95, dur=350, delay=14, stroke_ms=70, rise=0.5, strokes=2, gap_ms=145, pan=0.6, **{**MARACA, "f1": 2500, "f2": 5200}))
-EGG = dict(f1=8000, q1=2.0, f2=12000, q2=2.5, mix2=0.8, beads=3500, grain_ms=0.9, air=0.3)
-shaker("Shaker · egg", "Small egg shaker, one crisp stroke",
-    shk(dur=300, stroke_ms=120, rise=0.45, **EGG))
-shaker("Shaker · egg return", "Egg shaker forward and back",
-    shk(dur=500, stroke_ms=130, rise=0.45, strokes=2, gap_ms=160, back=0.65, back_tone=0.88, **EGG))
-TUBE = dict(f1=4400, q1=2.5, f2=7800, q2=2.0, mix2=0.45, beads=2600, grain_ms=1.4, air=0.3)
-shaker("Shaker · tube forward", "Forward stroke alone, for playing your own pattern",
-    shk(dur=350, stroke_ms=200, rise=0.5, **TUBE))
-shaker("Shaker · tube return", "The return stroke alone: softer and lower",
-    shk(gain=0.55, dur=400, stroke_ms=260, rise=0.45, **{**TUBE, "f1": 3900, "f2": 7000}))
-shaker("Shaker · tube 16ths", "One beat of steady sixteenths at 120 BPM, forward and back",
-    shk(dur=600, stroke_ms=125, rise=0.55, strokes=4, gap_ms=125, back=0.55, **TUBE))
-shaker("Shaker · cabasa", "Steel beads scraped around a cylinder",
-    shk(dur=300, f1=12000, q1=1.5, f2=15000, q2=2.0, mix2=0.9, beads=1100, grain_ms=0.6, stroke_ms=170, rise=0.2, air=0.7, drive=1.4))
-shaker("Shaker · caxixi", "Woven basket with seeds: woody, two-sided",
-    shk(dur=400, f1=1900, q1=3.0, f2=4200, q2=2.0, mix2=0.8, beads=1800, grain_ms=2.5, stroke_ms=95, strokes=2, gap_ms=160, back=0.75, back_tone=1.35, air=0.2))
-shaker("Shaker · seed pods", "Loose dry pods: sparse, clacking, uneven",
-    shk(dur=600, f1=1500, q1=6.0, f2=3300, q2=5.0, beads=260, grain_ms=3.0, stroke_ms=260, rise=0.3, air=0.05, width=0.8))
-shaker("Shaker · sand", "Fine sand in a tube: smooth hiss that swells",
-    shk(dur=500, f1=6500, q1=0.7, f2=11000, q2=0.8, beads=18000, grain_ms=1.0, stroke_ms=220, rise=0.65, strokes=2, gap_ms=240, air=0.9))
-JINGLE = dict(f1=6000, q1=1.5, f2=9000, q2=2.0, mix2=0.6, air=0.2)
-shaker("Shaker · tambourine hit", "A slap on the head, all jingles at once",
-    shk(dur=600, beads=2500, grain_ms=4.0, stroke_ms=60, rise=0.05, jingle=0.6, jingle_t60=0.3, **JINGLE),
+shaker("Shaker · tube forward", "Large shaker, the forward stroke alone", shk(BIG, dur=500))
+shaker("Shaker · tube return", "The return stroke alone", shk(BIG, dur=600, start=1, back=1.0))
+shaker("Shaker · tube 16ths", "One beat of sixteenths at 120 BPM, forward and back", shk(BIG, dur=900, strokes=4, gap_ms=125, length=0.6))
+shaker("Shaker · egg", "Small shaker, one crisp stroke", shk(SMALL, dur=350))
+shaker("Shaker · egg return", "Small shaker forward and back", shk(SMALL, dur=500, strokes=2, gap_ms=180))
+shaker("Shaker · tight flick", "Small shaker, high and fast, forward and back", shk(HIGH, dur=300, strokes=2, gap_ms=120))
+shaker("Shaker · low flick", "Small shaker, low and fast, forward and back", shk(LOW, dur=300, strokes=2, gap_ms=120))
+shaker("Shaker · cabasa", "Steel beads scraped around a cylinder", shk(CABASA, dur=300))
+shaker("Shaker · cabasa return", "Cabasa twisted out and back", shk(CABASA, dur=450, strokes=2, gap_ms=170))
+shaker("Shaker · maraca", "Maraca, approximated from the small shaker tuned down", shk(LOW, dur=200, tune=240, beads=0.25, grain=1.3, length=0.8))
+shaker("Shaker · maraca return", "Maraca flick and swing back, approximated", shk(LOW, dur=350, tune=240, beads=0.25, grain=1.3, length=0.8, strokes=2, gap_ms=150, back=0.7))
+shaker("Shaker · maraca pair", "Two maracas a hair apart, approximated",
+    shk(LOW, gain=0.7, dur=350, tune=265, beads=0.25, strokes=2, gap_ms=145, back=0.7, pan=-0.6),
+    shk(LOW, gain=0.65, dur=350, delay=14, tune=205, beads=0.25, strokes=2, gap_ms=145, back=0.7, pan=0.6))
+shaker("Shaker · caxixi", "Woven basket with seeds, approximated from the large shaker", shk(BIG, dur=600, tune=260, beads=0.35, grain=1.5, strokes=2, gap_ms=170, length=0.7))
+shaker("Shaker · seed pods", "Loose dry pods, sparse and clacking, approximated", shk(BIG, dur=800, tune=180, beads=0.12, grain=1.6, clump=1.6, length=1.3, width=0.8))
+shaker("Shaker · sand", "Fine sand: a smooth swelling hiss, approximated", shk(SMALL, dur=800, tune=360, beads=3.0, grain=2.0, clump=0.0, length=1.8, strokes=2, gap_ms=300))
+shaker("Shaker · tambourine hit", "A slap, all jingles at once", shk(TAMB, dur=900, length=0.7, jingle=1.4),
     el("modal", gain=0.25, dur=200, **modal(190, MEMB, [0.12, 0.09, 0.07, 0.05, 0.04, 0.03], [1, 0.6, 0.4, 0.3, 0.2, 0.1], click=0.0)),
     rv=ROOM(0.6, 0.08))
-shaker("Shaker · tambourine return", "Tambourine shaken out and back",
-    shk(dur=600, beads=700, grain_ms=2.5, stroke_ms=110, rise=0.6, strokes=2, gap_ms=170, back=0.7, back_tone=0.95, jingle=0.8, jingle_t60=0.14, **JINGLE))
-shaker("Shaker · sleigh bells", "A strap of small bells shaken twice",
-    shk(dur=900, f1=6500, q1=3.0, f2=8800, q2=4.0, beads=320, grain_ms=1.5, stroke_ms=170, strokes=3, gap_ms=190, back=0.8, air=0.05, jingle=1.0, jingle_t60=0.45))
+shaker("Shaker · tambourine return", "Tambourine shaken out and back", shk(TAMB, dur=900, strokes=2, gap_ms=220, length=0.8))
+shaker("Shaker · orchestral tambourine", "Big tambourine, one shake", shk(ORCH, dur=700))
+shaker("Shaker · sleigh bells", "A strap of small bells shaken twice", shk(SLEIGH, dur=1500, strokes=2, gap_ms=260, length=0.8, jingle=1.5))
 
 # ---- foley and sound design: found sounds, mostly out of the plate and cluster sources ---------
 group("Foley and found sounds")

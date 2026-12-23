@@ -6155,268 +6155,33 @@
    }
   },
   {
-   "name": "Shaker \u00b7 maraca",
+   "name": "Shaker \u00b7 tube forward",
    "group": "Shakers and hand percussion",
-   "inspiration": "One flick of a maraca: seeds hit the skin at once",
+   "inspiration": "Large shaker, the forward stroke alone",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
-     "delay_ms": 0.0,
-     "dur_ms": 200,
-     "attack_ms": 0.0,
-     "params": [
-      3400,
-      4.0,
-      6500,
-      3.0,
-      0.5,
-      900,
-      1.5,
-      60,
-      0.55,
-      1,
-      130,
-      0.6,
-      0.85,
-      0.15,
-      0,
-      0.2,
-      1.0,
-      0.6
-     ],
-     "width": 0.3
-    }
-   ],
-   "reverb": {
-    "kind": "off"
-   }
-  },
-  {
-   "name": "Shaker \u00b7 maraca return",
-   "group": "Shakers and hand percussion",
-   "inspiration": "Flick and the softer swing back",
-   "master": 0.9,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 0.7,
-     "delay_ms": 0.0,
-     "dur_ms": 350,
-     "attack_ms": 0.0,
-     "params": [
-      3400,
-      4.0,
-      6500,
-      3.0,
-      0.5,
-      900,
-      1.5,
-      65,
-      0.55,
-      2,
-      150,
-      0.55,
-      0.82,
-      0.15,
-      0,
-      0.2,
-      1.0,
-      0.6
-     ],
-     "width": 0.3
-    }
-   ],
-   "reverb": {
-    "kind": "off"
-   }
-  },
-  {
-   "name": "Shaker \u00b7 maraca pair",
-   "group": "Shakers and hand percussion",
-   "inspiration": "Two maracas, high and low, a hair apart",
-   "master": 0.9,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 1.0,
-     "delay_ms": 0.0,
-     "dur_ms": 350,
-     "attack_ms": 0.0,
-     "params": [
-      3400,
-      4.0,
-      6500,
-      3.0,
-      0.5,
-      900,
-      1.5,
-      60,
-      0.5,
-      2,
-      145,
-      0.6,
-      0.85,
-      0.15,
-      0,
-      0.2,
-      1.0,
-      0.6
-     ],
-     "pan": -0.6,
-     "width": 0.3
-    },
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 0.95,
-     "delay_ms": 14,
-     "dur_ms": 350,
-     "attack_ms": 0.0,
-     "params": [
-      2500,
-      4.0,
-      5200,
-      3.0,
-      0.5,
-      900,
-      1.5,
-      70,
-      0.5,
-      2,
-      145,
-      0.6,
-      0.85,
-      0.15,
-      0,
-      0.2,
-      1.0,
-      0.6
-     ],
-     "pan": 0.6,
-     "width": 0.3
-    }
-   ],
-   "reverb": {
-    "kind": "off"
-   }
-  },
-  {
-   "name": "Shaker \u00b7 egg",
-   "group": "Shakers and hand percussion",
-   "inspiration": "Small egg shaker, one crisp stroke",
-   "master": 0.9,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 0.7,
-     "delay_ms": 0.0,
-     "dur_ms": 300,
-     "attack_ms": 0.0,
-     "params": [
-      8000,
-      2.0,
-      12000,
-      2.5,
-      0.8,
-      3500,
-      0.9,
-      120,
-      0.45,
-      1,
-      130,
-      0.6,
-      0.85,
-      0.3,
-      0,
-      0.2,
-      1.0,
-      0.6
-     ],
-     "width": 0.3
-    }
-   ],
-   "reverb": {
-    "kind": "off"
-   }
-  },
-  {
-   "name": "Shaker \u00b7 egg return",
-   "group": "Shakers and hand percussion",
-   "inspiration": "Egg shaker forward and back",
-   "master": 0.9,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
      "dur_ms": 500,
      "attack_ms": 0.0,
      "params": [
-      8000,
-      2.0,
-      12000,
-      2.5,
-      0.8,
-      3500,
-      0.9,
-      130,
-      0.45,
-      2,
-      160,
-      0.65,
-      0.88,
-      0.3,
       0,
-      0.2,
+      440,
       1.0,
-      0.6
-     ],
-     "width": 0.3
-    }
-   ],
-   "reverb": {
-    "kind": "off"
-   }
-  },
-  {
-   "name": "Shaker \u00b7 tube forward",
-   "group": "Shakers and hand percussion",
-   "inspiration": "Forward stroke alone, for playing your own pattern",
-   "master": 0.9,
-   "patch": [
-    {
-     "enabled": true,
-     "method": "shaker",
-     "gain": 0.7,
-     "delay_ms": 0.0,
-     "dur_ms": 350,
-     "attack_ms": 0.0,
-     "params": [
-      4400,
-      2.5,
-      7800,
-      2.0,
-      0.45,
-      2600,
-      1.4,
-      200,
-      0.5,
       1,
-      130,
-      0.6,
-      0.85,
-      0.3,
-      0,
-      0.2,
+      160,
+      0.9,
       1.0,
-      0.6
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }
@@ -6428,35 +6193,31 @@
   {
    "name": "Shaker \u00b7 tube return",
    "group": "Shakers and hand percussion",
-   "inspiration": "The return stroke alone: softer and lower",
+   "inspiration": "The return stroke alone",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.55,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 400,
+     "dur_ms": 600,
      "attack_ms": 0.0,
      "params": [
-      3900,
-      2.5,
-      7000,
-      2.0,
-      0.45,
-      2600,
-      1.4,
-      260,
-      0.45,
-      1,
-      130,
-      0.6,
-      0.85,
-      0.3,
       0,
-      0.2,
+      440,
       1.0,
-      0.6
+      1,
+      160,
+      1,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      1
      ],
      "width": 0.3
     }
@@ -6468,35 +6229,175 @@
   {
    "name": "Shaker \u00b7 tube 16ths",
    "group": "Shakers and hand percussion",
-   "inspiration": "One beat of steady sixteenths at 120 BPM, forward and back",
+   "inspiration": "One beat of sixteenths at 120 BPM, forward and back",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 600,
+     "dur_ms": 900,
      "attack_ms": 0.0,
      "params": [
-      4400,
-      2.5,
-      7800,
-      2.0,
-      0.45,
-      2600,
-      1.4,
-      125,
-      0.55,
+      0,
+      440,
+      0.6,
       4,
       125,
-      0.55,
-      0.85,
-      0.3,
-      0,
-      0.2,
+      0.9,
       1.0,
-      0.6
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 egg",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Small shaker, one crisp stroke",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      1,
+      440,
+      1.0,
+      1,
+      160,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 egg return",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Small shaker forward and back",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 500,
+     "attack_ms": 0.0,
+     "params": [
+      1,
+      440,
+      1.0,
+      2,
+      180,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 tight flick",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Small shaker, high and fast, forward and back",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      2,
+      440,
+      1.0,
+      2,
+      120,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 low flick",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Small shaker, low and fast, forward and back",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 300,
+     "attack_ms": 0.0,
+     "params": [
+      3,
+      440,
+      1.0,
+      2,
+      120,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }
@@ -6514,30 +6415,197 @@
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
      "dur_ms": 300,
      "attack_ms": 0.0,
      "params": [
-      12000,
-      1.5,
-      14000,
-      2.0,
-      0.9,
-      1100,
-      0.6,
-      170,
-      0.2,
+      4,
+      440,
+      1.0,
       1,
-      130,
+      160,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
       0.6,
-      0.85,
-      0.7,
-      0,
-      0.2,
-      1.4,
-      0.6
+      0.5,
+      0
      ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 cabasa return",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Cabasa twisted out and back",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 450,
+     "attack_ms": 0.0,
+     "params": [
+      4,
+      440,
+      1.0,
+      2,
+      170,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 maraca",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Maraca, approximated from the small shaker tuned down",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 200,
+     "attack_ms": 0.0,
+     "params": [
+      3,
+      240,
+      0.8,
+      1,
+      160,
+      0.9,
+      0.25,
+      1.3,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 maraca return",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Maraca flick and swing back, approximated",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      3,
+      240,
+      0.8,
+      2,
+      150,
+      0.7,
+      0.25,
+      1.3,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 maraca pair",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Two maracas a hair apart, approximated",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.7,
+     "delay_ms": 0.0,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      3,
+      265,
+      1.0,
+      2,
+      145,
+      0.7,
+      0.25,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "pan": -0.6,
+     "width": 0.3
+    },
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.65,
+     "delay_ms": 14,
+     "dur_ms": 350,
+     "attack_ms": 0.0,
+     "params": [
+      3,
+      205,
+      1.0,
+      2,
+      145,
+      0.7,
+      0.25,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "pan": 0.6,
      "width": 0.3
     }
    ],
@@ -6548,35 +6616,31 @@
   {
    "name": "Shaker \u00b7 caxixi",
    "group": "Shakers and hand percussion",
-   "inspiration": "Woven basket with seeds: woody, two-sided",
+   "inspiration": "Woven basket with seeds, approximated from the large shaker",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 400,
+     "dur_ms": 600,
      "attack_ms": 0.0,
      "params": [
-      1900,
-      3.0,
-      4200,
-      2.0,
-      0.8,
-      1800,
-      2.5,
-      95,
-      0.35,
-      2,
-      160,
-      0.75,
-      1.35,
-      0.2,
       0,
-      0.2,
+      260,
+      0.7,
+      2,
+      170,
+      0.9,
+      0.35,
+      1.5,
       1.0,
-      0.6
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }
@@ -6588,35 +6652,31 @@
   {
    "name": "Shaker \u00b7 seed pods",
    "group": "Shakers and hand percussion",
-   "inspiration": "Loose dry pods: sparse, clacking, uneven",
+   "inspiration": "Loose dry pods, sparse and clacking, approximated",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 600,
+     "dur_ms": 800,
      "attack_ms": 0.0,
      "params": [
-      1500,
-      6.0,
-      3300,
-      5.0,
-      0.6,
-      260,
-      3.0,
-      260,
-      0.3,
-      1,
-      130,
-      0.6,
-      0.85,
-      0.05,
       0,
-      0.2,
+      180,
+      1.3,
+      1,
+      160,
+      0.9,
+      0.12,
+      1.6,
+      1.6,
+      0.0,
       1.0,
-      0.6
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.8
     }
@@ -6628,35 +6688,31 @@
   {
    "name": "Shaker \u00b7 sand",
    "group": "Shakers and hand percussion",
-   "inspiration": "Fine sand in a tube: smooth hiss that swells",
+   "inspiration": "Fine sand: a smooth swelling hiss, approximated",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 500,
+     "dur_ms": 800,
      "attack_ms": 0.0,
      "params": [
-      6500,
-      0.7,
-      11000,
-      0.8,
-      0.6,
-      18000,
-      1.0,
-      220,
-      0.65,
+      1,
+      360,
+      1.8,
       2,
-      240,
-      0.6,
-      0.85,
+      300,
       0.9,
+      3.0,
+      2.0,
       0,
-      0.2,
+      0.0,
       1.0,
-      0.6
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }
@@ -6668,35 +6724,31 @@
   {
    "name": "Shaker \u00b7 tambourine hit",
    "group": "Shakers and hand percussion",
-   "inspiration": "A slap on the head, all jingles at once",
+   "inspiration": "A slap, all jingles at once",
    "master": 0.9,
    "patch": [
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 600,
+     "dur_ms": 900,
      "attack_ms": 0.0,
      "params": [
-      6000,
-      1.5,
-      9000,
-      2.0,
-      0.6,
-      2500,
-      4.0,
-      60,
-      0.05,
+      5,
+      440,
+      0.7,
       1,
-      130,
-      0.6,
-      0.85,
-      0.2,
-      0.6,
-      0.3,
+      160,
+      0.9,
       1.0,
-      0.6
+      1.0,
+      1.0,
+      0.0,
+      1.4,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     },
@@ -6749,29 +6801,61 @@
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 600,
+     "dur_ms": 900,
      "attack_ms": 0.0,
      "params": [
-      6000,
-      1.5,
-      9000,
-      2.0,
-      0.6,
-      700,
-      2.5,
-      110,
-      0.6,
-      2,
-      170,
-      0.7,
-      0.95,
-      0.2,
+      5,
+      440,
       0.8,
-      0.14,
+      2,
+      220,
+      0.9,
       1.0,
-      0.6
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
+     ],
+     "width": 0.3
+    }
+   ],
+   "reverb": {
+    "kind": "off"
+   }
+  },
+  {
+   "name": "Shaker \u00b7 orchestral tambourine",
+   "group": "Shakers and hand percussion",
+   "inspiration": "Big tambourine, one shake",
+   "master": 0.9,
+   "patch": [
+    {
+     "enabled": true,
+     "method": "shaker",
+     "gain": 0.8,
+     "delay_ms": 0.0,
+     "dur_ms": 700,
+     "attack_ms": 0.0,
+     "params": [
+      6,
+      440,
+      1.0,
+      1,
+      160,
+      0.9,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }
@@ -6789,29 +6873,25 @@
     {
      "enabled": true,
      "method": "shaker",
-     "gain": 0.7,
+     "gain": 0.8,
      "delay_ms": 0.0,
-     "dur_ms": 900,
+     "dur_ms": 1500,
      "attack_ms": 0.0,
      "params": [
-      6500,
-      3.0,
-      8800,
-      4.0,
-      0.6,
-      320,
-      1.5,
-      170,
-      0.35,
-      3,
-      190,
+      7,
+      440,
       0.8,
-      0.85,
-      0.05,
-      1,
-      0.45,
+      2,
+      260,
+      0.9,
       1.0,
-      0.6
+      1.0,
+      1.0,
+      0.0,
+      1.5,
+      0.6,
+      0.5,
+      0
      ],
      "width": 0.3
     }

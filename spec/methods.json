@@ -1219,60 +1219,23 @@
   ],
   "shaker": [
    {
-    "name": "f1",
-    "lo": 500,
-    "hi": 12000,
-    "scale": "log",
-    "pitch": true
-   },
-   {
-    "name": "q1",
-    "lo": 0.5,
-    "hi": 20,
-    "scale": "log"
-   },
-   {
-    "name": "f2",
-    "lo": 500,
-    "hi": 14000,
-    "scale": "log",
-    "pitch": true
-   },
-   {
-    "name": "q2",
-    "lo": 0.5,
-    "hi": 20,
-    "scale": "log"
-   },
-   {
-    "name": "mix2",
+    "name": "kind",
     "lo": 0,
-    "hi": 1,
+    "hi": 7,
     "scale": "lin"
    },
    {
-    "name": "beads",
+    "name": "tune",
     "lo": 100,
-    "hi": 20000,
-    "scale": "log"
+    "hi": 1760,
+    "scale": "log",
+    "pitch": true
    },
    {
-    "name": "grain_ms",
+    "name": "length",
     "lo": 0.3,
-    "hi": 20,
+    "hi": 3,
     "scale": "log"
-   },
-   {
-    "name": "stroke_ms",
-    "lo": 10,
-    "hi": 500,
-    "scale": "log"
-   },
-   {
-    "name": "rise",
-    "lo": 0,
-    "hi": 1,
-    "scale": "lin"
    },
    {
     "name": "strokes",
@@ -1293,28 +1256,40 @@
     "scale": "lin"
    },
    {
-    "name": "back_tone",
-    "lo": 0.5,
-    "hi": 1.5,
+    "name": "beads",
+    "lo": 0.1,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "grain",
+    "lo": 0.3,
+    "hi": 4,
+    "scale": "log"
+   },
+   {
+    "name": "clump",
+    "lo": 0,
+    "hi": 3,
     "scale": "lin"
    },
    {
-    "name": "air",
-    "lo": 0,
+    "name": "bright",
+    "lo": -1,
     "hi": 1,
     "scale": "lin"
    },
    {
     "name": "jingle",
     "lo": 0,
-    "hi": 1,
+    "hi": 3,
     "scale": "lin"
    },
    {
-    "name": "jingle_t60",
-    "lo": 0.02,
-    "hi": 1.5,
-    "scale": "log"
+    "name": "vary",
+    "lo": 0,
+    "hi": 1,
+    "scale": "lin"
    },
    {
     "name": "drive",
@@ -1323,7 +1298,7 @@
     "scale": "log"
    },
    {
-    "name": "vary",
+    "name": "start",
     "lo": 0,
     "hi": 1,
     "scale": "lin"

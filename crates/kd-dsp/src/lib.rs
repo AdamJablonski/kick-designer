@@ -9,6 +9,7 @@ pub mod methods;
 pub mod reverb;
 pub mod rotary;
 pub mod samplefx;
+mod shaker_data;
 pub mod shaper;
 pub mod tuner;
 pub mod util;
