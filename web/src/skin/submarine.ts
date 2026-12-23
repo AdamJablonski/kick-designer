@@ -95,13 +95,11 @@ function noise(w: number, h: number, sx: number, alpha: number) {
 document.documentElement.style.setProperty('--brushed', noise(1024, 256, 256, 0.09));
 document.documentElement.style.setProperty('--grain', noise(128, 128, 1, 0.16));
 
-// ---- bridge: sonar, sea floor, scopes, gauge, throttles ---------------------------------------
+// ---- bridge: sea floor, scopes, gauge, throttles ---------------------------------------
 const station = el(`<section class="wide" id="station">
-<div class="bay"><h2>Active sonar</h2><div class="scope"><canvas></canvas><div class="sweep"></div><div class="ping"></div></div></div>
 <div class="bay grow"><h2>Sea floor · 3D spectrum</h2><div class="crt"><canvas id="floor"></canvas></div></div>
 <div class="bay grow" id="traces"><h2>Waveform · spectrogram</h2></div>
-<div class="bay gauge"><h2>Hull pressure</h2><svg viewBox="0 0 200 130"></svg>
-<label class="lamp"><input type="checkbox" id="calm"> still water</label></div>
+<div class="bay gauge"><h2>Hull pressure</h2><svg viewBox="0 0 200 130"></svg></div>
 <div class="bay console" id="console"></div></section>`);
 document.querySelector('main')!.prepend(station);
 
@@ -170,26 +168,6 @@ const level = () => {
 new MutationObserver(level).observe($('peaktxt'), { childList: true, characterData: true, subtree: true });
 level();
 
-// ---- sonar ---------------------------------------------------------------------------------------
-// The scope shows the current sound: one turn clockwise from 12 o'clock is 0.4 s, distance is level.
-const scope = station.querySelector<HTMLCanvasElement>('canvas')!, ping = station.querySelector<HTMLElement>('.ping')!;
-let samples: Float32Array | null = null;
-function draw() {
-  const s = 460, c = s / 2, g = scope.getContext('2d')!;
-  scope.width = scope.height = s;
-  g.strokeStyle = '#5ff2c230'; g.lineWidth = 1;
-  for (let r = 1; r <= 4; r++) { g.beginPath(); g.arc(c, c, r * c / 4.2, 0, 7); g.stroke(); }
-  for (let a = 0; a < 12; a++) { g.beginPath(); g.moveTo(c, c); g.lineTo(c + c * Math.cos(a * Math.PI / 6), c + c * Math.sin(a * Math.PI / 6)); g.stroke(); }
-  if (!samples) return;
-  const N = 360, per = Math.floor(samples.length / N), env: number[] = [];
-  for (let i = 0; i < N; i++) { let m = 0; for (let k = 0; k < per; k++) m = Math.max(m, Math.abs(samples[i * per + k])); env.push(m); }
-  g.beginPath();
-  env.forEach((v, i) => {
-    const a = i / N * 2 * Math.PI - Math.PI / 2, r = 14 + Math.sqrt(Math.min(1, v)) * (c - 34);
-    g.lineTo(c + r * Math.cos(a), c + r * Math.sin(a));
-  });
-  g.closePath(); g.fillStyle = '#5ff2c238'; g.strokeStyle = '#8dffd8'; g.lineWidth = 2; g.fill(); g.stroke();
-}
 // ---- sea floor: the sound's spectrum over time as a 3D landscape, newest ridge at the back ----
 const floor = $('floor') as HTMLCanvasElement;
 const strips = new Map<string, HTMLCanvasElement>();
@@ -237,13 +215,4 @@ function drawFloor(s: Float32Array) {
     g.beginPath(); for (const p of pts) g.lineTo(p[0], p[1]); g.stroke();
   }
 }
-$('wave').addEventListener('kdwave', e => { samples = (e as CustomEvent<Float32Array>).detail; draw(); drawFloor(samples); });
-const sweep = station.querySelector<HTMLElement>('.sweep')!;
-const fire = () => {
-  if (ping.getAnimations().length) return; // one sweep at a time: a roll must not restart it on every hit
-  for (const e of [ping, sweep]) { e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
-};
-$('hit').addEventListener('click', fire);
-new MutationObserver(fire).observe($('status'), { childList: true });
-($('calm') as HTMLInputElement).addEventListener('change', e => document.body.classList.toggle('calm', (e.target as HTMLInputElement).checked));
-draw();
+$('wave').addEventListener('kdwave', e => drawFloor((e as CustomEvent<Float32Array>).detail));
