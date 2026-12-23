@@ -5,7 +5,7 @@ import { encodeAiff, encodeWav, normalise, trimTail } from './audio_file';
 import { Offline, SeqEvent, Sound, Stereo, defaultReverb, defaults, emptyPatch, damped, grainFrom, mathOn, type Fx } from './engine';
 import { ClockTempo, connectMidi } from './midi';
 import { GHOST_VEL, ghost, noteLabel, noteName } from './notes';
-import { bindBus, bindNotes, showBus, showNotes } from './panels/bus';
+import { bindBus, bindNotes, showBus, showNotes, showRackHint } from './panels/bus';
 import { bindMath } from './panels/math';
 import { bindBrowser } from './panels/browser';
 import { bindKit, presetSound, renderKit } from './panels/kit';
@@ -124,6 +124,8 @@ onChange(() => {
   syncHost();
   if (lab.edit !== shownEdit) { shownEdit = lab.edit; renderSoundPanels(); renderSeq(); }
   player.setMaster(lab.master);
+  player.update(previewSound(), lab.bus); // reverb, racks and freeze are heard at once, not from the next hit
+  showRackHint();
   showEditBar(); refreshLocks(); refreshModState(); renderKit(playKey);
   schedulePreview();
 });

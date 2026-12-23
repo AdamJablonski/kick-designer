@@ -49,7 +49,14 @@ export function onWhole(f: () => void) {
   f();
   if (n) { target.n = n; showBus(); }
 }
+/** A rack with no element sent to it is silent: say so, or its reverb seems broken. */
+export function showRackHint() {
+  const n = target.n, key = n === 1 ? 'a' : 'b', name = key.toUpperCase();
+  const used = [lab.base, ...Object.values(lab.kit).map(k => k.sound)].some(s => s.patch.some(e => e.enabled && e.fx === key));
+  $('rackhint').textContent = n && !used ? `No element uses rack ${name} yet: pick ${name} in the fx column of the element table.` : '';
+}
 export function showBus() {
+  showRackHint();
   $<HTMLSelectElement>('fxtarget').value = String(target.n);
   $<HTMLInputElement>('duck').disabled = target.n > 0;
   showGrain();
@@ -71,8 +78,14 @@ export function bindBus() {
   bindTune();
   REVERBS.forEach(n => rvSel().add(new Option(n, n)));
   const time = $<HTMLInputElement>('rvtime'), mix = $<HTMLInputElement>('rvmix'), damp = $<HTMLInputElement>('rvdamp');
-  const read = (typeChanged = false) => {
-    const kind = rvSel().value;
+  // turning mix or time up while the type is off picks one, so the knob is never dead
+  const read = (typeChanged = false, turned?: HTMLInputElement) => {
+    let kind = rvSel().value;
+    if (kind === 'off' && (turned === time || (turned === mix && num(mix.value, 0) > 0))) {
+      kind = target.n ? 'room' : 'hall';
+      rvSel().value = kind;
+    }
+    if (typeChanged && kind !== 'off' && num(mix.value, 0) <= 0) mix.value = target.n ? '0.25' : '0.15';
     fx().reverb = {
       kind,
       time: typeChanged && DEFAULT_TIMES[kind] ? DEFAULT_TIMES[kind] : clamp(num(time.value, 4), 0.1, 12),
@@ -82,7 +95,7 @@ export function bindBus() {
     showBus(); changed();
   };
   rvSel().onchange = () => read(true);
-  for (const el of [time, mix, damp]) el.onchange = () => read();
+  for (const el of [time, mix, damp]) el.onchange = () => read(false, el);
   attachDrag(time, (v0, dy, fine) => +clamp(v0 * Math.pow(2, (dy * (fine ? 0.2 : 1)) / 100), 0.1, 12).toFixed(2));
   // logarithmic: 60 px = x2 (6 dB); from 0 it starts at -60 dB, and dragging below -60 dB turns it off
   attachDrag(mix, (v0, dy, fine) => {
