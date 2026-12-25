@@ -94,6 +94,8 @@ await p.reload();
 await p.waitForSelector('#params tr:nth-child(2) input');
 await p.waitForTimeout(500);
 await p.evaluate(s => window.onPluginMessage({ type: 'restore', state: s }), session);
+const scrolled = await p.evaluate(() => window.scrollY);
+if (scrolled) fail.push(`restoring a session scrolled the window by ${scrolled}px`);
 const shown = await p.locator('#preset option:checked').textContent();
 if (shown !== preset) fail.push(`preset after reopening: "${shown}", was "${preset}"`);
 if ((await p.locator('.pbrow.cur .pbname').textContent().catch(() => '')) !== preset) fail.push('patch browser lost the current preset');

@@ -56,9 +56,8 @@ export function bindBrowser(load: (p: Preset) => void, hit: () => void): (i: num
   };
   const pick = (i: number) => {
     const p = lab.presets[i]; if (!p) return;
-    cur = i; load(p); $<HTMLSelectElement>('preset').value = String(i);
-    list.querySelectorAll('.pbrow').forEach(r => r.classList.toggle('cur', (r as HTMLElement).dataset.i === String(i)));
-    list.querySelector('.pbrow.cur')?.scrollIntoView({ block: 'nearest' });
+    load(p); $<HTMLSelectElement>('preset').value = String(i);
+    show(i);
     hit();
   };
   const step = (d: number) => {
@@ -74,7 +73,12 @@ export function bindBrowser(load: (p: Preset) => void, hit: () => void): (i: num
   const show = (i: number) => {
     cur = i;
     list.querySelectorAll('.pbrow').forEach(r => r.classList.toggle('cur', (r as HTMLElement).dataset.i === String(i)));
-    list.querySelector('.pbrow.cur')?.scrollIntoView({ block: 'nearest' });
+    // scroll the list only: scrollIntoView would also scroll the whole window down to the browser
+    const row = list.querySelector('.pbrow.cur');
+    if (!row) return;
+    const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (r.top < box.top) list.scrollTop -= box.top - r.top;
+    else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
   };
   for (const el of [q, g, tg, fav]) el.oninput = refresh;
   $('pbprev').onclick = () => step(-1); $('pbnext').onclick = () => step(1); $('pbrand').onclick = random;
