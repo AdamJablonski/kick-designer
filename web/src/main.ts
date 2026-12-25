@@ -289,7 +289,15 @@ $('midi').onclick = async () => {
 
 // ---- sequencer transport ---------------------------------------------------------------------------
 const seqButton = () => ($('seqplay').textContent = transport.playing ? 'Stop' : 'Play');
+/** In the plugin the DAW's transport plays the sequence, so the button switches the sequencer on and off. */
+function showSeqSwitch() {
+  const b = $('seqplay');
+  b.textContent = hostSeq.on ? 'Sequencer on' : 'Sequencer off';
+  b.classList.toggle('go', hostSeq.on); b.setAttribute('aria-pressed', String(hostSeq.on));
+  if (!hostSeq.on) showPlayhead(-1, -1);
+}
 $('seqplay').onclick = async () => {
+  if (inPlugin) { hostSeq.on = !hostSeq.on; showSeqSwitch(); syncParams(lab); return; }
   if (transport.playing) transport.stop(); else { await transport.start(); status(`sequencer ${lab.seq.bpm} BPM · chain ${chainOf(lab.seq).map(i => PATTERN_NAMES[i]).join('')}`); }
   seqButton();
 };
@@ -370,7 +378,7 @@ function useHostValues(values: Record<string, number>) {
   const { moved, editor } = applyParams(lab, values, restored);
   if (moved) {
     $<HTMLInputElement>('master').value = String(lab.master);
-    showBus(); showNotes(); renderSeq();
+    showBus(); showNotes(); renderSeq(); showSeqSwitch();
     if (lab.knob !== knob || lab.wheelKnob !== wheel) showKnobs();
   }
   // the first message after opening also sends up whatever the DAW does not know yet
@@ -390,13 +398,13 @@ $('load').onclick = () => pickJson(useLoaded);
 if (inPlugin) {
   document.body.classList.add('in-plugin');
   // the DAW transport plays the sequence on the native side; its position drives the playhead here
-  $('seqplay').hidden = true; $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
+  showSeqSwitch(); $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
   onHostEvent((name, m) => {
     if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); restored = true; status('session restored'); } catch { /* ignore a bad state */ } }
     if (name === 'params' && m.values) useHostValues(m.values);
     if (name === 'midi' && Number.isInteger(m.cc)) handleCC(m.cc, +m.value || 0);
     if (name === 'transport') {
-      if (!m.playing) { showPlayhead(-1, -1); return; }
+      if (!m.playing || !hostSeq.on) { showPlayhead(-1, -1); return; }
       const chain = hostSeq.pattern ? [hostSeq.pattern - 1] : chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);
       showPlayhead(chain[((bar % chain.length) + chain.length) % chain.length], step);
     }

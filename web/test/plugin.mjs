@@ -25,7 +25,7 @@ const sent = () => p.evaluate(() => window.__sent);
 let m = await sent();
 if (!m.some(x => x.type === 'hello')) fail.push('no hello sent to the host');
 if (!(await p.evaluate(() => document.body.classList.contains('in-plugin')))) fail.push('page did not switch to plugin mode');
-if (!(await p.isHidden('#seqplay'))) fail.push('sequencer Play should be hidden in the plugin');
+if ((await p.textContent('#seqplay')) !== 'Sequencer on') fail.push('no sequencer switch in the plugin: ' + await p.textContent('#seqplay'));
 
 // a key press plays through the host: a packed sound (10 x 43 + 388 numbers) and the velocity
 await p.evaluate(() => { window.__sent.length = 0; });
@@ -66,7 +66,7 @@ const host = async values => { await p.evaluate(() => { window.__sent.length = 0
 // the restored session differs from the DAW's defaults, so everything is offered to it
 await host({});
 let got = await params();
-const missing = ids.filter(id => id !== 'seq_on' && !(id in got)), unknown = Object.keys(got).filter(id => !ids.includes(id));
+const missing = ids.filter(id => !(id in got)), unknown = Object.keys(got).filter(id => !ids.includes(id));
 if (missing.length || unknown.length) fail.push(`parameter ids: missing ${missing.slice(0, 5)}, unknown ${unknown.slice(0, 5)}`);
 // a control moved on the page reaches the DAW, and only that one
 await p.evaluate(() => { window.__sent.length = 0; });
@@ -74,6 +74,13 @@ await p.fill('#swing', '20'); await p.dispatchEvent('#swing', 'change');
 got = await params();
 if (Object.keys(got).join() !== 'swing' || Math.abs(got.swing - 0.2) > 1e-9) fail.push('swing to the DAW: ' + JSON.stringify(got));
 await p.waitForTimeout(400); // let that change's bake go out
+// the sequencer switch: page to DAW and back
+await p.evaluate(() => { window.__sent.length = 0; });
+await p.click('#seqplay');
+got = await params();
+if (JSON.stringify(got) !== '{"seq_on":0}' || (await p.textContent('#seqplay')) !== 'Sequencer off') fail.push('sequencer off: ' + JSON.stringify(got));
+await host({ seq_on: 1 });
+if ((await p.textContent('#seqplay')) !== 'Sequencer on' || (await sent()).some(x => x.type === 'params')) fail.push('sequencer on from the DAW not shown');
 // DAW moves show on the page and are not sent back
 await host({ rv_mix: 0.5, rv_kind: 1, q_kind: 3, sA2_on: 1, swing: 0.1 });
 if ((await p.inputValue('#rvmix')) !== '0.5' || (await p.inputValue('#rvkind')) !== 'room' || (await p.inputValue('#swing')) !== '10') fail.push('DAW effect values not shown: ' + [await p.inputValue('#rvmix'), await p.inputValue('#rvkind'), await p.inputValue('#swing')]);

@@ -1,6 +1,6 @@
 // The plugin's host parameters, seen from the page: every control the DAW can automate or map, how to read
 // it from `lab` and how to write it back. The ids are those of crates/kd-host/src/expose.rs
-// (spec/host_params.txt keeps the two in step; `seq_on` exists only in the DAW).
+// (spec/host_params.txt keeps the two in step).
 //
 // Page -> host: after a change, the controls whose value differs from what the host was last told.
 // Host -> page: moved values are written into `lab`; the native side already plays all of them except the
@@ -12,8 +12,9 @@ import { Lab, syncLocks } from './state';
 
 interface Control { get(l: Lab): number; set(l: Lab, v: number): void; editor?: boolean }
 
-/** What only the DAW's controls hold: 0 = the chain, 1-4 = only that pattern. */
-export const hostSeq = { pattern: 0 };
+/** Held by the plugin's parameters, not by the saved patch: the sequencer switch, and which pattern plays
+ *  (0 = the chain, 1-4 = only that one). */
+export const hostSeq = { on: true, pattern: 0 };
 
 const at = <T>(list: readonly T[], v: number) => list[Math.max(0, Math.min(list.length - 1, Math.round(v)))];
 const num = (get: (l: Lab) => number, set: (l: Lab, v: number) => void): Control => ({ get, set });
@@ -46,6 +47,7 @@ function controls(): [string, Control][] {
     ['master', num(l => l.master, (l, v) => (l.master = v))],
     ['duck', num(l => l.bus.duck, (l, v) => (l.bus.duck = v))],
     ['steal', num(l => (l.bus.steal === 'quietest' ? 1 : 0), (l, v) => (l.bus.steal = v >= 0.5 ? 'quietest' : 'oldest'))],
+    ['seq_on', num(() => (hostSeq.on ? 1 : 0), (_, v) => (hostSeq.on = v >= 0.5))],
     ['seq_pattern', num(() => hostSeq.pattern, (_, v) => (hostSeq.pattern = Math.round(v)))],
     ['swing', num(l => l.seq.swing, (l, v) => (l.seq.swing = v))],
     ['knob', note(l => l.knob, (l, v) => (l.knob = v))],
