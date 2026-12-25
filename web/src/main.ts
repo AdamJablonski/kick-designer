@@ -23,6 +23,7 @@ import { applyPatchFile, toPatchFile } from './patchfile';
 import { Preset, changed, editing, initLab, lab, noteSound, onChange, previewSound, setEdit, syncLocks } from './state';
 import { Transport } from './transport';
 import { bindHandoff, deliverAudio } from './handoff';
+import { applyParams, hostSeq, syncParams } from './hostparams';
 import { bindMidiMap, handleCC } from './midimap';
 import { $, attachDrag, clamp, downloadJson, linDrag, num, pickJson, safeName, status } from './ui';
 import { drawSpec, drawWave } from './viz';
@@ -128,6 +129,7 @@ let bakeTimer = 0;
 const syncHost = () => { if (connected()) { clearTimeout(bakeTimer); bakeTimer = window.setTimeout(() => sendBake(JSON.stringify(bake(lab)), JSON.stringify(toPatchFile(lab))), 200); } };
 onChange(() => {
   syncHost();
+  syncParams(lab);
   if (lab.edit !== shownEdit) { shownEdit = lab.edit; renderSoundPanels(); renderSeq(); }
   player.setMaster(lab.master);
   player.update(previewSound(), lab.bus); // reverb, racks and freeze are heard at once, not from the next hit
@@ -353,12 +355,34 @@ $('paste').onclick = async () => {
 };
 $('bake').onclick = () => downloadJson(bake(lab), `${safeName(lab.name)}.baked.json`);
 $('save').onclick = () => downloadJson(toPatchFile(lab), `${safeName(lab.name)}.json`);
+/** Point the preset list and browser at the preset the loaded file is named after. */
+let showCurrent: (i: number) => void = () => {};
+function showPreset() {
+  const i = lab.presets.findIndex(p => p.name === lab.name), sel = $<HTMLSelectElement>('preset');
+  sel.value = i < 0 ? '' : String(i);
+  sel.title = i < 0 ? 'Presets' : lab.presets[i].inspiration;
+  showCurrent(i);
+}
+let restored = false; // the plugin sent the saved session
+/** Controls the DAW moved: show them, and re-bake if they change the sounds themselves. */
+function useHostValues(values: Record<string, number>) {
+  const knob = lab.knob, wheel = lab.wheelKnob;
+  const { moved, editor } = applyParams(lab, values, restored);
+  if (moved) {
+    $<HTMLInputElement>('master').value = String(lab.master);
+    showBus(); showNotes(); renderSeq();
+    if (lab.knob !== knob || lab.wheelKnob !== wheel) showKnobs();
+  }
+  // the first message after opening also sends up whatever the DAW does not know yet
+  if (editor) changed(); else { syncParams(lab); if (moved) schedulePreview(120, true); }
+}
 /** Make a loaded patch file current (Load JSON, or the plugin restoring its saved session). */
 function useLoaded(j: any) {
   if (!applyPatchFile(lab, j)) { status('not a patch file'); return; }
   $<HTMLInputElement>('master').value = String(lab.master);
   showBus(); showNotes(); renderMods(); renderWheel(); renderSeq(); showKnobs(); renderCC();
   setEdit({ kind: 'base' });
+  showPreset();
 }
 $('load').onclick = () => pickJson(useLoaded);
 
@@ -368,11 +392,12 @@ if (inPlugin) {
   // the DAW transport plays the sequence on the native side; its position drives the playhead here
   $('seqplay').hidden = true; $('midi').hidden = true; $('midisync').closest('label')?.setAttribute('hidden', '');
   onHostEvent((name, m) => {
-    if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); status('session restored'); } catch { /* ignore a bad state */ } }
+    if (name === 'restore' && typeof m.state === 'string') { try { useLoaded(JSON.parse(m.state)); restored = true; status('session restored'); } catch { /* ignore a bad state */ } }
+    if (name === 'params' && m.values) useHostValues(m.values);
     if (name === 'midi' && Number.isInteger(m.cc)) handleCC(m.cc, +m.value || 0);
     if (name === 'transport') {
       if (!m.playing) { showPlayhead(-1, -1); return; }
-      const chain = chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);
+      const chain = hostSeq.pattern ? [hostSeq.pattern - 1] : chainOf(lab.seq), bar = Math.floor(m.beat / 4), step = Math.floor(((m.beat % 4) + 4) % 4 * 4);
       showPlayhead(chain[((bar % chain.length) + chain.length) % chain.length], step);
     }
   });
@@ -389,7 +414,7 @@ attachDrag(vel, linDrag(0.05, 1));
 // ---- build ------------------------------------------------------------------------------------------
 bindLfo(i => { if (lab.edit.kind === 'base') lfoAdded(i); });
 bindBeater(); bindBus(); bindMath(); bindNotes(); bindSequencer(); bindCapture(recorder); bindKit(); bindMods();
-bindBrowser(loadPreset, hit);
+showCurrent = bindBrowser(loadPreset, hit);
 bindResults(wasm, p => { loadPreset(p); ($<HTMLSelectElement>('preset')).value = String(lab.presets.indexOf(p)); });
 showBus(); showNotes(); showLastNote(); renderSoundPanels(); renderMods(); renderWheel(); renderSeq(); renderKit(playKey); showEditBar();
 await import('./skin/submarine'); // the look: decorates the panels built above

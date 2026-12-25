@@ -7,6 +7,7 @@
 //! | `{type:"bake", bundle, state}` | the lab's resolved sounds and sequence (played by the plugin) and its full state |
 //! | `{type:"play", data, velocity, note?}` | audition one packed sound now (computer keyboard, Hit button) |
 //! | `{type:"release", note}` | the key of `note` came up: damp it |
+//! | `{type:"params", values}` | controls the user moved, `{id: plain value}`: set the host parameters |
 //! | `{type:"export", name, data}` | a rendered file (base64): written to a temp folder, answered with `exported` |
 //! | `{type:"drag", path}` | start a native drag of a file written by `export` (macOS) so the DAW can take it |
 //!
@@ -14,6 +15,7 @@
 //! |----------------|---------|
 //! | `{type:"info", version, build}` | which plugin build this is (shown in the header) |
 //! | `{type:"restore", state}` | the saved lab state (a patch file) |
+//! | `{type:"params", values}` | host parameters the DAW moved (after `hello`: every one that is live) |
 //! | `{type:"transport", playing, beat}` | the host transport, for the playhead |
 //! | `{type:"exported", name, path}` / `{type:"export_failed", error}` | the answer to `export` |
 //! | `{type:"dragged", ok}` | whether the native drag started |
@@ -22,10 +24,24 @@ use crate::{KickParams, Shared};
 use include_dir::{include_dir, Dir};
 use nih_plug::prelude::Editor;
 use nih_plug_webview::{http::Response, HTMLSource, Key, WebViewEditor};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// After the page moves a control, how long the host's echoes of older positions are ignored.
+const ECHO: Duration = Duration::from_millis(300);
+
+/// What the page knows of each host parameter.
+struct Mirror {
+    /// The host value last looked at.
+    seen: Vec<f64>,
+    /// The value the page has (NaN = not known).
+    page: Vec<f64>,
+    touched: Vec<Option<Instant>>,
+}
 
 static UI: Dir = include_dir!("$CARGO_MANIFEST_DIR/../web/dist-plugin");
 
@@ -72,6 +88,9 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
     // last transport sent to the page (beat bits), to send only changes
     let last_beat = Arc::new(AtomicU64::new(u64::MAX));
     let last_playing = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let n = params.host.len();
+    let mirror = Mutex::new(Mirror { seen: vec![f64::NAN; n], page: vec![f64::NAN; n], touched: vec![None; n] });
+    let index: HashMap<String, usize> = params.host.controls.iter().enumerate().map(|(i, c)| (c.id.clone(), i)).collect();
     let editor = WebViewEditor::new(HTMLSource::URL("kd://localhost/index.html"), (1320, 900))
         .with_background_color((24, 24, 28, 255))
         .with_custom_protocol("kd".to_string(), |req| {
@@ -90,7 +109,9 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
         })
         // the page owns the keyboard (note keys, typing); keep the DAW from also acting on it
         .with_keyboard_handler(|_| true)
-        .with_event_loop(move |ctx, _setter, _window| {
+        .with_event_loop(move |ctx, setter, _window| {
+            let host = &params.host;
+            let mut mirror = mirror.lock().unwrap();
             while let Ok(v) = ctx.next_event() {
                 match v.get("type").and_then(Value::as_str) {
                     Some("hello") => {
@@ -99,12 +120,34 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                         if !state.is_empty() {
                             ctx.send_json(json!({ "type": "restore", "state": state }));
                         }
+                        // then what the DAW's parameters hold, which goes over the saved state
+                        let mut values = Map::new();
+                        for i in 0..host.len() {
+                            let v = host.value(i);
+                            mirror.seen[i] = v;
+                            mirror.page[i] = f64::NAN;
+                            mirror.touched[i] = None;
+                            if host.is_live(i) {
+                                mirror.page[i] = v;
+                                values.insert(host.controls[i].id.clone(), json!(v));
+                            }
+                        }
+                        ctx.send_json(json!({ "type": "params", "values": values }));
                     }
                     Some("bake") => {
                         let bundle = v.get("bundle").and_then(Value::as_str).unwrap_or("");
                         let state = v.get("state").and_then(Value::as_str);
                         if let Err(e) = shared.load_bundle(&params, bundle, state) {
                             nih_plug::nih_error!("bake: {e}");
+                        }
+                    }
+                    Some("params") => {
+                        for (id, v) in v.get("values").and_then(Value::as_object).into_iter().flatten() {
+                            if let (Some(&i), Some(v)) = (index.get(id), v.as_f64()) {
+                                mirror.page[i] = v;
+                                mirror.touched[i] = Some(Instant::now());
+                                host.set_from_editor(&setter, i, v);
+                            }
                         }
                     }
                     Some("play") => {
@@ -149,6 +192,22 @@ pub fn create(params: Arc<KickParams>, shared: Arc<Shared>) -> Option<Box<dyn Ed
                 for (cc, value) in rx.try_iter().take(64) {
                     ctx.send_json(json!({ "type": "midi", "cc": cc, "value": (value * 127.0).round() }));
                 }
+            }
+            // parameters the DAW moved (automation, a mapped controller) go to the page
+            let mut values = Map::new();
+            for i in 0..host.len() {
+                let v = host.value(i);
+                if mirror.seen[i].is_nan() || v == mirror.seen[i] || mirror.touched[i].is_some_and(|t| t.elapsed() < ECHO) {
+                    continue;
+                }
+                mirror.seen[i] = v;
+                if !host.same(i, v, mirror.page[i]) {
+                    mirror.page[i] = v;
+                    values.insert(host.controls[i].id.clone(), json!(v));
+                }
+            }
+            if !values.is_empty() {
+                ctx.send_json(json!({ "type": "params", "values": values }));
             }
             let playing = shared.playing.load(Ordering::Relaxed);
             let beat = shared.beat.load(Ordering::Relaxed);

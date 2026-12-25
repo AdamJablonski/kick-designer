@@ -13,6 +13,7 @@
 //! `notes` / `ghost` map a played note (semitones from the root key) to an index in `sounds`
 //! (`ghost` is used while the sustain pedal is down). Bus settings (reverb, stealing, ducking) come
 //! from the globals of `sounds[0]`.
+use crate::expose::{SeqOverrides, PATTERNS as LAB_PATTERNS};
 use crate::{BusSettings, Prepared};
 use kd_dsp::Hit;
 use kd_engine::layout::{self, GLOBALS, GLOBALS_V1, PATCH_LEN};
@@ -41,6 +42,9 @@ struct StepJ {
     nudge: f64,
     #[serde(default)]
     sound: usize,
+    /// The note the step plays (so a host that changes it knows when the baked sound still fits).
+    #[serde(default)]
+    note: i32,
     /// Further sounds of a chord (the step plays `sound` and these together, or strums them with a ratchet).
     #[serde(default)]
     chord: Vec<usize>,
@@ -61,6 +65,9 @@ struct SeqJ {
     chain: String,
     #[serde(default)]
     patterns: Vec<Vec<StepJ>>,
+    /// The lab pattern (0-3) each pattern was baked from (letters E-P are copies).
+    #[serde(default)]
+    origin: Vec<usize>,
 }
 fn d124() -> f64 {
     124.0
@@ -91,6 +98,7 @@ struct Step {
     ratchet: usize,
     nudge: f64,
     sound: usize,
+    note: i32,
     /// Chord: further sounds (`extra_n` used); `sound` is the first note.
     extra: [usize; MAX_CHORD - 1],
     extra_n: usize,
@@ -105,11 +113,30 @@ pub struct Baked {
     sounds: Vec<Prepared>,
     steps: [[Step; STEPS]; PATTERNS],
     chain: Vec<usize>,
+    origin: [usize; PATTERNS],
+    /// The first sound's packed numbers, which carry the engine-wide settings.
+    bus_packed: Vec<f64>,
     swing: f64,
     /// Tempo the lab was set to (a host uses its own).
     pub bpm: f64,
     notes: HashMap<i32, usize>,
     ghost: HashMap<i32, usize>,
+}
+
+/// The engine-wide settings carried in a packed sound.
+pub fn bus_from_packed(s: &[f64], master: f64) -> BusSettings {
+    let (reverb, steal, duck) = layout::unpack_bus_globals(s);
+    let (tune, math) = layout::unpack_fx(s);
+    BusSettings {
+        master: master.clamp(0.0, 2.0),
+        reverb,
+        steal,
+        duck,
+        grain: layout::unpack_grain(s),
+        tune,
+        math,
+        racks: layout::unpack_racks(s),
+    }
 }
 
 /// One packed sound (`kd_engine::layout`) as a ready-to-play `Prepared`; missing normalisation gains are
@@ -148,18 +175,19 @@ impl Baked {
         for (i, s) in j.sounds.iter().enumerate() {
             sounds.push(prepared_from_packed(s, sr).map_err(|e| format!("sound {i}: {e}"))?);
         }
-        let (reverb, steal, duck) = layout::unpack_bus_globals(&j.sounds[0]);
-        let (tune, math) = layout::unpack_fx(&j.sounds[0]);
-        let bus = BusSettings {
-            master: j.master.clamp(0.0, 2.0),
-            reverb,
-            steal,
-            duck,
-            grain: layout::unpack_grain(&j.sounds[0]),
-            tune,
-            math,
-            racks: layout::unpack_racks(&j.sounds[0]),
-        };
+        let bus = bus_from_packed(&j.sounds[0], j.master);
+        let mut bus_packed = j.sounds[0].clone();
+        bus_packed.resize(PATCH_LEN, 0.0);
+        let mut origin = [0; PATTERNS];
+        for (p, o) in origin.iter_mut().enumerate() {
+            *o = j
+                .seq
+                .origin
+                .get(p)
+                .copied()
+                .unwrap_or(p)
+                .min(LAB_PATTERNS - 1);
+        }
         let mut steps = [[Step {
             on: false,
             vel: 0.9,
@@ -167,6 +195,7 @@ impl Baked {
             ratchet: 1,
             nudge: 0.0,
             sound: 0,
+            note: 0,
             extra: [0; MAX_CHORD - 1],
             extra_n: 0,
         }; STEPS]; PATTERNS];
@@ -188,6 +217,7 @@ impl Baked {
                     ratchet: s.ratchet.round().clamp(1.0, 4.0) as usize,
                     nudge: s.nudge.clamp(-0.5, 0.5),
                     sound: s.sound,
+                    note: s.note,
                     extra,
                     extra_n,
                 };
@@ -217,6 +247,8 @@ impl Baked {
             sounds,
             steps,
             chain: if chain.is_empty() { vec![0] } else { chain },
+            origin,
+            bus_packed,
             swing: j.seq.swing.clamp(0.0, 0.5),
             bpm: j.seq.bpm.clamp(20.0, 400.0),
             notes: table(&j.notes)?,
@@ -249,6 +281,11 @@ impl Baked {
         find(n)
     }
 
+    /// The packed numbers of the engine-wide settings (`PATCH_LEN` of them).
+    pub fn bus_packed(&self) -> &[f64] {
+        &self.bus_packed
+    }
+
     /// Number of distinct sounds in the bundle.
     pub fn sound_count(&self) -> usize {
         self.sounds.len()
@@ -263,7 +300,22 @@ impl Baked {
     /// per bar; the chain repeats). Stateless and allocation-free: step probability is a hash of
     /// `(seed, bar, step)`, so scanning a window twice, or jumping the transport, is consistent.
     /// `f(beat, sound, velocity)`.
-    pub fn hits_in(&self, b0: f64, b1: f64, seed: u64, mut f: impl FnMut(f64, &Prepared, f64)) {
+    pub fn hits_in(&self, b0: f64, b1: f64, seed: u64, f: impl FnMut(f64, &Prepared, f64)) {
+        self.hits_with(&SeqOverrides::default(), b0, b1, seed, f)
+    }
+
+    /// [`hits_in`](Self::hits_in) with what a host has set over the lab's sequence.
+    pub fn hits_with(
+        &self,
+        host: &SeqOverrides,
+        b0: f64,
+        b1: f64,
+        seed: u64,
+        mut f: impl FnMut(f64, &Prepared, f64),
+    ) {
+        if host.off {
+            return;
+        }
         if b1.partial_cmp(&b0) != Some(std::cmp::Ordering::Greater) || b0 < -1.0 {
             return;
         }
@@ -271,17 +323,37 @@ impl Baked {
         let first = ((b0 / 4.0).floor() as i64 - 1).max(0);
         let last = (b1 / 4.0).floor() as i64 + 1;
         for bar in first..=last {
-            let pat = self.chain[bar as usize % self.chain.len()];
-            for (i, st) in self.steps[pat].iter().enumerate() {
+            let pat = host
+                .pattern
+                .unwrap_or(self.chain[bar as usize % self.chain.len()]);
+            for (i, baked) in self.steps[pat].iter().enumerate() {
+                let o = &host.steps[self.origin[pat]][i];
+                let mut st = *baked;
+                st.on = o.on.unwrap_or(st.on);
+                st.vel = o.vel.unwrap_or(st.vel);
+                st.prob = o.prob.unwrap_or(st.prob);
+                st.ratchet = o.ratchet.unwrap_or(st.ratchet);
+                st.nudge = o.nudge.unwrap_or(st.nudge);
+                // a new note plays that key's sound (no chord; the step's locks return with the next bake)
+                let moved = o.note.filter(|&n| n != st.note);
+                if moved.is_some() {
+                    st.extra_n = 0;
+                }
                 if !st.on || unit(seed, bar as u64, i as u64) >= st.prob {
                     continue;
                 }
                 let step = 0.25;
+                let swing = host.swing.unwrap_or(self.swing);
                 let t0 = bar as f64 * 4.0
-                    + (i as f64 + if i % 2 == 1 { self.swing } else { 0.0 } + st.nudge) * step;
+                    + (i as f64 + if i % 2 == 1 { swing } else { 0.0 } + st.nudge) * step;
                 // a chord plays together (level shared) or, with a ratchet, one note per hit across the step
                 let k = 1 + st.extra_n;
-                let note = |n: usize| &self.sounds[if n == 0 { st.sound } else { st.extra[n - 1] }];
+                let other = moved.and_then(|n| self.note(n, false));
+                let note = |n: usize| {
+                    other.unwrap_or_else(|| {
+                        &self.sounds[if n == 0 { st.sound } else { st.extra[n - 1] }]
+                    })
+                };
                 if k > 1 && st.ratchet == 1 {
                     let t = t0.max(0.0);
                     if t >= b0 && t < b1 {

@@ -15,6 +15,7 @@ use std::io::Write;
 
 pub mod baked;
 pub mod control;
+pub mod expose;
 pub mod osc;
 pub mod player;
 pub mod seq;

@@ -2,6 +2,7 @@
 // playing audio, pushes bakes, restores a saved session and follows the host transport.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 const require = createRequire(process.env.PW_REQUIRE ?? import.meta.url);
 const { chromium } = require('playwright');
 const srv = spawn('npx', ['vite', 'preview', '--port', '4177', '--strictPort'], { stdio: 'ignore' });
@@ -57,6 +58,45 @@ const saved = await p.evaluate(() => { const s = JSON.parse(window.__sent.find(x
 await p.evaluate(s => window.onPluginMessage({ type: 'restore', state: s }), saved);
 await p.waitForTimeout(200);
 if ((await p.inputValue('#master')) !== '0.55') fail.push('restore did not apply the saved state: master ' + await p.inputValue('#master'));
+
+// host parameters: after `hello` the plugin says what the DAW holds; then both directions
+const ids = readFileSync(new URL('../../spec/host_params.txt', import.meta.url), 'utf8').trim().split('\n');
+const params = async () => Object.assign({}, ...(await sent()).filter(x => x.type === 'params').map(x => x.values));
+const host = async values => { await p.evaluate(() => { window.__sent.length = 0; }); await p.evaluate(v => window.onPluginMessage({ type: 'params', values: v }), values); await p.waitForTimeout(400); };
+// the restored session differs from the DAW's defaults, so everything is offered to it
+await host({});
+let got = await params();
+const missing = ids.filter(id => id !== 'seq_on' && !(id in got)), unknown = Object.keys(got).filter(id => !ids.includes(id));
+if (missing.length || unknown.length) fail.push(`parameter ids: missing ${missing.slice(0, 5)}, unknown ${unknown.slice(0, 5)}`);
+// a control moved on the page reaches the DAW, and only that one
+await p.evaluate(() => { window.__sent.length = 0; });
+await p.fill('#swing', '20'); await p.dispatchEvent('#swing', 'change');
+got = await params();
+if (Object.keys(got).join() !== 'swing' || Math.abs(got.swing - 0.2) > 1e-9) fail.push('swing to the DAW: ' + JSON.stringify(got));
+await p.waitForTimeout(400); // let that change's bake go out
+// DAW moves show on the page and are not sent back
+await host({ rv_mix: 0.5, rv_kind: 1, q_kind: 3, sA2_on: 1, swing: 0.1 });
+if ((await p.inputValue('#rvmix')) !== '0.5' || (await p.inputValue('#rvkind')) !== 'room' || (await p.inputValue('#swing')) !== '10') fail.push('DAW effect values not shown: ' + [await p.inputValue('#rvmix'), await p.inputValue('#rvkind'), await p.inputValue('#swing')]);
+if (!(await p.locator('#seqgrid .stepbtn').nth(1).evaluate(b => b.classList.contains('on')))) fail.push('DAW step on not shown');
+if ((await sent()).some(x => x.type === 'params')) fail.push('DAW values echoed back: ' + JSON.stringify(await params()));
+if ((await sent()).some(x => x.type === 'bake')) fail.push('a DAW effect move re-baked (the plugin already plays it)');
+// note controls change the sounds, so they do re-bake
+await host({ pitch: 50 });
+await p.waitForTimeout(300);
+if ((await p.inputValue('#pscale')) !== '50' || !(await sent()).some(x => x.type === 'bake')) fail.push('DAW pitch scale not applied and re-baked');
+
+// reopening the window: the saved preset is selected again
+const preset = await p.locator('#preset option').nth(5).textContent();
+await p.selectOption('#preset', { index: 5 });
+await p.waitForTimeout(600);
+const session = (await sent()).filter(x => x.type === 'bake').pop().state;
+await p.reload();
+await p.waitForSelector('#params tr:nth-child(2) input');
+await p.waitForTimeout(500);
+await p.evaluate(s => window.onPluginMessage({ type: 'restore', state: s }), session);
+const shown = await p.locator('#preset option:checked').textContent();
+if (shown !== preset) fail.push(`preset after reopening: "${shown}", was "${preset}"`);
+if ((await p.locator('.pbrow.cur .pbname').textContent().catch(() => '')) !== preset) fail.push('patch browser lost the current preset');
 
 // the host transport drives the playhead: beat 5.5 = bar 2 (chain A), 16th number 7 (index 6)
 await p.evaluate(() => window.onPluginMessage({ type: 'transport', playing: true, beat: 5.5 }));
