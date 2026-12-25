@@ -1,7 +1,8 @@
 //! The realtime core shared by the native front ends (the VST3/CLAP plugin, `kd-render --baked`):
 //! an engine plus a sorted list of triggers at absolute frames, a baked bundle and a transport-driven
 //! sequencer. `process` does no allocation and takes no locks; everything it needs is prepared before.
-use crate::baked::Baked;
+use crate::baked::{bus_from_packed, Baked};
+use crate::expose::Overrides;
 use crate::{new_engine, Prepared};
 use kd_engine::{Engine, NO_NOTE};
 use std::sync::Arc;
@@ -37,6 +38,10 @@ pub struct Player {
     /// Damped notes whose key came up while the pedal was down.
     sustained: Vec<i32>,
     baked: Option<Arc<Baked>>,
+    /// What the host has set over the bundle (plugin parameters).
+    host: Overrides,
+    /// Room to merge them into the bundle's engine-wide settings without allocating.
+    bus_scratch: Vec<f64>,
     /// Beat <-> frame mapping of the running sequencer: `origin` = (beat, frame, tempo) set when playback
     /// starts, jumps or changes tempo. Windows are computed from it, so consecutive blocks join exactly
     /// (no hit is played twice or skipped) whatever the block size or the host's rounding.
@@ -57,6 +62,8 @@ impl Player {
             pedal: false,
             sustained: Vec::with_capacity(PENDING),
             baked: None,
+            host: Overrides::default(),
+            bus_scratch: vec![0.0; kd_engine::layout::PATCH_LEN],
             origin: None,
             base_master: 0.7,
             trim: 1.0,
@@ -77,10 +84,28 @@ impl Player {
     }
 
     pub fn set_baked(&mut self, b: Arc<Baked>) -> Option<Arc<Baked>> {
-        b.bus.load(&mut self.engine);
-        self.base_master = b.bus.master;
+        let old = self.baked.replace(b);
+        self.load_bus();
+        old
+    }
+
+    /// Set host control `index` (see [`crate::expose::controls`]); it stays over later bundles.
+    pub fn set_control(&mut self, index: usize, v: f64) {
+        self.host.set(index, v);
+    }
+
+    /// The bundle's engine-wide settings with the host's on top.
+    fn load_bus(&mut self) {
+        self.host.take_bus_dirty();
+        let Some(b) = self.baked.as_ref() else {
+            return;
+        };
+        self.bus_scratch.copy_from_slice(b.bus_packed());
+        self.host.patch_packed(&mut self.bus_scratch);
+        let bus = bus_from_packed(&self.bus_scratch, self.host.master.unwrap_or(b.bus.master));
+        bus.load(&mut self.engine);
+        self.base_master = bus.master;
         self.engine.master = self.base_master * self.trim;
-        self.baked.replace(b)
     }
 
     /// Output trim on top of the bundle's master level (a plugin parameter).
@@ -170,6 +195,9 @@ impl Player {
     /// Render a block, scheduling the sequencer from `transport` when it is playing.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], transport: Option<Transport>) {
         let n = l.len().min(r.len());
+        if self.host.take_bus_dirty() {
+            self.load_bus();
+        }
         match (transport.filter(|t| t.playing), self.baked.clone()) {
             (Some(t), Some(b)) => {
                 let per_frame = t.tempo / 60.0 / self.sr; // beats per frame
@@ -188,7 +216,8 @@ impl Player {
                     ob + (end - of) as f64 * per_frame,
                 );
                 let (pos, seed) = (self.pos, self.seed);
-                b.hits_in(b0, b1, seed, |beat, s, vel| {
+                let host = self.host.seq;
+                b.hits_with(&host, b0, b1, seed, |beat, s, vel| {
                     let frame = of + ((beat - ob) / per_frame).round().max(0.0) as u64;
                     self.push(frame.clamp(pos, end - 1), Some(*s), vel, NO_NOTE);
                 });
@@ -299,6 +328,46 @@ mod tests {
         assert!(l[..100].iter().all(|v| *v == 0.0) && l[100..].iter().any(|v| *v != 0.0));
         p.note(5, 1.0, 0); // not in the bundle: ignored
         assert_eq!(p.frames(), 400);
+    }
+
+    #[test]
+    fn host_controls_go_over_the_bundle() {
+        let all = crate::expose::controls();
+        let at = |id: &str| all.iter().position(|c| c.id == id).unwrap();
+        let t = Transport {
+            playing: true,
+            tempo: 120.0,
+            beat: 0.0,
+        };
+        let play = |set: &[(&str, f64)]| {
+            let mut p = Player::new(48000.0);
+            p.set_baked(bundle());
+            for &(id, v) in set {
+                p.set_control(at(id), v);
+            }
+            let (mut l, mut r) = (vec![0.0f32; 24000], vec![0.0f32; 24000]);
+            p.process(&mut l, &mut r, Some(t));
+            l
+        };
+        let plain = play(&[]);
+        assert!(plain.iter().any(|v| *v != 0.0));
+        assert!(play(&[("seq_on", 0.0)]).iter().all(|v| *v == 0.0));
+        assert!(
+            play(&[("seq_pattern", 2.0)]).iter().all(|v| *v == 0.0),
+            "B is empty"
+        );
+        assert_ne!(plain, play(&[("sA2_on", 1.0)]), "an added step");
+        assert_ne!(plain, play(&[("master", 0.2)]));
+        assert_ne!(plain, play(&[("rv_kind", 1.0), ("rv_mix", 0.5)]));
+        assert_ne!(
+            plain,
+            play(&[("q_kind", 1.0), ("q_mix", 1.0), ("q_amount", 1.0)])
+        );
+        assert_eq!(
+            plain,
+            play(&[("knob", 1.0)]),
+            "resolved by the editor, not here"
+        );
     }
 
     #[test]

@@ -29,7 +29,7 @@ pub const GLOBALS_FX: usize = 42;
 const ROUTE: usize = 8;
 /// Globals up to and including the LFOs; the element racks start here.
 pub const GLOBALS_RACK: usize = GLOBALS_FX + MAX_ELEMENTS + MAX_ROUTES * ROUTE;
-const RACK_LEN: usize = 4 + 8 + 3 + 20;
+pub const RACK_LEN: usize = 4 + 8 + 3 + 20;
 pub const GLOBALS: usize = GLOBALS_RACK + MAX_ELEMENTS + FX_RACKS * RACK_LEN;
 /// Globals up to and including the granular settings.
 const GLOBALS_GRAIN: usize = 19;
