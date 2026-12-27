@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "typescript": "5.6.3",
-    "vite": "5.4.11"
+    "vite": "8.4.6"
   },
   "dependencies": {
     "@fontsource/oswald": "5.3.1",
