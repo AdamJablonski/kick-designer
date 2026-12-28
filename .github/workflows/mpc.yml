@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the rolling release (main only)
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -24,6 +26,21 @@ jobs:
           name: kick-lab-mpc
           path: mpc/build/Kick Lab - VST - Kick Lab/
           if-no-files-found: error
+      # on main, the zip that mpc/deploy-to-live.sh downloads
+      - name: rolling release (main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 mpc/.sdk/tools/package.py mpc --out dist
+          mv dist/kick-lab-*-mpc.zip dist/kick-lab-mpc.zip
+          echo "${GITHUB_SHA:0:7}" > dist/BUILD.txt
+          (cd dist && zip -q kick-lab-mpc.zip BUILD.txt)
+          gh release delete mpc-latest --cleanup-tag --yes || true
+          gh release create mpc-latest dist/kick-lab-mpc.zip \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Kick Lab for MPC (latest main)" \
+            --notes "Built from ${GITHUB_SHA}. For standalone MPCs (arm32 and arm64). Unzip and see INSTALL.txt, or run mpc/deploy-to-live.sh on a Mac with the MPC's drive mounted."
 
   # for trying the plugin in the MPC desktop software before putting it on hardware
   mac:

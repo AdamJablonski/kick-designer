@@ -14,6 +14,16 @@ same Rust code as the web lab (`crates/kd-engine`); the lab's note logic is port
 
 Third-party plugins can crash an MPC: save your project often.
 
+### From a Mac, in one command
+
+With the MPC's drive mounted on the Mac (as `/Volumes/NVMe`; set `DRIVE` for another name):
+
+    bash mpc/deploy-to-live.sh
+
+It downloads the newest build from main (release `mpc-latest`), replaces only the Kick Lab folder in
+`VST2 Plugins`, and keeps the replaced copy in `~/Documents/Kick Lab backups`. Give it a zip to
+install that instead. Then eject the drive and restart the MPC.
+
 ## Screens and Q-Links
 
 The screens are tables: values are read and edited in cells, and nothing is a drawn knob. The MPC
