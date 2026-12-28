@@ -3,6 +3,7 @@
 //! MIDI notes and the sustain pedal play the bundle's notes, the host transport drives the sequencer
 //! (sample-accurate, any block size), and the bundle itself (what the lab's "Bake" produces) arrives
 //! either through the editor (the lab UI in a web view, see docs/plan.md §F) or from a file.
+use host::HostParams;
 use kd_host::baked::{prepared_from_packed, Baked};
 use kd_host::Prepared;
 use kd_engine::NO_NOTE;
@@ -27,6 +28,9 @@ pub struct KickParams {
     /// The lab's full state (a patch file), so the editor reopens as it was left.
     #[persist = "lab"]
     lab: RwLock<String>,
+    /// Effects, sequencer and note controls the DAW can automate and map.
+    #[nested]
+    host: HostParams,
 }
 
 impl Default for KickParams {
@@ -47,6 +51,7 @@ impl Default for KickParams {
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
             bundle: RwLock::new(String::new()),
             lab: RwLock::new(String::new()),
+            host: HostParams::default(),
         }
     }
 }
@@ -140,14 +145,18 @@ pub struct KickLab {
     play_rx: Receiver<Audition>,
     player: Option<Player>,
     sr: f64,
+    /// The host parameters as last seen, to tell when the DAW moves one.
+    seen: Vec<f64>,
 }
 
 impl Default for KickLab {
     fn default() -> Self {
         let (play_tx, play_rx) = sync_channel(64);
         let (cc_tx, cc_rx) = sync_channel(256);
+        let params = Arc::new(KickParams::default());
         KickLab {
-            params: Arc::new(KickParams::default()),
+            seen: (0..params.host.len()).map(|i| params.host.value(i)).collect(),
+            params,
             shared: Arc::new(Shared {
                 sr: AtomicU32::new(48000f32.to_bits()),
                 incoming: Mutex::new(None),
@@ -167,6 +176,7 @@ impl Default for KickLab {
 
 #[cfg(feature = "editor")]
 mod editor;
+mod host;
 #[cfg(feature = "editor")]
 mod drag;
 
@@ -204,6 +214,10 @@ impl Plugin for KickLab {
         if self.player.is_none() {
             nih_error!("could not start the engine thread");
             return false;
+        }
+        // the values restored with the project are where the DAW starts from, not moves
+        for (i, seen) in self.seen.iter_mut().enumerate() {
+            *seen = self.params.host.value(i);
         }
         let saved = self.params.bundle.read().unwrap().clone();
         let json = if saved.is_empty() {
@@ -259,6 +273,16 @@ impl Plugin for KickLab {
             }
         }
         player.set_trim(self.params.gain.value() as f64);
+        for (i, seen) in self.seen.iter_mut().enumerate() {
+            let v = self.params.host.value(i);
+            if v != *seen {
+                *seen = v;
+                self.params.host.set_live(i);
+            }
+            if self.params.host.is_live(i) {
+                player.set_control(i, v); // nothing happens unless it changed
+            }
+        }
 
         while let Some(ev) = ctx.next_event() {
             match ev {

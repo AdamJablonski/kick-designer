@@ -18,9 +18,12 @@ export interface AudioOut {
   rotary(fast: boolean): void;
   setMaster(v: number): void;
   clear(): void;
+  /** Called every few tens of ms by the audio engine; unlike a page timer it keeps running in a hidden tab. */
+  onTick?: () => void;
 }
 
 export class Player implements AudioOut {
+  onTick?: () => void;
   ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private normer: Offline | null = null;
@@ -43,7 +46,7 @@ export class Player implements AudioOut {
         const ready = new Promise<void>(res => {
           node.port.onmessage = e => {
             if (e.data?.type === 'ready') res();
-            else if (e.data?.type === 'peak') this.onPeak(e.data.value);
+            else if (e.data?.type === 'peak') { this.onPeak(e.data.value); this.onTick?.(); }
           };
         });
         this.normer = await Offline.create(this.wasm, ctx.sampleRate);

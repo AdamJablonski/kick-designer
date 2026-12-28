@@ -1,4 +1,5 @@
 export function drawWave(c: HTMLCanvasElement, s: Float32Array) {
+  c.dispatchEvent(new CustomEvent('kdwave', { detail: s }));
   const w = (c.width = c.clientWidth * devicePixelRatio), h = (c.height = c.clientHeight * devicePixelRatio);
   const g = c.getContext('2d')!; g.clearRect(0, 0, w, h);
   g.strokeStyle = getComputedStyle(document.body).getPropertyValue('--acc'); g.beginPath();

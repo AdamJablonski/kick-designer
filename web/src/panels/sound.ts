@@ -74,6 +74,12 @@ function lfoCells(tr: HTMLTableRowElement, e: Element, i: number, locked: boolea
   cell(speed, inp);
 }
 
+/** What the `kind` number of a source stands for (the order of the tables in crates/kd-dsp). */
+const KINDS: Record<string, string[]> = {
+  cymbal: ['closed hat', 'half-open hat', 'open hat', 'ride', 'ride bell', 'crash', 'sizzle crash', 'flat ride', 'pedal hat'],
+  shaker: ['large shaker', 'small shaker', 'small, high and fast', 'small, low and fast', 'cabasa', 'tambourine', 'orchestral tambourine', 'sleigh bells'],
+};
+
 export function renderParams() {
   const s = editing();
   lab.sel = Math.min(lab.sel, s.patch.length - 1);
@@ -85,6 +91,15 @@ export function renderParams() {
     const tr = t.insertRow();
     tr.insertCell().textContent = p.name + (p.pitch ? ' ♪' : ''); tr.cells[0].className = 'name';
     if (p.pitch) tr.cells[0].title = 'follows the played note';
+    const names = p.name === 'kind' ? KINDS[e.method] : undefined;
+    if (names) {
+      const pick = document.createElement('select');
+      names.forEach((n, i) => pick.add(new Option(n, String(i))));
+      pick.value = String(Math.round(e.params[k]));
+      pick.onchange = () => { e.params[k] = +pick.value; changed(); };
+      (tr.appendChild(cell(document.createElement('td'), pick)) as HTMLTableCellElement).colSpan = 5;
+      return;
+    }
     const inp = document.createElement('input'); inp.value = String(+e.params[k].toPrecision(5));
     const bar = tr.insertCell(); bar.className = 'bar';
     const fill = document.createElement('i'); bar.appendChild(fill);

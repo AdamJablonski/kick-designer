@@ -11,7 +11,7 @@ export const LIVE_NOTES: [number, number] = [-24, 36];
 
 export interface Baked {
   format: string; version: 1; name: string; master: number;
-  seq: { bpm: number; swing: number; chain: string; patterns: { on: boolean; vel: number; prob: number; ratchet: number; nudge: number; sound: number; chord?: number[] }[][] };
+  seq: { bpm: number; swing: number; chain: string; patterns: { on: boolean; vel: number; prob: number; ratchet: number; nudge: number; sound: number; note: number; chord?: number[] }[][]; origin: number[] };
   notes: Record<string, number>; ghost: Record<string, number>;
   sounds: number[][];
 }
@@ -37,15 +37,18 @@ export function bake(lab: Lab): Baked {
   const chain = chainOf(lab.seq), letters = [...'ABCDEFGHIJKLMNOP'];
   const inChain = new Set(chain);
   const bakePattern = (pi: number, pos: number) => lab.seq.patterns[pi].steps.slice(0, STEPS).map((st, i) => {
-    const nt = st.on ? stepNote(lab.seq, pi, pos, i) : { note: 0, morph: undefined };
+    // off steps are baked too: a DAW parameter can switch one on
+    const nt = stepNote(lab.seq, pi, pos, i);
     // a chord's further notes become further sounds (played together, or strummed by a ratchet)
-    const chord = st.on && !st.morph && st.chord?.length ? st.chord.map(n => add(n, st.locks, st.ghost)) : undefined;
+    const chord = !st.morph && st.chord?.length ? st.chord.map(n => add(n, st.locks, st.ghost)) : undefined;
     return { on: st.on, vel: st.vel, prob: st.prob, ratchet: st.ratchet, nudge: st.nudge,
-      sound: st.on ? add(nt.note, st.locks, st.ghost, nt.morph) : 0, ...(chord ? { chord } : {}) };
+      sound: add(nt.note, st.locks, st.ghost, nt.morph), note: nt.note, ...(chord ? { chord } : {}) };
   });
+  const origin: number[] = [];
   for (let pi = 0; pi < lab.seq.patterns.length; pi++) { // A-D keep their letters (unused ones too)
     const pos = chain.indexOf(pi);
     patterns[pi] = bakePattern(pi, Math.max(0, pos));
+    origin[pi] = pi;
     keys.set(`${pi}|${JSON.stringify(patterns[pi])}`, pi);
   }
   const chainOut = chain.map((pi, pos) => {
@@ -54,10 +57,10 @@ export function bake(lab: Lab): Baked {
     let idx = keys.get(key);
     if (idx === undefined) {
       if (patterns.length >= letters.length) return letters[pi]; // out of letters: use the first occurrence's bake
-      idx = patterns.push(p) - 1; keys.set(key, idx);
+      idx = patterns.push(p) - 1; keys.set(key, idx); origin[idx] = pi;
     }
     return letters[idx];
   }).join('');
   return { format: BAKED_FORMAT, version: 1, name: lab.name, master: lab.master,
-    seq: { bpm: lab.seq.bpm, swing: lab.seq.swing, chain: chainOut, patterns }, notes, ghost, sounds };
+    seq: { bpm: lab.seq.bpm, swing: lab.seq.swing, chain: chainOut, patterns, origin }, notes, ghost, sounds };
 }

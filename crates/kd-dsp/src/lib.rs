@@ -3,11 +3,13 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod beater;
+mod cymbal_data;
 pub mod granular;
 pub mod methods;
 pub mod reverb;
 pub mod rotary;
 pub mod samplefx;
+mod shaker_data;
 pub mod shaper;
 pub mod tuner;
 pub mod util;

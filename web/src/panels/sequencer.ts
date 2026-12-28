@@ -132,9 +132,9 @@ export function bindSequencer() {
     renderSeq(); changed();
   };
   const bpm = $<HTMLInputElement>('bpm'), swing = $<HTMLInputElement>('swing'), chain = $<HTMLInputElement>('chain');
-  bpm.onchange = () => { lab.seq.bpm = clamp(num(bpm.value, 124), 40, 300); renderSeq(); };
-  swing.onchange = () => { lab.seq.swing = clamp(num(swing.value, 0), 0, 50) / 100; renderSeq(); };
-  chain.onchange = () => { lab.seq.chain = chain.value.toUpperCase().replace(/[^ABCD]/g, '') || PATTERN_NAMES[lab.seq.edit]; renderSeq(); };
+  bpm.onchange = () => { lab.seq.bpm = clamp(num(bpm.value, 124), 40, 300); renderSeq(); changed(); };
+  swing.onchange = () => { lab.seq.swing = clamp(num(swing.value, 0), 0, 50) / 100; renderSeq(); changed(); };
+  chain.onchange = () => { lab.seq.chain = chain.value.toUpperCase().replace(/[^ABCD]/g, '') || PATTERN_NAMES[lab.seq.edit]; renderSeq(); changed(); };
   attachDrag(bpm, (v0, dy, fine) => +clamp(v0 + dy / (fine ? 20 : 4), 40, 300).toFixed(1));
   attachDrag(swing, (v0, dy) => Math.round(clamp(v0 + dy / 4, 0, 50)));
   $('seqclear').onclick = () => { lab.seq.patterns[lab.seq.edit] = newPattern(); if (lab.edit.kind === 'lock') setEdit({ kind: 'base' }); renderSeq(); changed(); };

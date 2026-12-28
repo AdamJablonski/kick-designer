@@ -12,7 +12,7 @@ const saveFavs = (f: Set<string>) => { try { localStorage.setItem(FAV_KEY, JSON.
 export function tagsOf(p: Preset): string[] {
   const m = new Set(p.patch.filter(e => e.enabled).map(e => e.method)), t = new Set<string>();
   const dur = Math.max(...p.patch.map(e => e.delay_ms + e.dur_ms));
-  if (m.has('hat') || m.has('rattle')) t.add('hat / noise');
+  if (m.has('hat') || m.has('rattle') || m.has('shaker') || m.has('cymbal') || m.has('pot')) t.add('hat / noise');
   if (m.has('metal')) t.add('metallic');
   if (m.has('modal') || m.has('reson') || m.has('dispersion')) t.add('resonant');
   if (m.has('fm') || m.has('fm4')) t.add('fm');
@@ -22,7 +22,7 @@ export function tagsOf(p: Preset): string[] {
   return [...t];
 }
 
-export function bindBrowser(load: (p: Preset) => void, hit: () => void) {
+export function bindBrowser(load: (p: Preset) => void, hit: () => void): (i: number) => void {
   const q = $<HTMLInputElement>('pbq'), g = $<HTMLSelectElement>('pbgroup'), tg = $<HTMLSelectElement>('pbtag');
   const fav = $<HTMLInputElement>('pbfav'), stay = $<HTMLInputElement>('pbstay'), list = $('pblist');
   const favs = loadFavs(), tags = lab.presets.map(tagsOf);
@@ -56,9 +56,8 @@ export function bindBrowser(load: (p: Preset) => void, hit: () => void) {
   };
   const pick = (i: number) => {
     const p = lab.presets[i]; if (!p) return;
-    cur = i; load(p); $<HTMLSelectElement>('preset').value = String(i);
-    list.querySelectorAll('.pbrow').forEach(r => r.classList.toggle('cur', (r as HTMLElement).dataset.i === String(i)));
-    list.querySelector('.pbrow.cur')?.scrollIntoView({ block: 'nearest' });
+    load(p); $<HTMLSelectElement>('preset').value = String(i);
+    show(i);
     hit();
   };
   const step = (d: number) => {
@@ -71,10 +70,22 @@ export function bindBrowser(load: (p: Preset) => void, hit: () => void) {
     if (!pool.length) { status('patch browser: nothing to pick from'); return; }
     pick(pool[Math.floor(Math.random() * pool.length)]);
   };
+  const show = (i: number) => {
+    cur = i;
+    list.querySelectorAll('.pbrow').forEach(r => r.classList.toggle('cur', (r as HTMLElement).dataset.i === String(i)));
+    // scroll the list only: scrollIntoView would also scroll the whole window down to the browser
+    const row = list.querySelector('.pbrow.cur');
+    if (!row) return;
+    const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (r.top < box.top) list.scrollTop -= box.top - r.top;
+    else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
+  };
   for (const el of [q, g, tg, fav]) el.oninput = refresh;
   $('pbprev').onclick = () => step(-1); $('pbnext').onclick = () => step(1); $('pbrand').onclick = random;
   $('pbclear').onclick = () => { q.value = ''; g.value = ''; tg.value = ''; fav.checked = false; refresh(); };
   // arrow keys step through the list while the search box or list has focus (the play keys are not touched)
   q.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } };
   refresh();
+  /** Mark preset `i` as the current one without loading it. */
+  return show;
 }
