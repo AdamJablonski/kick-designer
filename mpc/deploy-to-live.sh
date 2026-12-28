@@ -57,10 +57,17 @@ build="$(cat "$tmp/unzipped/BUILD.txt" 2>/dev/null || echo "not recorded")"
 plugins="$DRIVE/VST2 Plugins"
 dest="$plugins/$NAME"
 mkdir -p "$plugins"
-# The MPC's network share refuses to rename folders, so the new copy is written straight into place.
-rm -rf "$DRIVE/.kick-lab-new" "$DRIVE/.kick-lab-old" # left by an earlier version of this script
+# The MPC's network share refuses to rename folders and to delete the "._" files macOS leaves there,
+# so the new copy is written over the old one and no failed delete stops the run.
+rm -rf "$DRIVE/.kick-lab-new" "$DRIVE/.kick-lab-old" 2>/dev/null || true # from an earlier version
 
-same() { diff -rq -x '._*' -x .DS_Store "$1" "$2" >/dev/null; }
+# every file of $1 is in $2, byte for byte
+holds() {
+  local f
+  while IFS= read -r f; do
+    cmp -s "$1/$f" "$2/$f" || return 1
+  done < <(cd "$1" && find . -type f ! -name '._*' ! -name .DS_Store)
+}
 
 backup=""
 if [ -d "$dest" ]; then
@@ -68,7 +75,7 @@ if [ -d "$dest" ]; then
   backup="$BACKUPS/$(date +%Y-%m-%d-%H%M%S)"
   mkdir -p "$backup"
   copy "$dest" "$backup/$NAME"
-  same "$dest" "$backup/$NAME" || die "the saved copy differs from the drive; nothing was changed"
+  holds "$dest" "$backup/$NAME" || die "the saved copy differs from the drive; nothing was changed"
   echo "  saved in $backup"
 else
   step 4 "nothing to back up: no earlier copy on the drive"
@@ -82,12 +89,14 @@ unfinished() {
 trap 'unfinished; rm -rf "$tmp"' EXIT
 
 step 5 "copying build $build to the drive (the slowest step, a few minutes over the network)"
-rm -rf "$dest"
 copy "$src" "$dest"
-find "$dest" -name '._*' -delete
+# files the new build no longer has
+while IFS= read -r f; do
+  [ -e "$src/$f" ] || rm -f "$dest/$f" 2>/dev/null || echo "  could not delete an old file: $f"
+done < <(cd "$dest" && find . -type f ! -name '._*' ! -name .DS_Store)
 
 step 6 "checking the copy on the drive"
-same "$src" "$dest" || die "the copy on the drive differs from the download"
+holds "$src" "$dest" || die "the copy on the drive differs from the download"
 trap 'rm -rf "$tmp"' EXIT
 sync
 
