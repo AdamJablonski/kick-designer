@@ -107,12 +107,13 @@ mkdir -p "$plugins"
 # so the new copy is written over the old one and no failed delete stops the run.
 rm -rf "$DRIVE/.kick-lab-new" "$DRIVE/.kick-lab-old" 2>/dev/null || true # from an earlier version
 
-# every file of $1 is in $2, byte for byte
+# every payload file of $1 is in $2, byte for byte; fail if enumeration fails
 holds() {
   local f
-  while IFS= read -r f; do
-    cmp -s "$1/$f" "$2/$f" || return 1
-  done < <(cd "$1" && find . -type f ! -name '._*' ! -name .DS_Store)
+  (cd "$1" && find . -type f ! -name '._*' ! -name .DS_Store -print0) |
+    while IFS= read -r -d '' f; do
+      cmp -s "$1/$f" "$2/$f" || return 1
+    done
 }
 
 backup=""
@@ -143,6 +144,8 @@ done < <(cd "$dest" && find . -type f ! -name '._*' ! -name .DS_Store)
 
 step 6 "checking the copy on the drive"
 holds "$src" "$dest" || die "the copy on the drive differs from the download"
+# Verify both directions: a refused delete must not leave an obsolete payload file.
+holds "$dest" "$src" || die "the copy on the drive contains unexpected files or could not be fully verified"
 trap 'rm -rf "$tmp"' EXIT
 sync
 
