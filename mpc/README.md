@@ -21,7 +21,7 @@ With the MPC's drive mounted on the Mac (as `/Volumes/NVMe`; set `DRIVE` for ano
     bash mpc/deploy-to-live.sh
 
 It downloads the newest build from main (release `mpc-latest`), replaces only the Kick Lab folder in
-`VST2 Plugins`, and keeps the replaced copy in `~/Documents/Kick Lab backups`. Give it a zip to
+`VST2 Plugins`, and keeps the download and the replaced copy next to the script (in `backups/`). Give it a zip to
 install that instead. Then eject the drive and restart the MPC.
 
 ## Screens and Q-Links
